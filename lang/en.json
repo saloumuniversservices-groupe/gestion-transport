@@ -2171,5 +2171,13 @@
  "{n} factures": "{n} invoices",
  "{n} facture": "{n} invoice",
  "{n} paiements": "{n} payments",
- "{n} paiement": "{n} payment"
+ "{n} paiement": "{n} payment",
+ "Voir le détail ›": "See the detail ›",
+ "Rien à montrer pour l'instant.": "Nothing to show for now.",
+ "Chaque paiement reçu de ce client, le plus récent en haut.": "Each payment received from this customer, most recent first.",
+ "Ce qui reste à payer, voyage par voyage.": "What is still to be paid, trip by trip.",
+ "Le prix de chaque voyage de ce client.": "The price of each trip for this customer.",
+ "Le solde de chaque station : ce qui est déposé, moins ce qui est servi.": "The balance of each station: what was deposited, minus what was served.",
+ "Les dépenses de ce voyage, par catégorie.": "The expenses of this trip, by category.",
+ "Le prix, moins les dépenses de ce voyage.": "The price, minus the expenses of this trip."
 }

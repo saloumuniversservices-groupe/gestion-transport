@@ -367,6 +367,7 @@
     ctx.on('prime', function () { payEntry(p, 'prime', 0, month); });
     ctx.on('retenue', function () { payEntry(p, 'retenue', 0, month); });
     ctx.on('slip', function () { payslip(p, month); });
+    ctx.on('doc', function (a) { G.docDo(a.getAttribute('data-arg'), function () { return D.payslipPdf(p, month, payMonthLabel()); }, function () { payslip(p, month); }); });
     var c = '<div class="ligne"><b class="grow">' + (st[5] >= 0 ? 'Reste à payer' : 'Trop versé') + '</b><b class="gros" style="color:' + (st[5] > 0 ? RED : GREEN) + '">' + esc(cash(Math.abs(st[5]))) + '</b></div>' +
       ui.kv('Salaire', st[0] > 0 ? cash(st[0]) : 'non fixé');
     if (st[1] > 0) c += ui.kv('Primes', '+' + cash(st[1]), { color: GREEN });
@@ -376,8 +377,9 @@
     if (can) {
       c += '<div class="row2 sous">' + (st[0] <= 0 ? '<button type="button" class="btn" data-act="fix">Fixer le salaire</button>'
         : '<button type="button" class="btn" data-act="pay">' + esc(st[5] > 0 ? 'Payer ' + U.money(st[5]) : 'Payer') + '</button>') + '<button type="button" class="btn ghost" data-act="avance">Avance</button></div>' +
-        '<div class="row2 sous serre"><button type="button" class="btn ghost vertt" data-act="prime">Prime</button><button type="button" class="btn ghost rouget" data-act="retenue">Retenue</button><button type="button" class="btn ghost" data-act="slip">Reçu PDF</button></div>';
-    } else c += ui.link('Reçu de salaire (PDF)', 'slip');
+        '<div class="row2 sous serre"><button type="button" class="btn ghost vertt" data-act="prime">Prime</button><button type="button" class="btn ghost rouget" data-act="retenue">Retenue</button></div>';
+    }
+    c += '<p class="small muted sous">Reçu de salaire</p>' + ui.docBar({ share: 'slip' });
     var h = card(c), all = S.payroll.concat(S.cPayroll).sort(function (x, y) { return num(y.createdAt) - num(x.createdAt); }), rows = [], canX = can && G.has('supprimer');
     all.forEach(function (e) {
       if (str(e.staffId) !== p[0] || str(e.month) !== month) return;

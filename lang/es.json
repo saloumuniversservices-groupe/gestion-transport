@@ -2171,5 +2171,13 @@
  "{n} factures": "{n} facturas",
  "{n} facture": "{n} factura",
  "{n} paiements": "{n} pagos",
- "{n} paiement": "{n} pago"
+ "{n} paiement": "{n} pago",
+ "Voir le détail ›": "Ver el detalle ›",
+ "Rien à montrer pour l'instant.": "Nada que mostrar por ahora.",
+ "Chaque paiement reçu de ce client, le plus récent en haut.": "Cada pago recibido de este cliente, el más reciente arriba.",
+ "Ce qui reste à payer, voyage par voyage.": "Lo que queda por pagar, viaje por viaje.",
+ "Le prix de chaque voyage de ce client.": "El precio de cada viaje de este cliente.",
+ "Le solde de chaque station : ce qui est déposé, moins ce qui est servi.": "El saldo de cada estación: lo depositado menos lo servido.",
+ "Les dépenses de ce voyage, par catégorie.": "Los gastos de este viaje, por categoría.",
+ "Le prix, moins les dépenses de ce voyage.": "El precio menos los gastos de este viaje."
 }

@@ -2171,5 +2171,13 @@
  "{n} factures": "{n} فواتير",
  "{n} facture": "{n} فاتورة",
  "{n} paiements": "{n} مدفوعات",
- "{n} paiement": "{n} دفعة"
+ "{n} paiement": "{n} دفعة",
+ "Voir le détail ›": "عرض التفاصيل ›",
+ "Rien à montrer pour l'instant.": "لا شيء للعرض حاليًا.",
+ "Chaque paiement reçu de ce client, le plus récent en haut.": "كل دفعة مستلمة من هذا العميل، الأحدث في الأعلى.",
+ "Ce qui reste à payer, voyage par voyage.": "المبلغ المتبقي، رحلة برحلة.",
+ "Le prix de chaque voyage de ce client.": "سعر كل رحلة لهذا العميل.",
+ "Le solde de chaque station : ce qui est déposé, moins ce qui est servi.": "رصيد كل محطة: ما أُودع ناقص ما صُرف.",
+ "Les dépenses de ce voyage, par catégorie.": "مصاريف هذه الرحلة حسب الفئة.",
+ "Le prix, moins les dépenses de ce voyage.": "السعر ناقص مصاريف هذه الرحلة."
 }

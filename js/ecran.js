@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '9';
+  var APP_V = G.APP_V = '10';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -202,6 +202,18 @@
   };
   /* Petite case de chiffre (driverStat) */
   ui.stat = function (label, value, color) { return '<div class="stat"><small>' + esc(label) + '</small><b' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</b></div>'; };
+
+  /* Case de chiffre qui se touche, comme dans Gestion SU : « Voir le détail › » ; la page répond avec ctx.on('stat', …) */
+  ui.kpi = function (label, value, color, arg) {
+    return '<button type="button" class="kpi" data-act="stat" data-arg="' + esc(arg) + '"><small>' + esc(label) + '</small><b' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</b><i>Voir le détail ›</i></button>';
+  };
+  /* Le détail d'une case : une fenêtre, à droite sur toute la hauteur sur ordinateur. lines = [[nom, valeur, couleur]] ou du HTML */
+  ui.detail = function (title, value, color, lines, note) {
+    var h = '<div class="dt-v"' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</div>' + (note ? '<p class="small muted">' + esc(note) + '</p>' : '');
+    if (typeof lines === 'string') h += lines;
+    else h += lines.length ? lines.map(function (l) { return ui.kv(l[0], l[1], { color: l[2] }); }).join('') : '<p class="muted">Rien à montrer pour l\'instant.</p>';
+    var sh = ui.sheet(title, h); sh.el.classList.add('side'); return sh;
+  };
 
   /* Photo d'un reçu dans une fiche (addPhotoPicker) : réduite à 1280 px et à 380 Ko au plus, comme Photos.encode() de l'application. */
   ui.photoPicker = function (title, text) {

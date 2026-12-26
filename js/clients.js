@@ -125,8 +125,25 @@
     ctx.on('edit', function () { editClient(cl, null); });
     ctx.on('remind', function () { remindClient(cl); });
     ctx.on('pay', function () { editPayment(null, '', id); });
-    var h = '<div class="tete"><div class="stats"><div><small>' + esc('Facturé · ' + cur()) + '</small><b>' + esc(U.money(bal[0])) + '</b></div><div><small>' + esc('Payé · ' + cur()) + '</small><b style="color:#86EFAC">' + esc(U.money(bal[1])) +
-      '</b></div><div><small>' + esc('Reste · ' + cur()) + '</small><b style="color:' + (bal[2] > 0 ? '#FCA5A5' : '#86EFAC') + '">' + esc(U.money(Math.max(0, bal[2]))) + '</b></div></div></div>';
+    var h = '<div class="tete"><div class="stats">' + ui.kpi('Facturé · ' + cur(), U.money(bal[0]), '', 'f') + ui.kpi('Payé · ' + cur(), U.money(bal[1]), '#86EFAC', 'p') +
+      ui.kpi('Reste · ' + cur(), U.money(Math.max(0, bal[2])), bal[2] > 0 ? '#FCA5A5' : '#86EFAC', 'r') + '</div></div>';
+    ctx.on('stat', function (a) {
+      var k = a.getAttribute('data-arg'), L = [];
+      if (k === 'p') {
+        S.payments.filter(function (p) { return str(p.clientId) === id && p.cancelled !== true; }).sort(function (x, y) { return num(y.date) - num(x.date); })
+          .forEach(function (p) { var t = find(S.trips, str(p.tripId)); L.push([U.date(num(p.date)) + ' · ' + dash(str(p.method)) + (t ? ' · ' + C.route(t) : ''), '+' + cash(num(p.amount)), GREEN]); });
+        ui.detail('Payé', cash(bal[1]), GREEN, L, 'Chaque paiement reçu de ce client, le plus récent en haut.');
+        return;
+      }
+      C.sortedTrips().forEach(function (t) {
+        if (str(t.clientId) !== id) return;
+        var price = num(t.price), rest = price - C.paidForTrip(str(t.id));
+        if (k === 'r') { if (rest > 0) L.push([U.date(num(t.departAt)) + ' · ' + (str(t.invoiceNo) === '' ? '' : str(t.invoiceNo) + ' · ') + C.route(t), cash(rest), RED]); }
+        else L.push([U.date(num(t.departAt)) + ' · ' + (str(t.invoiceNo) === '' ? '' : str(t.invoiceNo) + ' · ') + C.route(t), cash(price)]);
+      });
+      if (k === 'r') ui.detail('Reste', cash(Math.max(0, bal[2])), bal[2] > 0 ? RED : GREEN, L, 'Ce qui reste à payer, voyage par voyage.');
+      else ui.detail('Facturé', cash(bal[0]), '', L, 'Le prix de chaque voyage de ce client.');
+    });
     var acts = '';
     if (str(cl.phone) !== '') {
       acts += '<a class="btn ghost" href="tel:' + esc(str(cl.phone).replace(/[^0-9+]/g, '')) + '">Appeler</a>';

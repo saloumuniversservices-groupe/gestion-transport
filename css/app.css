@@ -378,3 +378,15 @@ a.link { display: block; text-decoration: none; }
 .puces span { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px; font-size: 13px; font-weight: 600; color: var(--grey); }
 .item.fac .f-d { color: var(--grey); font-weight: 500; margin-inline-end: 6px; }
 @media (min-width: 1000px) { .docbar { max-width: 620px; } .doc-b { flex-direction: row; justify-content: center; gap: 8px; font-size: 13px; } }
+/* Cases de chiffres qui se touchent (« Voir le détail › ») et leur détail, à droite sur ordinateur (v10) */
+.tete .stats > .kpi { background: rgba(255, 255, 255, .15); border: 0; border-radius: 12px; padding: 8px 10px; min-width: 0; text-align: start; color: #fff; position: relative; overflow: hidden; }
+.tete .stats > .kpi:hover { background: rgba(255, 255, 255, .24); }
+.tete .stats > .kpi::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 3px; background: var(--amber); opacity: .85; }
+.kpi i { display: block; font-style: normal; font-size: 12px; font-weight: 600; color: var(--pale); margin-top: 3px; }
+.dt-v { font-size: 26px; font-weight: 800; margin: 2px 0 8px; overflow-wrap: anywhere; }
+.puces span.alerte { background: var(--orange-bg); border-color: #FED7AA; color: var(--orange); }
+@media (min-width: 1000px) {
+  .sheet-bg.side { align-items: stretch; justify-content: flex-end; }
+  .sheet-bg.side .sheet { max-width: 480px; max-height: none; height: 100%; border-radius: 0; }
+  [dir=rtl] .sheet-bg.side { justify-content: flex-start; }
+}

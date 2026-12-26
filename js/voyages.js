@@ -312,8 +312,15 @@
       (closed ? ui.pill('Mois clôturé', '#EDE9FE', '#5B21B6') : '') + '</div>';
     if (G.has('compta')) {
       var sp0 = C.tripSpent(tripId);
-      h += '<div class="stats"><div><small>' + esc('Prix · ' + cur()) + '</small><b style="color:#86EFAC">' + esc(U.money(price)) + '</b></div><div><small>' + esc('Dépenses · ' + cur()) + '</small><b style="color:#FCA5A5">' + esc(U.money(sp0)) + '</b></div>' +
-        '<div><small>' + esc('Bénéfice · ' + cur()) + '</small><b style="color:' + (price - sp0 >= 0 ? '#fff' : '#FCA5A5') + '">' + esc(U.money(price - sp0)) + '</b></div></div>';
+      h += '<div class="stats">' + ui.kpi('Prix · ' + cur(), U.money(price), '#86EFAC', 'prix') + ui.kpi('Dépenses · ' + cur(), U.money(sp0), '#FCA5A5', 'dep') + ui.kpi('Bénéfice · ' + cur(), U.money(price - sp0), price - sp0 >= 0 ? '#fff' : '#FCA5A5', 'ben') + '</div>';
+      ctx.on('stat', function (a) {
+        var k = a.getAttribute('data-arg'), L = [], bc = {}, paidT = C.paidForTrip(tripId);
+        S.expenses.forEach(function (e) { if (str(e.tripId) === tripId && e.cancelled !== true) bc[str(e.category)] = (bc[str(e.category)] || 0) + num(e.amount); });
+        Object.keys(bc).sort(function (x, y) { return bc[y] - bc[x]; }).forEach(function (c) { L.push([c, U.money(bc[c]) + ' ' + cur(), RED]); });
+        if (k === 'prix') ui.detail('Prix', U.money(price) + ' ' + cur(), GREEN, [['Prix du transport', U.money(price) + ' ' + cur()], ['Déjà payé', U.money(paidT) + ' ' + cur(), GREEN], ['Reste à payer', U.money(Math.max(0, price - paidT)) + ' ' + cur(), price - paidT > 0 ? RED : GREEN]]);
+        else if (k === 'dep') ui.detail('Dépenses', U.money(sp0) + ' ' + cur(), RED, L, 'Les dépenses de ce voyage, par catégorie.');
+        else ui.detail('Bénéfice', U.money(price - sp0) + ' ' + cur(), price - sp0 >= 0 ? GREEN : RED, [['Prix du transport', U.money(price) + ' ' + cur(), GREEN]].concat(L.map(function (l) { return [l[0], '− ' + l[1], RED]; })), 'Le prix, moins les dépenses de ce voyage.');
+      });
     }
     h += '</div>';
     if (op && num(t.driverArrivedAt) > 0) h += '<div class="card vert"><div class="ligne">' + IC('flag', 22) + '<b class="grow">' + esc('Le chauffeur a signalé son arrivée ' + U.when(num(t.driverArrivedAt)) + '. Vous pouvez terminer le voyage.') + '</b></div></div>';

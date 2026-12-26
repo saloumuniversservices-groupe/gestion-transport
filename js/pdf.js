@@ -245,6 +245,8 @@
       var u = URL.createObjectURL(r.blob);
       setTimeout(function () { URL.revokeObjectURL(u); }, 300000);
       if (kind === 'voir') { if (w) w.location.href = u; else window.open(u, '_blank'); return; }
+      /* sur téléphone, le document s'ouvre : son lecteur a « Imprimer » */
+      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { window.open(u, '_blank'); return; }
       var f = document.createElement('iframe');
       f.style.cssText = 'position:fixed;width:0;height:0;border:0;inset-inline-start:-9999px';
       f.onload = function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open(u, '_blank'); } setTimeout(function () { f.remove(); }, 120000); };

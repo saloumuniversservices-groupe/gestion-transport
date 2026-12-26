@@ -316,6 +316,7 @@
   G.common.resets = function () { G.openResets(); };
 
   /* ---------- Chauffeurs ---------- */
+  var ACCL = { actif: 'Accès actif', code: 'Code envoyé', retire: 'Accès retiré' };
   G.views.drivers = function (ctx) {
     var n = S.drivers.length;
     ctx.head({ title: 'Chauffeurs', sub: n + ' chauffeur' + (n > 1 ? 's' : ''), action: G.has('flotte') ? { label: '+ Chauffeur', act: 'driverNew' } : null });
@@ -334,7 +335,8 @@
       var le = num(d.licenseEnd), problem = le > 0 && U.daysUntil(le) < 0 ? 'Permis expiré' : le > 0 && U.daysUntil(le) <= 7 ? 'Permis à renouveler' : null;
       rows.push('<button type="button" class="item" data-go="driverView/' + esc(id) + '" data-k="' + esc(U.norm(str(d.name) + ' ' + str(d.phone))) + '">' +
         ui.badge('person', curT ? BLUE : GREEN, curT ? BLUE_BG : GREEN_BG, 36) + '<span class="grow"><b>' + esc(str(d.name)) + '</b>' +
-        (problem ? '<span class="neg fort">● ' + esc(problem) + '</span>' : '<span>' + esc(curT ? dash(str(curT.truckPlate)) + ' · ' + C.route(curT) : dash(str(d.phone))) + '</span>') + '</span>' +
+        (problem ? '<span class="neg fort">● ' + esc(problem) + '</span>' : '') + '<span>' + esc(curT ? dash(str(curT.truckPlate)) + ' · ' + C.route(curT) : dash(str(d.phone))) + '</span>' +
+        '<span>' + esc(ACCL[accessState(d)] || 'Sans accès') + '</span></span>' +
         (curT ? ui.pill('En mission', BLUE_BG, BLUE) : ui.pill('Libre', GREEN_BG, DGREEN)) + IC('chevron', 18, 'chev') + '</button>');
     });
     return h + ui.search('Chercher un chauffeur (nom, téléphone)', rows.length) +
@@ -399,10 +401,19 @@
     var lab = PERIODS[period] || PERIODS[2];
     var h = '<div class="tete">' + ui.chips(['Jour', 'Semaine', 'Mois', 'Année'], period, 'period') +
       '<div class="small pale">' + esc(lab.charAt(0).toUpperCase() + lab.substring(1) + ' · ' + missions.length + ' mission' + (missions.length > 1 ? 's' : '')) + '</div><div class="stats' + (money ? '' : ' deux') + '">' +
-      (money ? '<div><small>' + esc('Recettes apportées · ' + cur()) + '</small><b style="color:#86EFAC">' + esc(U.money(rec)) + '</b></div><div><small>' + esc('Dépenses · ' + cur()) + '</small><b style="color:#FCA5A5">' + esc(U.money(spent)) +
-        '</b></div><div><small>' + esc('Bénéfice · ' + cur()) + '</small><b' + (rec - spent >= 0 ? '' : ' style="color:#FCA5A5"') + '>' + esc(U.money(rec - spent)) + '</b></div>'
-        : '<div><small>' + esc('Dépenses · ' + cur()) + '</small><b style="color:#FCA5A5">' + esc(U.money(spent)) + '</b></div><div><small>À vérifier</small><b style="color:' + (todoN > 0 ? '#FCD34D' : '#86EFAC') + '">' + todoN + '</b></div>') +
+      (money ? ui.kpi('Recettes apportées · ' + cur(), U.money(rec), '#86EFAC', 'rec') + ui.kpi('Dépenses · ' + cur(), U.money(spent), '#FCA5A5', 'dep') +
+        ui.kpi('Bénéfice · ' + cur(), U.money(rec - spent), rec - spent >= 0 ? '' : '#FCA5A5', 'ben')
+        : ui.kpi('Dépenses · ' + cur(), U.money(spent), '#FCA5A5', 'dep') + '<div><small>À vérifier</small><b style="color:' + (todoN > 0 ? '#FCD34D' : '#86EFAC') + '">' + todoN + '</b></div>') +
       '</div></div>';
+
+    ctx.on('stat', function (a) {
+      var k = a.getAttribute('data-arg'), L = [];
+      if (k === 'rec') { missions.forEach(function (t) { L.push([U.date(num(t.departAt)) + ' · ' + C.route(t), cash(num(t.price)), GREEN]); }); ui.detail('Recettes apportées', cash(rec), GREEN, L, 'Le prix de chaque mission, ' + lab + '.'); }
+      else if (k === 'dep') { Object.keys(byCat).sort(function (x, y) { return byCat[y] - byCat[x]; }).forEach(function (c) { L.push([c, cash(byCat[c]), RED]); }); ui.detail('Dépenses', cash(spent), RED, L, 'Ses dépenses par catégorie, ' + lab + '.'); }
+      else ui.detail('Bénéfice', cash(rec - spent), rec - spent >= 0 ? GREEN : RED, [['Recettes apportées', cash(rec), GREEN], ['Dépenses', '− ' + cash(spent), RED], ['Bénéfice', cash(rec - spent)]], 'Recettes − dépenses, ' + lab + '.');
+    });
+    h += '<div class="puces">' + (str(d.phone) === '' ? '' : '<span data-notr>' + esc(str(d.phone)) + '</span>') + '<span>' + esc(missions.length + ' mission' + (missions.length > 1 ? 's' : '')) + '</span>' +
+      (todoN > 0 ? '<span class="alerte">' + esc(todoN + ' à vérifier') + '</span>' : '') + '</div>';
 
     /* État : mission, permis, accès */
     var onTrip = C.currentTripOf(id), phone = str(d.phone), inv = inviteFor(id);

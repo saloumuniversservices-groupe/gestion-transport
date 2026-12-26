@@ -31,7 +31,10 @@
     }
     var list = S.stations.slice().sort(function (a, b) { return str(a.name).localeCompare(str(b.name), undefined, { sensitivity: 'base' }); }), total = 0;
     list.forEach(function (s) { total += C.stationBalance(str(s.id))[2]; });
-    var h = '<div class="tete"><div class="stats"><div><small>' + esc('Solde total · ' + cur()) + '</small><b style="color:' + (total >= 0 ? '#86EFAC' : '#FCA5A5') + '">' + esc(U.money(total)) + '</b></div></div></div>' + bonsCard();
+    var h = '<div class="tete"><div class="stats">' + ui.kpi('Solde total · ' + cur(), U.money(total), total >= 0 ? '#86EFAC' : '#FCA5A5', 't') + '</div></div>' + bonsCard();
+    ctx.on('stat', function () {
+      ui.detail('Solde total', U.money(total) + ' ' + cur(), total >= 0 ? GREEN : RED, list.map(function (s) { var b = C.stationBalance(str(s.id))[2]; return [str(s.name) + ' · ' + dash(str(s.city)), U.money(b) + ' ' + cur(), b >= 0 ? GREEN : RED]; }), 'Le solde de chaque station : ce qui est déposé, moins ce qui est servi.');
+    });
     var rows = list.map(function (s) {
       var sid = str(s.id), bal = C.stationBalance(sid), fills = C.stationFills(sid), chk = 0, sd = C.stationDeposits(sid);
       fills.forEach(function (e) { if (C.toCheck(e)) chk++; });
