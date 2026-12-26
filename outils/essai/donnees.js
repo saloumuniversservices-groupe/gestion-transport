@@ -61,7 +61,20 @@
   F[C + 'trips'].v8 = { from: 'Dakar', to: 'Lagos', status: 'en_cours', departAt: now - 6 * H, price: 1850000, truckId: 't2', truckPlate: 'DK-5678-CD', driverId: 'd2', driverName: 'Modou Ndiaye', clientId: 'k3', client: 'Lagos Cement Ltd', cargo: 'Ciment · 40 t', loadType: 'porteur', updatedAt: now };
   F[C + 'payments'].p8 = { clientId: 'k3', clientName: 'Lagos Cement Ltd', tripId: 'v8', amount: 500000, method: 'Virement bancaire', note: 'TRX 88213', date: now - 5 * H, createdAt: now - 5 * H, byName: 'Mamadou Sarr', updatedAt: now };
   F[C + 'counters'] = { 'FAC-2026': { n: 8, updatedAt: now }, 'AV-2026': { n: 1, updatedAt: now } };
-  F[C + 'staff'] = {}; F[C + 'payroll'] = { y1: { kind: 'salaire', amount: 90000, date: now - 2 * D } };
+  /* Partie 6 : salaires (mois en cours), saisies annulées, fiches supprimées, mois clôturé */
+  var MK = new Date(now).getFullYear() + '-' + ('0' + (new Date(now).getMonth() + 1)).slice(-2), M0 = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), 1).getTime(), PD = Math.max(M0 + 1000, now - 2 * D);
+  F[C + 'staff'] = { d_d1: { name: 'Ibou Fall', kind: 'chauffeur', salary: 150000 }, m_u2: { name: 'Awa Diop', kind: 'gestionnaire', salary: 200000 },
+    s1: { name: 'Pape Gueye', job: 'Mécanicien', phone: '776661122', kind: 'autre', active: true, salary: 100000 }, s2: { name: 'Ancien gardien', job: 'Gardien', kind: 'autre', active: false, salary: 60000 } };
+  F[C + 'payroll'] = {
+    y1: { staffId: 'd_d1', name: 'Ibou Fall', role: 'Chauffeur', month: MK, kind: 'avance', amount: 50000, method: 'Wave', note: 'Avance de route', date: PD, byUid: 'u1', byName: 'Mamadou Sarr', createdAt: PD, cancelled: false },
+    y2: { staffId: 'd_d1', name: 'Ibou Fall', role: 'Chauffeur', month: MK, kind: 'prime', amount: 10000, method: '', note: 'Bon travail sur Dakar – Tambacounda', date: PD + 60000, byUid: 'u1', byName: 'Mamadou Sarr', createdAt: PD + 60000, cancelled: false },
+    y3: { staffId: 's1', name: 'Pape Gueye', role: 'Mécanicien', month: MK, kind: 'salaire', amount: 100000, method: 'Espèces', note: '', date: PD + 120000, byUid: 'u1', byName: 'Mamadou Sarr', createdAt: PD + 120000, cancelled: false },
+    y4: { staffId: 'd_d1', name: 'Ibou Fall', role: 'Chauffeur', month: MK, kind: 'retenue', amount: 5000, method: '', note: 'Absence', date: PD + 180000, byUid: 'u1', byName: 'Mamadou Sarr', createdAt: PD + 180000,
+      cancelled: true, cancelledAt: now - 1 * H, cancelledBy: 'Mamadou Sarr (PDG)', cancelReason: 'Erreur de montant' } };
+  F[C + 'payments'].p9 = { clientId: 'k1', clientName: 'Ciments du Sahel', tripId: 'v6', amount: 20000, method: 'Espèces', date: now - 4 * D, cancelled: true, cancelledAt: now - 3 * D, cancelledBy: 'Mamadou Sarr (PDG)', cancelReason: 'Doublon (saisi deux fois)', updatedAt: now };
+  F[C + 'trucks'].t9 = { plate: 'DK-0000-ZZ', vtype: 'porteur', deleted: true, deletedAt: now - 3 * D, deletedBy: 'Mamadou Sarr' };
+  F[C + 'clients'].k9 = { name: 'Ancien client SARL', deleted: true, deletedAt: now - 12 * D, deletedBy: 'Awa Diop' };
+  if (window.FAUX_CLOS) F['companies'].c1.closedUntil = M0;
   /* Partie 5 : équipe, accès des chauffeurs, codes en attente, code oublié, historique */
   var M = F[C + 'members'];
   M.u1.contact = 'sarr@exemple.com'; M.u1.joinedAt = now - 300 * D;

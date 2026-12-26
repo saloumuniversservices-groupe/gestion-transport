@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '6';
+  var APP_V = G.APP_V = '7';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -498,7 +498,7 @@
         var pb = G.canApproveBons() ? C.pendingBons().length : 0;
         h += mItem('fuel', 'Bons de carburant', pb > 0 ? String(pb) : null, sc === 'bons', 'bons');
       }
-      if (has('compta')) h += mGroup('compta', 'chart', 'Comptabilité', sc === 'compta', [['Performance', 'compta/0'], ['Factures', 'compta/1'], ['Par chauffeur', 'compta/2'], ['Par véhicule', 'compta/3'], ['Salaires', 'compta/5'], ['Carburant', 'compta/6']]);
+      if (has('compta')) h += mGroup('compta', 'chart', 'Comptabilité', sc === 'compta' || sc === 'month' || sc === 'sum' || sc === 'salary', [['Performance', 'compta/0'], ['Factures', 'compta/1'], ['Par chauffeur', 'compta/2'], ['Par véhicule', 'compta/3'], ['Carburant', 'compta/6']].concat(G.canPay() ? [['Salaires', 'compta/5']] : []));
       h += mItem('delete', 'Saisies annulées', null, sc === 'trash', 'trash');
     }
     h += '<div class="m-title">Entreprise</div>';
@@ -537,6 +537,8 @@
       case 'access': return 'Entreprise › ' + (G.is.owner() ? 'Équipe et accès' : 'Sécurité');
       case 'audit': return 'Entreprise › Historique des actions';
       case 'settings': return "Entreprise › Infos de l'entreprise";
+      case 'about': case 'privacy': return 'Entreprise › À propos';
+      case 'guide': return "Entreprise › Guide d'utilisation";
       default: return null;
     }
   }

@@ -58,6 +58,13 @@
       : '<p class="muted">' + (q.trim() === '' ? 'Aucune facture pour ces filtres. Une facture se valide depuis un voyage, avec « Valider la facture ».' : 'Aucune facture ne correspond à la recherche.') + '</p>') + '</div>';
   }
 
+  /* L'onglet « Factures », montré aussi dans la Comptabilité (renderInvoices) */
+  G.invoicesArea = function (ctx) {
+    ctx.on('invPeriod', function (a) { invPeriod = +a.getAttribute('data-arg'); ui.areaRefresh('inv'); });
+    ctx.on('invStatus', function (a) { invStatus = +a.getAttribute('data-arg'); ui.areaRefresh('inv'); });
+    return ui.searchArea('inv', 'Chercher une facture (numéro, client, ville)', invoicesBody);
+  };
+
   G.views.clients = function (ctx) {
     var tab = parseInt(ctx.arg, 10) || 0; if (tab < 0 || tab > 2) tab = 0;
     G.tabs.clients = tab;

@@ -418,6 +418,10 @@
     if (acts) pc += '<div class="row2 sous serre">' + acts + '</div>';
     if (acc === 'code' && inv && G.has('inviter') && !G.is.viewer()) pc += ui.link('Annuler ce code', 'accCancel');
     if (onTrip) pc += '<button type="button" class="link" data-go="trip/' + esc(str(onTrip.id)) + '">Voir la mission en cours  ›</button>';
+    if (G.canPay()) {
+      var ps = C.payState('d_' + id, C.monthKey(Date.now()));
+      if (ps[0] > 0) pc += ui.kv('Salaire du mois', ps[5] > 0 ? 'reste ' + cash(ps[5]) : 'payé', { color: ps[5] > 0 ? RED : GREEN, bold: true, go: 'salary/d_' + id });
+    }
     h += '<div class="card">' + pc + '</div>';
 
     if (todoN > 0) h += '<section class="card sec"><h3>' + ui.badge('receipt', ORANGE, ui.tint(ORANGE, 0.86), 30) + '<span class="tt">' + esc(todoN + ' saisie' + (todoN > 1 ? 's' : '') + ' à vérifier') +

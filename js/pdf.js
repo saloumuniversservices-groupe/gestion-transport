@@ -191,7 +191,7 @@
 
   /* ---------- Envoyer un PDF (sendFileWhatsApp, sharePdf) ---------- */
   var ui = G.ui, P2 = window.GTP_PAYS;
-  function fileOf(blob, name) { try { return new File([blob], name, { type: 'application/pdf' }); } catch (e) { return null; } }
+  function fileOf(blob, name) { try { return new File([blob], name, { type: blob.type || 'application/pdf' }); } catch (e) { return null; } }
   function canShare(f) { try { return !!f && !!navigator.canShare && navigator.canShare({ files: [f] }); } catch (e) { return false; } }
   function download(blob, name) {
     var u = URL.createObjectURL(blob), a = document.createElement('a');
@@ -202,7 +202,7 @@
   /* Fenêtre « Facture-….pdf est prêt. » : avec un numéro, « Envoyer au client » ; toujours « Envoyer », « Ouvrir », « Télécharger ».
      onSent() : appelé quand le fichier est parti vers le client (pour l'historique). */
   G.sharePdf = function (blob, name, msg, title, phone, onSent) {
-    var f = fileOf(blob, name), wa = phone ? P2.waNumber(phone, G.country()) : '';
+    var f = fileOf(blob, name), wa = phone ? P2.waNumber(phone, G.country()) : '', pdf = !blob.type || blob.type === 'application/pdf';
     var h = '<p data-notr>' + U.esc(name) + ' ' + U.esc(I.t('est prêt.')) + '</p>' +
       (wa ? '<button type="button" class="btn full vert" data-client>Envoyer au client</button>' : '') +
       '<div class="row2"><button type="button" class="btn' + (wa ? ' ghost' : '') + '" data-send>' + (wa ? 'Autre' : 'Envoyer') + '</button><button type="button" class="btn ghost" data-open>Ouvrir</button></div>' +
@@ -221,7 +221,7 @@
       if (onSent) onSent();
       sh.close();
     };
-    sh.body.querySelector('[data-send]').onclick = function () { if (!share()) { download(blob, name); ui.toast('Le PDF est téléchargé.'); } sh.close(); };
+    sh.body.querySelector('[data-send]').onclick = function () { if (!share()) { download(blob, name); ui.toast(pdf ? 'Le PDF est téléchargé.' : 'Le fichier est téléchargé.'); } sh.close(); };
     sh.body.querySelector('[data-open]').onclick = function () { var u = URL.createObjectURL(blob); window.open(u, '_blank'); setTimeout(function () { URL.revokeObjectURL(u); }, 120000); };
     sh.body.querySelector('[data-dl]').onclick = function () { download(blob, name); sh.close(); };
     return sh;

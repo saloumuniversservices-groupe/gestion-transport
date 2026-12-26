@@ -149,13 +149,40 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
     Le salaire du mois sur la fiche d'un chauffeur arrive avec la partie 6.
   - **À corriger aussi dans l'application** : la pastille « Permis expirée » (le logiciel écrit « Permis expiré ») ; « Bonjour , » dans le message d'un code
     sans chauffeur (le logiciel écrit « Bonjour, »).
-- **Laissé pour la partie 6, avec le branchement déjà prêt** : « + Dépense » de la Comptabilité (`GTP.common.expenseNew`) ; Comptabilité, salaires, clôture
-  du mois (`closedUntil`), Saisies annulées, Guide, À propos, recherche du haut, et les phrases propres au logiciel à ajouter aux 4 dictionnaires.
+- **6) Comptabilité, salaires, saisies annulées, recherche, guide, à propos, langues (v7) : le logiciel est complet.**
+  - `js/calc.js` : `natureOf` (0 missions, 1 entretien, 2 frais généraux), `natureTotals`, `monthStart`, `nextMonth`, `monthName`, `monthKey` (« 2026-12 »),
+    `periodFigures` (chiffre d'affaires, encaissé, dépenses avec les salaires versés et les avances), `monthState` (`cours`, `clos`, `aclore`),
+    `people` ([id, nom, rôle, téléphone] : `d_<chauffeur>`, `m_<membre>`, ou l'id d'un autre employé), `personOf`, `salaryOf`, `payState`, `kindLabel`.
+  - `js/compta.js` : écran `compta` (onglets par adresse : `compta/0` Performance = une ligne par mois, `/1` Factures = `GTP.invoicesArea(ctx)` de `clients.js`,
+    `/2` Par chauffeur, `/3` Par véhicule, `/6` Carburant, `/5` Salaires pour ceux qui paient : `GTP.canPay()`), écran `month` (`month/<début du mois en ms>` :
+    chiffres, détail, « Rapport PDF », « Export Excel », contrôle, clôture), écran `sum` (`sum/mis|ent|gen|cat|all|due`, et `sum/<genre>/<début du mois>` ;
+    l'application écrit « genre|mois », le logiciel une adresse), écran `salary` (`salary/<id>` : payer, avance, prime, retenue, reçu PDF, annuler une ligne avec un motif).
+    Clôture : `companies.closedUntil` + `updatedAt`, le PDG seulement ; rouvrir = seulement le dernier mois clôturé. Écritures : `staff/{id}` avec `set(…, { merge: true })`
+    (name, kind, salary, updatedAt ; un autre employé : job, phone, active), `payroll` par `add()` **sans `updatedAt`**, comme l'application (staffId, name, role, month, kind,
+    amount, method, note, date, byUid = soi, byName, createdAt, cancelled). Le mois choisi dans Salaires (`payMonthOffset`) sert aussi à la fiche d'une personne.
+    Un compte sans accès aux salaires (observateur, gestionnaire sans la comptabilité) lit un bénéfice sans les salaires : la page le dit.
+  - `js/documents.js` : `reportPdf(début, fin, nom du mois)`, `exportCsv` (un fichier `.csv` avec « ; », lu par Excel : voyages, dépenses, paiements), `payslipPdf(personne, mois, nom du mois)`.
+    `GTP.sharePdf` partage aussi un fichier qui n'est pas un PDF.
+  - `js/divers.js` : écrans `trash` (Saisies annulées : la ligne ouvre une fenêtre avec « Rétablir (encore N j) » ; véhicules, chauffeurs et clients supprimés : `deleted: false`),
+    `search` (recherche du haut : voyages, clients, véhicules, chauffeurs ; au moins 2 lettres), `guide` (les 9 rubriques de l'application, « Ouvrir cette page », plus une 10e
+    propre au logiciel ; « Revoir le résumé de bienvenue »), `about`, `privacy`. Coordonnées de l'éditeur : `config/app` (`phone`, `whatsapp`, `email`, `privacyUrl`).
+  - Fiche d'un chauffeur : « Salaire du mois » (touche → sa fiche de salaire).
+  - **Langues** : 49 phrases propres au logiciel ajoutées aux 4 dictionnaires (à la fin de chaque fichier ; l'ordre des autres clés n'a pas bougé). Pour chercher une phrase
+    pas traduite : `LANGUES=1 node outils/essai/essai.js .` écrit « LANGUE … » sous chaque essai (beaucoup de noms et de montants : à trier à l'œil).
+    **Ces 49 phrases sont à recopier dans `assets/lang/*.json` de l'application** si elle les affiche un jour.
+  - **Pas repris, voulu** : le résumé de bienvenue ne s'ouvre pas tout seul à la première connexion (il est dans le Guide) ; « Supprimer mon compte » reste dans l'application.
+  - **Différences voulues avec l'application** : dans le rapport PDF du mois, les colonnes Date et Véhicule sont un peu plus larges (elles passaient sur deux lignes) ;
+    À propos dit « sur téléphone, iPhone et ordinateur » ; Confidentialité et la rubrique 9 du guide disent que les rapports de plantage et la suppression du compte sont dans l'application Android.
+  - **À décider par le propriétaire, pareil dans les deux** : le rapport PDF du mois ne compte pas les salaires dans « Dépenses » et « Bénéfice » (`buildReport`), alors que la fiche du mois
+    les compte (`periodFigures`) : les deux chiffres ne sont donc pas les mêmes dès qu'un salaire est versé. Repris tel quel de l'application ; à corriger des deux côtés ensemble.
+- **À reprendre dans l'application Android (liste complète)** : 1) le tampon « PAYÉE » 10 points plus bas ; 2) le titre « Reçus des dépôts » du relevé qui passe à la page suivante
+  avec sa première photo ; 3) l'en-tête des PDF qui garde l'entreprise à gauche et le titre à droite en arabe ; 4) « Permis expiré » (pas « expirée ») ; 5) « Bonjour, » (pas « Bonjour , »)
+  dans le message d'un code sans chauffeur ; 6) les colonnes Date et Véhicule du rapport du mois ; 7) les salaires dans le rapport PDF du mois (à décider) ; 8) les 49 phrases des dictionnaires.
 - Une modification de voyage, de dépense, de client ou de paiement n'envoie que les cases changées (`GTP.changes(avant, après)`, pour ne pas écraser ce que
   le chauffeur envoie au même moment) ; une création écrit la fiche entière, comme `save()` de l'application.
 - Essais : `outils/essai/essai.js` : `file` choisit une photo (`outils/essai/recu.jpg`, un faux reçu), `wa: 1` lit le message préparé pour WhatsApp au lieu
   de l'ouvrir, `pdf: 'nom'` garde le PDF fabriqué dans `/tmp/gtp-vues/nom.pdf` (à regarder avec `pdftoppm -png`) ; la fausse base sait faire `runTransaction`.
-  Toute la suite (176 essais) prend environ 5 minutes.
+  Toute la suite (244 essais) prend environ 7 minutes. `LANGUES=1` relève les phrases pas traduites.
 
 ## La base (Firestore), comme l'application l'utilise
 - `users/{uid}` : `companyId`, `role` (`patron` = PDG, `gestionnaire`, `lecteur` = observateur, `chauffeur`), `name`, `driverId`.

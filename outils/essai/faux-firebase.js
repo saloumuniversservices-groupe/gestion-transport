@@ -22,7 +22,9 @@
     return { id: id, path: path + '/' + id,
       get: function () { return Promise.resolve(snapDoc(path, id)); },
       onSnapshot: function (a, b) { var next = typeof a === 'function' ? a : b, f = function () { next(snapDoc(path, id)); }; setTimeout(f, 20); LIVE.push(f); return function () { var i = LIVE.indexOf(f); if (i >= 0) LIVE.splice(i, 1); }; },
-      set: function (v) { WRITES.push(['set', path + '/' + id, v]); (DB[path] = DB[path] || {})[id] = JSON.parse(JSON.stringify(v)); wrote(); return Promise.resolve(); },
+      set: function (v, o) { WRITES.push([o && o.merge ? 'set+' : 'set', path + '/' + id, v]); var c = DB[path] = DB[path] || {}, n = JSON.parse(JSON.stringify(v));
+        if (o && o.merge && c[id]) Object.keys(n).forEach(function (k) { c[id][k] = n[k]; }); else c[id] = n;
+        wrote(); return Promise.resolve(); },
       update: function (v) { WRITES.push(['update', path + '/' + id, v]); var d = (DB[path] = DB[path] || {})[id] || {}; Object.keys(v).forEach(function (k) { d[k] = v[k]; }); DB[path][id] = d; wrote(); return Promise.resolve(); },
       delete: function () { WRITES.push(['delete', path + '/' + id]); if (DB[path]) delete DB[path][id]; return Promise.resolve(); },
       collection: function (n) { return new Query(path + '/' + id + '/' + n); } };

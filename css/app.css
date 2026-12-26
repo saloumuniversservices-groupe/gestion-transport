@@ -304,4 +304,31 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
   .voy { max-width: 860px; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; align-items: start; }
 }
+/* Comptabilité, salaires, guide, à propos (v7) */
+.cles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 10px; }
+.cles .stat { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.cles .stat b { font-size: 18px; }
+.cles.trois { grid-template-columns: repeat(3, 1fr); margin: 4px 0 6px; }
+.cles.trois .stat, .stat.bleu { background: var(--blue-bg); border: 0; border-radius: 12px; padding: 10px; color: var(--blue); }
+.stat.bleu small { color: var(--blue); }
+.mois-nav { display: flex; align-items: center; margin: 10px 0 8px; }
+.mois-nav b { flex: 1; text-align: center; font-size: 17px; }
+.mois-nav button { min-width: 52px; min-height: 44px; border: 0; background: none; color: var(--blue); font-size: 28px; font-weight: 700; line-height: 1; }
+.mois-nav button:disabled { color: var(--line); }
+.btn.violet { background: #7C3AED; }
+.btn.ghost.rouget { color: var(--red); }
+a.kv.lien { text-decoration: none; color: inherit; align-items: center; min-height: 40px; }
+a.kv.lien > b { color: var(--blue); }
+a.link { display: block; text-decoration: none; }
+.guide { padding-block: 6px; }
+.g-tete { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; border: 0; background: none; text-align: start; font-size: 15px; color: var(--ink); }
+.g-num { color: var(--blue); }
+.g-tete .grow { flex: 1; }
+.g-chev { color: var(--grey); transition: transform .15s; }
+.g-tete[aria-expanded=true] .g-chev { transform: rotate(90deg); }
+[dir=rtl] .g-chev { transform: scaleX(-1); }
+.apropos { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; margin-bottom: 10px; }
+.apropos img { border-radius: 16px; margin-bottom: 6px; }
+.centre { text-align: center; }
+.item.annule .grow .une { -webkit-line-clamp: 1; }
 @media print { #menu, #top, #voile, #sync { display: none !important; } #main { margin: 0; } }

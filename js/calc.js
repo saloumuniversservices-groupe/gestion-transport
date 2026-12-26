@@ -439,5 +439,61 @@
   };
   C.exMoney = function (fcfa) { return 'Ex. ' + U.money(C.exAmt(fcfa)); };
 
+  /* ---------- Comptabilité : nature des dépenses, mois, salaires (natureOf, periodFigures, monthState, people, payState) ---------- */
+  /* 0 = missions, 1 = entretien, 2 = frais généraux */
+  C.natureOf = function (e) {
+    if (C.ENTRETIEN.indexOf(str(e.category)) >= 0) return 1;
+    if (find(S.trips, str(e.tripId)) || str(e.driverId) !== '') return 0;
+    return 2;
+  };
+  C.natureTotals = function (s, e0) {
+    var t = [0, 0, 0];
+    if (e0 == null) e0 = Infinity;
+    S.expenses.forEach(function (e) { if (inR(num(e.date), s, e0)) t[C.natureOf(e)] += num(e.amount); });
+    return t;
+  };
+  C.monthStart = function () { return U.periodStart(2); };
+  C.nextMonth = function (ms) { var d = new Date(ms); d.setMonth(d.getMonth() + 1); return d.getTime(); };
+  /* « Décembre 2026 », dans la langue de l'écran */
+  C.monthName = function (ms) {
+    var I = window.GTP_I18N, l = new Date(ms).toLocaleDateString(I ? I.locale() : 'fr-FR', { month: 'long', year: 'numeric' });
+    return l.charAt(0).toUpperCase() + l.substring(1);
+  };
+  C.monthKey = function (ms) { var d = new Date(ms); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); };
+  /* [chiffre d'affaires, encaissé, dépenses] d'une période (les salaires versés et les avances comptent dans les dépenses) */
+  C.periodFigures = function (s, e) {
+    var billed = 0, spent = 0;
+    S.trips.forEach(function (t) { if (inR(num(t.departAt), s, e)) billed += num(t.price); });
+    S.expenses.forEach(function (x) { if (inR(num(x.date), s, e)) spent += num(x.amount); });
+    S.payroll.forEach(function (p) { var k = str(p.kind); if ((k === 'salaire' || k === 'avance') && inR(num(p.date), s, e)) spent += num(p.amount); });
+    return [billed, C.paymentsSince(s, e), spent];
+  };
+  C.monthState = function (s, e) {
+    if (e > Date.now()) return 'cours';
+    return C.closedUntil() >= e ? 'clos' : 'aclore';
+  };
+  /* Personnes payées : chauffeurs, gestionnaires, autres employés. [id, nom, rôle, téléphone] */
+  C.people = function () {
+    var l = [];
+    S.drivers.forEach(function (d) { l.push(['d_' + str(d.id), str(d.name), 'Chauffeur', str(d.phone)]); });
+    S.members.forEach(function (m) { if (str(m.role) === 'gestionnaire' && m.revoked !== true) l.push(['m_' + str(m.id), str(m.name), 'Gestionnaire', str(m.phone)]); });
+    S.staff.forEach(function (s) { if (str(s.kind) === 'autre' && s.active !== false) l.push([str(s.id), str(s.name), str(s.job) === '' ? 'Employé' : str(s.job), str(s.phone)]); });
+    l.sort(function (a, b) { return a[1].toLowerCase() < b[1].toLowerCase() ? -1 : a[1].toLowerCase() > b[1].toLowerCase() ? 1 : 0; });
+    return l;
+  };
+  C.personOf = function (staffId) { var l = C.people(), i; for (i = 0; i < l.length; i++) if (l[i][0] === staffId) return l[i]; return null; };
+  C.salaryOf = function (staffId) { var s = find(S.staff, staffId); return s ? num(s.salary) : 0; };
+  /* Pour un mois (« 2026-12 ») : [salaire, primes, retenues, avances, salaires payés, reste] */
+  C.payState = function (staffId, month) {
+    var sal = C.salaryOf(staffId), pr = 0, re = 0, av = 0, paid = 0;
+    S.payroll.forEach(function (p) {
+      if (str(p.staffId) !== staffId || str(p.month) !== month) return;
+      var a = num(p.amount), k = str(p.kind);
+      if (k === 'prime') pr += a; else if (k === 'retenue') re += a; else if (k === 'avance') av += a; else if (k === 'salaire') paid += a;
+    });
+    return [sal, pr, re, av, paid, sal + pr - re - av - paid];
+  };
+  C.kindLabel = function (k) { return k === 'salaire' ? 'Salaire versé' : k === 'avance' ? 'Avance' : k === 'prime' ? 'Prime' : k === 'retenue' ? 'Retenue' : k; };
+
   G.calc = C;
 })();

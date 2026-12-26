@@ -14,6 +14,9 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   const LEAF = process.env.LEAFLET || '/home/claude/outils-tmp/leaflet/package/dist';
   const GEST = 'window.FAUX_ROLE="gestionnaire";window.FAUX_PERMS={voyages:true};', OBS = 'window.FAUX_ROLE="lecteur";';
   const TEL = { w: 390, h: 800, init: U1, full: 1 };
+  /* Début de ce mois et du mois d'avant, à l'heure de Dakar (comme le navigateur des essais) */
+  const NOW = new Date(), MS0 = Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), 1), MSP = Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() - 1, 1);
+  const COMPTA = 'window.FAUX_ROLE="gestionnaire";window.FAUX_PERMS={compta:true,supprimer:true};', CLOS = 'window.FAUX_CLOS=1;';
   const tous = [{ name: 'connexion-tel', w: 390, h: 800 }, { name: 'accueil-tel', w: 390, h: 800, init: U1, full: 1 }, { name: 'accueil-ordi', w: 1366, h: 768, init: U1, full: 1 },
     { ...TEL, name: 'voyages-en-cours', hash: '#/trips/0' }, { ...TEL, name: 'voyages-termines', hash: '#/trips/1' }, { ...TEL, name: 'voyages-annules', hash: '#/trips/2' },
     { ...TEL, name: 'voyage-tel', hash: '#/trip/v1', wait: 1200 }, { name: 'voyage-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/trip/v1', wait: 1200 },
@@ -170,7 +173,57 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       { click: '#fJoin button[type=submit]', wait: 700 }] },
     { name: 'code-acces-chauffeur', w: 390, h: 800, txt: 1, writes: 1, steps: [{ click: '[data-act=join]' }, { fill: ['#jCode', 'K7PM-3XQA'] }, { click: '#fJoin button[type=submit]', wait: 700 }] },
     { name: 'code-acces-ok', w: 390, h: 800, full: 1, txt: 1, writes: 1, steps: [{ click: '[data-act=join]' }, { fill: ['#jCode', 'gest2345'] }, { click: '#fJoin button[type=submit]', wait: 700 }, { fill: ['#aName', 'Khady Fall'] },
-      { fill: ['#aMail', 'khady@exemple.com'] }, { fill: ['#aPw', 'essai-2026'] }, { click: '#fAcc button[type=submit]', wait: 1500 }] }];
+      { fill: ['#aMail', 'khady@exemple.com'] }, { fill: ['#aPw', 'essai-2026'] }, { click: '#fAcc button[type=submit]', wait: 1500 }] },
+    /* Partie 6 : comptabilité, salaires, clôture, saisies annulées, recherche, guide, à propos */
+    { ...TEL, name: 'compta-performance', hash: '#/compta/0', txt: 1 }, { name: 'compta-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/compta/0' },
+    { ...TEL, name: 'compta-factures', hash: '#/compta/1', txt: 1 }, { ...TEL, name: 'compta-chauffeurs', hash: '#/compta/2', txt: 1 }, { ...TEL, name: 'compta-vehicules', hash: '#/compta/3', txt: 1 },
+    { ...TEL, name: 'compta-carburant', hash: '#/compta/6', txt: 1 }, { ...TEL, name: 'compta-periode', hash: '#/compta/2', txt: 1, steps: [{ click: '[data-act=period][data-arg="3"]' }] },
+    { ...TEL, name: 'compta-pas-ma-tache', init: U1 + GEST, hash: '#/compta/0', txt: 1 }, { ...TEL, name: 'compta-observateur', init: U1 + OBS, hash: '#/compta/0', txt: 1 },
+    { ...TEL, name: 'compta-gestionnaire', init: U1 + COMPTA, hash: '#/compta/5', txt: 1 },
+    { ...TEL, name: 'mois', hash: '#/month/' + MS0, txt: 1 }, { name: 'mois-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/month/' + MS0 }, { ...TEL, name: 'mois-avant', hash: '#/month/' + MSP, txt: 1 },
+    { ...TEL, name: 'mois-observateur', init: U1 + OBS, hash: '#/month/' + MSP, txt: 1 },
+    { ...TEL, name: 'mois-cloturer', hash: '#/month/' + MSP, writes: 1, steps: [{ click: '[data-act=close]' }, { click: '.sheet [data-ok]', wait: 500 }] },
+    { ...TEL, name: 'mois-clos', init: U1 + CLOS, hash: '#/month/' + MSP, txt: 1 },
+    { ...TEL, name: 'mois-rouvrir', init: U1 + CLOS, hash: '#/month/' + MSP, writes: 1, steps: [{ click: '[data-act=reopen]' }, { click: '.sheet [data-ok]', wait: 500 }] },
+    { ...TEL, name: 'mois-rapport', hash: '#/month/' + MS0, full: 0, pdf: 'rapport', steps: [{ click: '[data-act=report]', wait: 2200 }] },
+    { ...TEL, name: 'mois-export', hash: '#/month/' + MS0, full: 0, pdf: 'export', steps: [{ click: '[data-act=csv]', wait: 900 }] },
+    { ...TEL, name: 'mois-salaires', hash: '#/month/' + MSP, txt: 1, steps: [{ click: '[data-act=salaries]', wait: 500 }] },
+    { ...TEL, name: 'detail-missions', hash: '#/sum/mis', txt: 1 }, { ...TEL, name: 'detail-entretien', hash: '#/sum/ent', txt: 1 }, { ...TEL, name: 'detail-generaux', hash: '#/sum/gen', txt: 1 },
+    { ...TEL, name: 'detail-categories', hash: '#/sum/cat', txt: 1 }, { ...TEL, name: 'detail-toutes', hash: '#/sum/all/' + MSP, txt: 1 }, { ...TEL, name: 'detail-creances', hash: '#/sum/due', txt: 1 },
+    { ...TEL, name: 'salaires', hash: '#/compta/5', txt: 1 }, { name: 'salaires-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/compta/5' },
+    { ...TEL, name: 'salaires-a-payer', hash: '#/compta/5', txt: 1, steps: [{ click: '[data-act=salFilter][data-arg="1"]' }] },
+    { ...TEL, name: 'salaires-recherche', hash: '#/compta/5', txt: 1, steps: [{ fill: ['[data-filter]', 'mécan'] }] },
+    { ...TEL, name: 'salaires-mois-avant', hash: '#/compta/5', txt: 1, steps: [{ click: '[data-act=payPrev]' }] },
+    { ...TEL, name: 'salaire', hash: '#/salary/d_d1', txt: 1 }, { ...TEL, name: 'salaire-paye', hash: '#/salary/s1', txt: 1 }, { ...TEL, name: 'salaire-non-fixe', hash: '#/salary/d_d2', txt: 1 },
+    { ...TEL, name: 'salaire-pas-le-droit', init: U1 + GEST, hash: '#/salary/d_d1', txt: 1 },
+    { ...TEL, name: 'salaire-fixer', hash: '#/salary/d_d2', writes: 1, steps: [{ click: '[data-act=fix]' }, { type: ['input[name=amount]', '120000'] }, { click: '.sheet button[type=submit]', wait: 500 }] },
+    { ...TEL, name: 'salaire-payer', hash: '#/salary/d_d1', writes: 1, txt: 1, steps: [{ click: '[data-act=pay]' }, { select: ['select[name=method]', 'Wave'] }, { fill: ['input[name=note]', 'Salaire du mois'] }, { click: '.sheet button[type=submit]', wait: 500 }] },
+    { ...TEL, name: 'salaire-avance', hash: '#/salary/d_d1', writes: 1, steps: [{ click: '[data-act=avance]' }, { type: ['input[name=amount]', '20000'] }, { click: '.sheet button[type=submit]', wait: 500 }] },
+    { ...TEL, name: 'salaire-prime', hash: '#/salary/d_d1', writes: 1, steps: [{ click: '[data-act=prime]' }, { type: ['input[name=amount]', '15000'] }, { click: '.sheet button[type=submit]', wait: 500 }] },
+    { ...TEL, name: 'salaire-retenue-vide', hash: '#/salary/d_d1', writes: 1, full: 0, steps: [{ click: '[data-act=retenue]' }, { click: '.sheet button[type=submit]', wait: 400 }] },
+    { ...TEL, name: 'salaire-annuler-ligne', hash: '#/salary/d_d1', writes: 1, steps: [{ click: '[data-act=lineCancel][data-arg=y1]' }, { click: 'input[name=motif][value="Erreur de montant"]' }, { click: '.sheet button[type=submit]', wait: 500 }] },
+    { ...TEL, name: 'salaire-recu', hash: '#/salary/d_d1', full: 0, pdf: 'recu-salaire', steps: [{ click: '[data-act=slip]', wait: 1800 }] },
+    { ...TEL, name: 'salaire-gestionnaire', init: U1 + COMPTA, hash: '#/salary/s1', txt: 1 },
+    { ...TEL, name: 'employe-nouveau', hash: '#/compta/5', writes: 1, steps: [{ click: '[data-act=staffNew]' }, { fill: ['input[name=name]', 'Samba Diallo'] }, { fill: ['input[name=job]', 'Gardien'] }, { type: ['input[name=salary]', '75000'] },
+      { click: '.sheet button[type=submit]', wait: 500 }] },
+    { ...TEL, name: 'employe-modifier', hash: '#/salary/s1', writes: 1, steps: [{ click: '#top [data-act=salEdit]' }, { click: '.sheet [data-i="1"]', wait: 400 }, { fill: ['input[name=job]', 'Chef mécanicien'] }, { click: '.sheet button[type=submit]', wait: 500 }] },
+    { ...TEL, name: 'salaire-mois-clos', init: U1 + CLOS, hash: '#/compta/5', txt: 1, steps: [{ click: '[data-act=payPrev]' }, { click: '[data-go="salary/d_d1"]', wait: 400 }] },
+    { ...TEL, name: 'chauffeur-salaire', hash: '#/driverView/d1', txt: 1 },
+    { ...TEL, name: 'annulees', hash: '#/trash', txt: 1 }, { name: 'annulees-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/trash' }, { ...TEL, name: 'annulees-observateur', init: U1 + OBS, hash: '#/trash', txt: 1 },
+    { ...TEL, name: 'annulees-recherche', hash: '#/trash', txt: 1, steps: [{ fill: ['[data-filter]', 'doublon'] }] },
+    { ...TEL, name: 'annulee-fenetre', hash: '#/trash', full: 0, txt: 1, steps: [{ click: '[data-act=trashOpen][data-arg="expenses/e8"]', wait: 400 }] },
+    { ...TEL, name: 'annulee-retablir', hash: '#/trash', writes: 1, steps: [{ click: '[data-act=trashOpen][data-arg="expenses/e8"]', wait: 400 }, { click: '.sheet [data-act=restore]', wait: 500 }, { click: '.sheet [data-ok]', wait: 500 }] },
+    { ...TEL, name: 'supprime-retablir', hash: '#/trash', writes: 1, steps: [{ click: '[data-act=undelete][data-arg="trucks/t9"]' }, { click: '.sheet [data-ok]', wait: 500 }] },
+    { ...TEL, name: 'recherche', hash: '#/search', txt: 1 }, { ...TEL, name: 'recherche-dakar', hash: '#/search', txt: 1, steps: [{ fill: ['[data-area=global]', 'dakar'] }] },
+    { name: 'recherche-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/search', steps: [{ fill: ['[data-area=global]', 'fall'] }] },
+    { ...TEL, name: 'recherche-rien', hash: '#/search', txt: 1, steps: [{ fill: ['[data-area=global]', 'zzzz'] }] },
+    { ...TEL, name: 'recherche-gestionnaire', init: U1 + GEST, hash: '#/search', txt: 1, steps: [{ fill: ['[data-area=global]', 'ci'] }] },
+    { ...TEL, name: 'guide', hash: '#/guide', txt: 1 }, { ...TEL, name: 'guide-ouvert', hash: '#/guide', txt: 1, steps: [{ click: '[data-act=gPart][data-arg="6"]' }, { click: '[data-act=gPart][data-arg="9"]' }] },
+    { ...TEL, name: 'guide-page', hash: '#/guide', txt: 1, steps: [{ click: '[data-act=gPart][data-arg="6"]' }, { click: '.guide [data-go]', wait: 500 }] },
+    { ...TEL, name: 'guide-bienvenue', hash: '#/guide', full: 0, txt: 1, steps: [{ click: '[data-act=gIntro]' }, { click: '.sheet [data-next]', wait: 500 }] },
+    { ...TEL, name: 'guide-gestionnaire', init: U1 + GEST, hash: '#/guide', steps: [{ click: '[data-act=gPart][data-arg="0"]' }, { click: '[data-act=gPart][data-arg="6"]' }] },
+    { name: 'guide-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/guide', steps: [{ click: '[data-act=gPart][data-arg="1"]' }] },
+    { ...TEL, name: 'a-propos', hash: '#/about', txt: 1 }, { name: 'a-propos-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/about' }, { ...TEL, name: 'confidentialite', hash: '#/privacy', txt: 1 }];
   const only = process.argv[3] && process.argv[3][0] !== '[' ? process.argv[3].split(',') : null;
   const cas = process.argv[3] && process.argv[3][0] === '[' ? JSON.parse(process.argv[3]) : only ? tous.filter(c => only.includes(c.name)) : tous;
   let bad = 0;
@@ -196,7 +249,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       await page.waitForTimeout(st.wait || 300);
     }
     await page.screenshot({ path: OUT + '/' + c.name + '.png', fullPage: !!c.full });
-    const info = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, txt: document.body.innerText.slice(0, 1500), bad: /undefined|NaN|\[object/.test(document.body.innerText) }));
+    const info = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, txt: (m => document.body.innerText.replace(m ? m.innerText : '', '').slice(0, 1800))(document.getElementById('menu')), bad: /undefined|NaN|\[object/.test(document.body.innerText) }));
     const err2 = errs.filter(e => !/ERR_FAILED|net::/.test(e));
     console.log('== ' + c.name + ' | déborde: ' + info.over + ' | mots suspects: ' + info.bad + (err2.length ? ' | ' + err2.join(' ; ') : ''));
     if (c.writes) console.log('   écrit : ' + (await page.evaluate(() => JSON.stringify(window.FAUX_WRITES))).replace(/"(img|logo|payQr)":"[^"]{40,}"/g, '"$1":"…image…"').slice(0, 2600));
@@ -204,9 +257,27 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     if (c.pdf) {
       const b64 = await page.evaluate(() => new Promise(ok => { const r = window.GTP.pdfLast; if (!r) { ok(''); return; } const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] + '|' + r.name); fr.readAsDataURL(r.blob); }));
       if (!b64) { console.log('   PDF : AUCUN'); bad++; }
-      else { const buf = Buffer.from(b64.split('|')[0], 'base64'); fs.writeFileSync(OUT + '/' + c.pdf + '.pdf', buf); console.log('   PDF : ' + b64.split('|')[1] + ' · ' + Math.round(buf.length / 1024) + ' Ko'); }
+      else {
+        const buf = Buffer.from(b64.split('|')[0], 'base64'), nm = b64.split('|')[1], csv = /\.csv$/.test(nm);
+        fs.writeFileSync(OUT + '/' + c.pdf + (csv ? '.csv' : '.pdf'), buf);
+        console.log('   ' + (csv ? 'Fichier' : 'PDF') + ' : ' + nm + ' · ' + Math.round(buf.length / 1024) + ' Ko');
+        if (csv) console.log(buf.toString('utf8').split('\n').slice(0, 14).join('\n   | '));
+      }
     }
     if (c.txt) console.log(info.txt.replace(/\n+/g, ' ⏎ '));
+    /* LANGUES=1 : les phrases de l'écran que le dictionnaire anglais ne connaît pas (à ajouter aux 4 fichiers de lang/) */
+    if (process.env.LANGUES) {
+      const miss = await page.evaluate(async () => {
+        const I = window.GTP_I18N; await I.need('en');
+        const out = [], seen = {};
+        const add = s => { s = (s || '').trim(); if (!s || seen[s] || !/[A-Za-zÀ-ÿ]{3}/.test(s)) return; seen[s] = 1; const r = I.tr(s, 'en'); if (r === s || /[éèêàùçôîûâœ]|\b(le|la|les|des|une|pour|avec|dans|sur|est|sont|vous|votre|vos|ce|cette|du|au|aux)\b/i.test(r)) out.push(s + '  ==>  ' + r); };
+        const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let n; while ((n = w.nextNode())) { const p = n.parentNode; if (!p || /SCRIPT|STYLE/.test(p.nodeName) || (p.closest && p.closest('[data-notr]'))) continue; add(n.nodeValue); }
+        document.querySelectorAll('[placeholder]').forEach(e => add(e.getAttribute('placeholder')));
+        return out;
+      });
+      miss.forEach(m => console.log('   LANGUE ' + m));
+    }
     if (err2.length || info.bad || info.over > 0) bad++;
     await ctx.close();
   }

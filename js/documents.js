@@ -275,4 +275,173 @@
       return { blob: p.save(), name: 'Plein-' + slug(str(e.stationName)) + '-bon-' + str(e.bonCode).replace(/[^0-9A-Za-z]/g, '') + '.pdf' };
     });
   };
+
+  /* ---------- Rapport d'un mois (buildReport) ---------- */
+  function inR(v, s, e) { return v >= s && v < e; }
+  D.reportPdf = function (s, e, label) {
+    brand();
+    return Pdf.img(str(S.company.logo)).then(function (logo) {
+      var W = Pdf.W, M = Pdf.M, p = new Pdf(S.companyName + ' · Rapport ' + label), x0 = M;
+      if (logo) { p.image(logo, M, M, 54, 54); x0 = M + 64; }
+      p.textAt(S.companyName, x0, M, 300, 15, true, Pdf.NAVY, 'l');
+      p.textAt('Rapport mensuel · ' + label, x0, M + 22, 300, 11, false, Pdf.GREY, 'l');
+      p.textAt('Édité le ' + U.dateTime(Date.now()) + '\npar ' + S.userName, 360, M, W - M - 360, 8.5, false, Pdf.GREY, 'r');
+      p.y = M + 70;
+
+      var billed = 0, spent = 0, mt = [], me = [], z, w, r;
+      S.trips.forEach(function (t) { if (inR(num(t.departAt), s, e)) { mt.push(t); billed += num(t.price); } });
+      mt.sort(function (a, b) { return num(a.departAt) - num(b.departAt); });
+      S.expenses.forEach(function (x) { if (inR(num(x.date), s, e)) { me.push(x); spent += num(x.amount); } });
+      var cashed = C.paymentsSince(s, e);
+      p.kpis(["Chiffre d'affaires", 'Encaissé', 'Dépenses', 'Bénéfice'], [U.money(billed), U.money(cashed), U.money(spent), U.money(billed - spent)],
+        [Pdf.INK, Pdf.GREEN, Pdf.RED, billed - spent >= 0 ? Pdf.GREEN : Pdf.RED]);
+      p.text(mt.length + ' voyage(s) · montants en ' + cur() + " · bénéfice = chiffre d'affaires − dépenses.", 8.5, false, Pdf.GREY);
+
+      p.section('Voyages du mois');
+      w = [1.75, 2.8, 1.85, 1.9, 1.5, 1.3, 1.5]; r = [false, false, false, false, true, true, true];   /* date et plaque un peu plus larges que dans l'application : elles passaient sur deux lignes */
+      p.row(['Date', 'Trajet', 'Véhicule', 'Chauffeur', 'Prix', 'Frais', 'Bénéfice'], w, r, true, false, false);
+      z = false;
+      mt.forEach(function (t) {
+        var fr = C.tripExpenses(str(t.id));
+        p.row([U.date(num(t.departAt)), C.route(t), str(t.truckPlate), str(t.driverName), U.money(num(t.price)), U.money(fr), U.money(num(t.price) - fr)], w, r, false, z, false);
+        z = !z;
+      });
+      if (!mt.length) p.text('Aucun voyage ce mois.', 9.5, false, Pdf.GREY);
+
+      p.section('Par véhicule');
+      w = [1.9, 1.3, 1.7, 1.7, 1.7, 1.4, 1.4]; r = [false, true, true, true, true, true, true];
+      p.row(['Véhicule', 'Voyages', 'Recettes', 'Dépenses', 'Bénéfice', 'Carburant', 'L/100 km'], w, r, true, false, false);
+      z = false;
+      S.trucks.forEach(function (tr) {
+        var id = str(tr.id), n = 0, rec = 0, dep = 0, lit = 0, c = C.consumption(id);
+        mt.forEach(function (t) { if (str(t.truckId) === id) { n++; rec += num(t.price); } });
+        me.forEach(function (x) { if (str(x.truckId) === id) { dep += num(x.amount); if (str(x.category) === C.FUEL) lit += dbl(x.liters); } });
+        p.row([str(tr.plate), String(n), U.money(rec), U.money(dep), U.money(rec - dep), lit > 0 ? Math.round(lit) + ' L' : '-', c > 0 ? C.f1(c) : '-'], w, r, false, z, false);
+        z = !z;
+      });
+
+      p.section('Par chauffeur');
+      w = [3, 1.4, 2, 1.6, 1.6]; r = [false, true, true, true, true];
+      p.row(['Chauffeur', 'Missions', 'Dépenses saisies', 'Sans reçu', 'À vérifier'], w, r, true, false, false);
+      z = false;
+      S.drivers.forEach(function (d) {
+        var id = str(d.id), n = 0, noPhoto = 0, todo = 0, dep = 0;
+        mt.forEach(function (t) { if (str(t.driverId) === id) n++; });
+        me.forEach(function (x) { if (str(x.driverId) === id) { dep += num(x.amount); if (x.hasPhoto !== true) noPhoto++; if (C.toCheck(x)) todo++; } });
+        p.row([str(d.name), String(n), U.money(dep), String(noPhoto), String(todo)], w, r, false, z, false);
+        z = !z;
+      });
+
+      var byCat = {}, cats;
+      me.forEach(function (x) { byCat[str(x.category)] = (byCat[str(x.category)] || 0) + num(x.amount); });
+      cats = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
+      if (cats.length) {
+        p.section('Dépenses par catégorie');
+        w = [4, 2, 1.2]; r = [false, true, true];
+        p.row(['Catégorie', 'Montant', 'Part'], w, r, true, false, false);
+        z = false;
+        cats.forEach(function (k) { p.row([k, U.money(byCat[k]), (spent > 0 ? Math.round(byCat[k] * 100 / spent) : 0) + ' %'], w, r, false, z, false); z = !z; });
+      }
+
+      if (S.clients.length) {
+        p.section('Créances clients (à ce jour)');
+        w = [4, 2, 2, 2]; r = [false, true, true, true];
+        p.row(['Client', 'Facturé', 'Payé', 'Reste'], w, r, true, false, false);
+        z = false;
+        S.clients.forEach(function (cl) {
+          var b = C.clientBalance(str(cl.id));
+          if (b[0] === 0 && b[1] === 0) return;
+          p.row([str(cl.name), U.money(b[0]), U.money(b[1]), U.money(Math.max(0, b[2]))], w, r, false, z, b[2] > 0);
+          z = !z;
+        });
+      }
+
+      p.section("Points d'attention");
+      var todoAll = 0, noPhotoAll = 0, any = false;
+      me.forEach(function (x) { if (C.toCheck(x)) todoAll++; if (str(x.byRole) === 'chauffeur' && x.hasPhoto !== true) noPhotoAll++; });
+      C.fuelAnomalies(s, e).forEach(function (a) {
+        p.text('• Carburant anormal : ' + a[1] + ' le ' + a[0] + ' : ' + a[2] + ' L/100 km (moyenne ' + a[3] + ')' + (a[4] === '' ? '' : ', saisi par ' + a[4]), 9.5, false, Pdf.RED); any = true;
+      });
+      if (todoAll > 0) { p.text('• ' + todoAll + ' dépense(s) de chauffeurs pas encore vérifiée(s).', 9.5, false, Pdf.INK); any = true; }
+      if (noPhotoAll > 0) { p.text('• ' + noPhotoAll + ' dépense(s) de chauffeurs sans photo de reçu.', 9.5, false, Pdf.INK); any = true; }
+      C.alerts().forEach(function (a) { p.text('• ' + a[0] + ' : ' + a[1], 9.5, false, a[2] === 'r' ? Pdf.RED : Pdf.INK); any = true; });
+      if (!any) p.text('Rien à signaler.', 9.5, false, Pdf.GREEN);
+      return { blob: p.save(), name: 'Rapport-' + label.replace(/ /g, '-') + '.pdf' };
+    });
+  };
+
+  /* ---------- Export d'un mois pour Excel (buildCsv) : voyages, dépenses, paiements ---------- */
+  function csv(v) {
+    var s = v == null ? '' : String(v).replace(/\r/g, ' ').replace(/\n/g, ' ');
+    if (s.indexOf(';') >= 0 || s.indexOf('"') >= 0) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+  D.exportCsv = function (s, e, label) {
+    var sb = '\ufeff' + 'VOYAGES ' + label + '\n' + I.t('Date;Trajet;Client;Véhicule;Chauffeur;Prix;Frais;Bénéfice;Payé;Reste;Facture;Statut') + '\n';
+    C.sortedTrips().forEach(function (t) {
+      if (!inR(num(t.departAt), s, e)) return;
+      var id = str(t.id), price = num(t.price), fr = C.tripExpenses(id), paid = C.paidForTrip(id), cl = find(S.clients, str(t.clientId));
+      sb += [U.date(num(t.departAt)), csv(C.route(t)), csv(cl ? str(cl.name) : str(t.client)), csv(str(t.truckPlate)), csv(str(t.driverName)), price, fr, price - fr, paid, price - paid,
+        csv(str(t.invoiceNo)), str(t.status) === 'en_cours' ? 'En cours' : 'Terminé'].join(';') + '\n';
+    });
+    sb += '\n' + 'DÉPENSES ' + label + '\n' + I.t('Date;Catégorie;Montant;Véhicule;Voyage;Saisi par;Litres;Compteur km;Payé avec;Reçu;Vérifié;Note') + '\n';
+    S.expenses.filter(function (x) { return inR(num(x.date), s, e); }).sort(function (a, b) { return num(a.date) - num(b.date); }).forEach(function (x) {
+      var t = find(S.trips, str(x.tripId));
+      sb += [U.date(num(x.date)), csv(str(x.category)), num(x.amount), csv(str(x.truckPlate)), csv(t ? C.route(t) : ''), csv(str(x.byName)), dbl(x.liters) > 0 ? C.fmtLiters(dbl(x.liters)) : '',
+        num(x.odometer) > 0 ? num(x.odometer) : '', x.fromAdvance === true ? 'Frais de voyage' : 'Caisse', x.hasPhoto === true ? 'Oui' : 'Non', C.toCheck(x) ? 'Non' : 'Oui', csv(str(x.note))].join(';') + '\n';
+    });
+    sb += '\n' + 'PAIEMENTS CLIENTS ' + label + '\n' + I.t('Date;Client;Montant;Mode;Référence') + '\n';
+    S.payments.forEach(function (pm) {
+      if (!inR(num(pm.date), s, e)) return;
+      sb += [U.date(num(pm.date)), csv(str(pm.clientName)), num(pm.amount), csv(str(pm.method)), csv(str(pm.note))].join(';') + '\n';
+    });
+    return { blob: new Blob([sb], { type: 'text/csv;charset=utf-8' }), name: 'Export-' + label.replace(/ /g, '-') + '.csv', text: sb };
+  };
+
+  /* ---------- Reçu de salaire d'une personne pour un mois (payslipPdf). p = [id, nom, poste, téléphone] ---------- */
+  D.payslipPdf = function (p0, month, ml) {
+    brand();
+    var st = C.payState(p0[0], month);
+    var lines = S.payroll.filter(function (x) { return str(x.staffId) === p0[0] && str(x.month) === month; }).sort(function (a, b) { return num(a.date) - num(b.date); });
+    return Pdf.img(str(S.company.logo)).then(function (logo) {
+      var W = Pdf.W, M = Pdf.M, pdf = new Pdf(S.companyName + ' · Reçu de salaire ' + ml), x0 = M, info = '', co = S.company;
+      if (logo) { pdf.image(logo, M, M, 60, 60); x0 = M + 72; }
+      pdf.textAt(S.companyName, x0, M, 300, 16, true, Pdf.NAVY, 'l');
+      if (str(co.address) !== '') info += str(co.address) + '\n';
+      if (str(co.ninea) !== '') info += 'NINEA : ' + str(co.ninea);
+      pdf.textAt(info.trim(), x0, M + 22, 300, 9, false, Pdf.GREY, 'l');
+      pdf.textAt('REÇU DE SALAIRE', 330, M, W - M - 330, 18, true, Pdf.BLUE, 'r');
+      pdf.textAt('Période : ' + ml, 330, M + 26, W - M - 330, 10, true, Pdf.INK, 'r');
+      pdf.y = M + 90;
+      pdf.text('Employé : ' + p0[1] + '\nPoste : ' + p0[2] + (p0[3] === '' ? '' : '\nTéléphone : ' + p0[3]), 11, false, Pdf.INK);
+      pdf.space(10);
+      var w = [5, 2], r = [false, true], net = st[0] + st[1] - st[2];
+      pdf.row(['Élément', 'Montant (' + cur() + ')'], w, r, true, false, false);
+      pdf.row(['Salaire de base', U.money(st[0])], w, r, false, false, false);
+      if (st[1] > 0) pdf.row(['Primes', '+ ' + U.money(st[1])], w, r, false, true, false);
+      if (st[2] > 0) pdf.row(['Retenues', '- ' + U.money(st[2])], w, r, false, false, false);
+      pdf.row(['Net à payer pour le mois', U.money(net)], w, r, false, false, true);
+      pdf.space(12);
+      pdf.section('Versements');
+      var pw = [2, 2.2, 2.4, 2], pr = [false, false, false, true], z = false;
+      pdf.row(['Date', 'Nature', 'Mode', 'Montant'], pw, pr, true, false, false);
+      lines.forEach(function (x) {
+        var k = str(x.kind);
+        if (k !== 'salaire' && k !== 'avance') return;
+        pdf.row([U.date(num(x.date)), C.kindLabel(k), str(x.method), U.money(num(x.amount))], pw, pr, false, z, false);
+        z = !z;
+      });
+      pdf.space(8);
+      pdf.total('Total versé', U.money(st[3] + st[4]) + ' ' + cur(), 11, true, Pdf.GREEN, 330);
+      pdf.total(st[5] > 0 ? 'Reste à payer' : 'Solde', U.money(Math.max(0, st[5])) + ' ' + cur(), 12, true, st[5] > 0 ? Pdf.RED : Pdf.GREEN, 330);
+      pdf.space(10);
+      var words = MOTS.of(st[3] + st[4], pdf.lang);
+      pdf.text('Arrêté le présent reçu à la somme versée de : ' + words.charAt(0).toUpperCase() + words.substring(1) + ' ' + I.tr(PAYS.words(G.country()), pdf.lang) + '.', 9.5, false, Pdf.INK);
+      pdf.space(40);
+      pdf.need(60);
+      pdf.textAt("L'employeur", M, pdf.y, 200, 10, true, Pdf.INK, 'l');
+      pdf.textAt("L'employé(e)", 330, pdf.y, W - M - 330, 10, true, Pdf.INK, 'r');
+      return { blob: pdf.save(), name: 'Recu-salaire-' + slug(p0[1]) + '-' + month + '.pdf' };
+    });
+  };
 })();
