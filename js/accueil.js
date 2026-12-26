@@ -99,6 +99,10 @@
     return '<button type="button" class="news" data-go="' + n[1] + '">' + ui.badge('trend_up', '#fff', '#047857', 36) + '<span class="grow"><small>Bonne nouvelle</small><span>' + esc(n[0]) + '</span></span></button>';
   }
 
+  function cadre(inner) { return '<section class="cadre">' + inner + '</section>'; }
+  function tuile(icon, color, label, value, go) {
+    return '<button type="button" class="tuile" data-go="' + esc(go) + '">' + ui.badge(icon, color, ui.tint(color, 0.86), 38) + '<span class="grow"><small>' + esc(label) + '</small><b>' + esc(value) + '</b></span>' + IC('chevron', 18, 'chev') + '</button>';
+  }
   G.views.home = function (ctx) {
     G.homeHead();
     var has = G.has, is = G.is, h = hero();
@@ -117,7 +121,7 @@
     if (relance > 0) tr.push(ui.row({ icon: 'box', color: '#92400E', title: relance + (relance > 1 ? ' clients à relancer' : ' client à relancer'), sub: U.money(C.receivables()) + ' ' + G.cur() + ' à encaisser', go: 'clients/1' }));
     var todo = ui.listHeader(tr.length ? "À faire aujourd'hui · " + tr.length : "À faire aujourd'hui");
     if (!tr.length) tr.push(ui.row({ icon: 'check', color: '#047857', title: 'Tout est à jour' }));
-    todo += ui.list(tr) + goodNews();
+    todo = cadre(todo + ui.list(tr)) + goodNews();
 
     /* Voyages en cours */
     var vr = [], st = C.sortedTrips();
@@ -127,7 +131,7 @@
       vr.push(ui.row({ icon: 'route', color: t.tracking === true ? '#047857' : '#1E3A8A', title: C.route(t), sub: U.dash(str(t.driverName)) + (num(t.lastAt) > 0 ? ' · vu ' + U.ago(num(t.lastAt)) : ''), go: 'trip/' + str(t.id) }));
     }
     if (!vr.length) vr.push(ui.row({ icon: 'route', color: '#4B5563', title: 'Aucun voyage en cours' }));
-    var voy = ui.listHeader('Voyages en cours', 'Tout voir', 'trips/0') + ui.list(vr);
+    var voy = cadre(ui.listHeader('Voyages en cours', 'Tout voir', 'trips/0') + ui.list(vr));
 
     /* Bénéfices du jour, de la semaine, du mois et de l'année */
     var ben = '';
@@ -139,9 +143,14 @@
         if (p === 3 && rc === C.revenueSince(U.periodStart(2)) && dp === C.expensesSince(U.periodStart(2))) continue; /* année = mois */
         br.push(ui.row({ title: names[p], sub: 'recettes ' + U.money(rc) + ' · dépenses ' + G.cash(dp), val: (bn > 0 ? '+' : '') + G.cash(bn), valCls: bn >= 0 ? 'pos' : 'neg', go: 'compta/0/' + p }));
       }
-      if (br.length) ben = ui.listHeader('Bénéfices', 'Tout voir', 'compta/0') + ui.list(br);
+      if (br.length) ben = cadre(ui.listHeader('Bénéfices', 'Tout voir', 'compta/0') + ui.list(br));
     }
     ctx.on('support', G.openSupport || function () { });
-    return h + '<div class="cols"><div>' + todo + ben + '</div><div>' + voy + '</div></div>';
+    /* Les cases du haut, encadrées comme dans Gestion SU : chacune ouvre sa page */
+    var nv = 0; st.forEach(function (t) { if (str(t.status) === 'en_cours') nv++; });
+    var tu = tuile('route', '#1E3A8A', 'Voyages en cours', String(nv), 'trips/0');
+    if (has('clients') || has('compta')) tu += tuile('money', '#047857', 'À encaisser · ' + G.cur(), U.money(C.receivables()), 'clients/1');
+    tu += tuile('receipt', '#92400E', 'Dépenses à vérifier', String(toVerify), 'activity/0') + tuile('warning', '#B91C1C', 'À surveiller', String(al.length), 'alerts');
+    return '<div class="accueil">' + h + '<div class="tuiles">' + tu + '</div><div class="cols"><div>' + todo + ben + '</div><div>' + voy + '</div></div></div>';
   };
 })();

@@ -398,3 +398,39 @@ button.stat.kpi:hover { background: var(--blue-bg); }
 .row2 > button.stat.kpi { flex: 1; }
 button.kv.dt-l { width: 100%; background: none; border-inline: 0; border-bottom: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; }
 button.kv.dt-l:hover { background: #F9FAFB; }
+
+/* ---------- Accueil encadré et rubriques du menu dessinées comme dans Gestion SU (v14), avec le bleu et l'orange ---------- */
+.m-list { padding: 8px 10px 22px; background: #F4F6FB; }
+.m-title { display: flex; align-items: center; gap: 8px; padding: 16px 4px 8px; color: var(--navy); }
+.m-title::after { content: ''; flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--amber), transparent); }
+.m-item { min-height: 50px; margin-top: 7px; padding: 8px 12px; background: #fff; border: 1.5px solid #D5DCEB; border-radius: 14px; font-weight: 600; box-shadow: 0 1px 2px rgba(19, 33, 63, .06); }
+.m-item:first-child { margin-top: 0; }
+.m-item > .ic:first-child { width: 34px; height: 34px; padding: 7px; border-radius: 10px; background: var(--blue-bg); flex: none; }
+.m-item:hover { background: #fff; border-color: var(--blue); }
+.m-item.on { background: var(--blue-bg); border: 2px solid var(--blue); box-shadow: inset 0 -3px 0 var(--amber); }
+.m-item.on > .ic:first-child { background: var(--blue); color: #fff; }
+.m-sub { min-height: 42px; margin-top: 5px; margin-inline-start: 22px; width: calc(100% - 22px); padding-inline-start: 14px; font-weight: 500; border: 1px solid #E2E8F3; border-inline-start: 3px solid var(--amber); border-radius: 10px; box-shadow: none; }
+.m-ver { text-align: center; padding-top: 16px; }
+.accueil .hero { border: 2px solid var(--amber); box-shadow: 0 4px 14px rgba(19, 33, 63, .18); }
+.tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.tuile { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; min-height: 70px; padding: 10px 12px; background: #fff; border: 1.5px solid #C9D3E8; border-radius: 16px; text-align: start; color: var(--ink); box-shadow: 0 1px 3px rgba(19, 33, 63, .08); }
+.tuile::before { content: ''; position: absolute; top: 0; inset-inline-end: 0; width: 22px; height: 22px; background: var(--amber); clip-path: polygon(100% 0, 0 0, 100% 100%); }
+[dir=rtl] .tuile::before { clip-path: polygon(0 0, 100% 0, 0 100%); }
+.tuile::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, var(--blue), var(--amber)); }
+.tuile:hover { border-color: var(--blue); }
+.tuile .grow { flex: 1; min-width: 0; }
+.tuile small { display: block; font-size: 12px; font-weight: 600; color: var(--grey); }
+.tuile b { display: block; font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+.tuile .chev { color: #9CA3AF; flex: none; }
+.cadre { position: relative; margin-top: 14px; background: #fff; border: 1.5px solid #C9D3E8; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(19, 33, 63, .08); }
+.cadre::after { content: ''; display: block; height: 4px; background: linear-gradient(90deg, var(--blue), var(--amber)); }
+.cadre > .lh { padding: 11px 14px; background: var(--blue-bg); border-bottom: 1.5px solid #C9D3E8; align-items: center; }
+.cadre > .lh b { color: var(--navy); font-size: 13px; }
+.cadre > .list { border-radius: 0; box-shadow: none; }
+.accueil .hsearch { border: 1.5px solid #C9D3E8; }
+.accueil .news { margin-top: 14px; }
+@media (min-width: 1000px) {
+  #content:has(> .accueil) { max-width: 1280px; }
+  .tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .tuile { min-height: 84px; } .tuile b { font-size: 22px; }
+}
