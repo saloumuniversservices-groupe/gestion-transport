@@ -332,3 +332,37 @@ a.link { display: block; text-decoration: none; }
 .centre { text-align: center; }
 .item.annule .grow .une { -webkit-line-clamp: 1; }
 @media print { #menu, #top, #voile, #sync { display: none !important; } #main { margin: 0; } }
+
+/* ---------- Affichage comme Gestion SU (v8) : barre du haut, lignes confortables, listes en tableau sur ordinateur ---------- */
+.t-clock { font-size: 17px; font-weight: 800; letter-spacing: .02em; background: rgba(255, 255, 255, .12); border-radius: 10px; padding: 6px 10px; white-space: nowrap; flex: none; font-variant-numeric: tabular-nums; }
+.t-clock i { font-style: normal; animation: tClk 2s steps(1) infinite; }
+@keyframes tClk { 50% { opacity: .25; } }
+.t-who { display: none; background: rgba(255, 255, 255, .12); border: 0; color: #fff; border-radius: 10px; padding: 5px 12px; text-align: start; max-width: 220px; flex: none; }
+.t-who b { display: block; font-size: 13px; line-height: 1.2; overflow-wrap: anywhere; }
+.t-who small { display: block; font-size: 12px; color: var(--pale); }
+.t-find { display: none; }
+#top .t-tt ~ .t-clock { display: none; }
+.item .grow .multi > span { display: block; }
+.list.it-w > .item, .list.it-w .item { flex-wrap: wrap; position: relative; padding-inline-end: 36px; row-gap: 4px; }
+.list.it-w .item > .grow { flex: 1 1 calc(100% - 52px); }
+.list.it-w .item > .grow:first-child { flex-basis: 100%; }
+.list.it-w .item > .val, .list.it-w .item > .droite, .list.it-w .item > .pill { margin-inline-start: auto; }
+.list.it-w .item > .val ~ .pill, .list.it-w .item > .val ~ .val { margin-inline-start: 0; }
+.list.it-w .item > .chev { position: absolute; inset-inline-end: 10px; top: 50%; margin-top: -9px; }
+.list.it-w .item > .droite { flex-direction: row; align-items: center; gap: 8px; }
+@media (min-width: 1000px) {
+  .t-find, .t-who { display: inline-flex; flex-direction: column; justify-content: center; }
+  .t-find { flex-direction: row; }
+  #top .t-tt ~ .t-clock { display: inline-block; }
+  .t-acc { display: none; }
+  #content:has(> .list), #content:has(> .lsearch), #content:has(> .tabs), #content:has(> .zone) { max-width: 1280px; }
+  /* une liste se lit comme un tableau : le nom, le détail, l'état, le montant, chacun dans sa colonne */
+  #content .list > .item > span.grow { display: grid; grid-template-columns: minmax(180px, 32%) minmax(0, 1fr); column-gap: 18px; align-items: center; }
+  #content .list > .item > span.grow > b { grid-column: 1; grid-row: 1 / span 4; }
+  #content .list > .item > span.grow > span, #content .list > .item > span.grow > small { grid-column: 2; }
+  #content .list > .item > span.grow > b:only-child { grid-column: 1 / -1; }
+  #content .list > .item > .val { min-width: 150px; text-align: end; font-size: 15px; }
+  #content .list > .item { min-height: 50px; padding-block: 8px; }
+  #content .list > .item:nth-child(even) { background: #FAFBFD; }
+  #content .list > button.item:hover { background: #F1F5FF; }
+}

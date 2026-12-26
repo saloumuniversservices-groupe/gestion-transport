@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '7';
+  var APP_V = G.APP_V = '8';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -543,22 +543,53 @@
     }
   }
   var menuBtn = '<button type="button" class="t-ico t-menu" data-act="menu" aria-label="Menu">' + IC('menu', 24) + '</button>';
+  /* L'heure (Dakar ou l'heure de l'appareil), la recherche et le nom du compte, comme dans Gestion SU */
+  function clockTxt() { var d = new Date(); function z(n) { return (n < 10 ? '0' : '') + n; } return z(d.getHours()) + '<i>:</i>' + z(d.getMinutes()); }
+  function clockHTML() { return '<span class="t-clock" id="tClock" data-notr aria-hidden="true">' + clockTxt() + '</span>'; }
+  function whoHTML() { return S.userName ? '<button type="button" class="t-who" data-act="account"><b data-notr>' + esc(S.userName) + '</b><small>' + esc(G.roleLabel(S.role)) + '</small></button>' : ''; }
+  var findBtn = '<button type="button" class="t-ico t-find" data-go="search" aria-label="Rechercher">' + IC('search', 22) + '</button>';
+  setInterval(function () { var c = document.getElementById('tClock'); if (c) c.innerHTML = clockTxt(); }, 20000);
   /* Barre du haut d'une page : { title, sub, action: { label, act }, back } */
   function setHead(o) {
     var t = document.getElementById('top'); if (!t) return;
     var crumb = crumbFor(cur.screen);
     t.innerHTML = '<div class="t-row">' + (o.back ? '<button type="button" class="t-ico t-back" data-act="back" aria-label="Retour">' + IC('back', 24) + '</button>' : menuBtn) +
       '<div class="t-tt">' + (crumb ? '<small>' + esc(crumb) + '</small>' : '') + '<b>' + esc(o.title) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</div>' +
-      (o.action && !G.is.viewer() ? '<button type="button" class="btn amber small" data-act="' + esc(o.action.act) + '">' + esc(o.action.label) + '</button>' : '') + '</div>';
+      (o.action && !G.is.viewer() ? '<button type="button" class="btn amber small" data-act="' + esc(o.action.act) + '">' + esc(o.action.label) + '</button>' : '') +
+      (cur.screen === 'search' ? '' : findBtn) + clockHTML() + whoHTML() + '</div>';
   }
   function homeHead() {
     var t = document.getElementById('top'); if (!t) return;
     var unseen = C.toVerifyCount();
-    t.innerHTML = '<div class="t-row">' + menuBtn + '<div class="t-co" data-notr>' + esc(S.companyName || 'Mon entreprise') + '</div>' +
+    t.innerHTML = '<div class="t-row">' + menuBtn + '<div class="t-co" data-notr>' + esc(S.companyName || 'Mon entreprise') + '</div>' + clockHTML() +
       '<button type="button" class="t-ico" data-go="activity" aria-label="Reçus des chauffeurs">' + IC('bell', 24) + (unseen > 0 ? '<i>' + Math.min(unseen, 99) + '</i>' : '') + '</button>' +
-      '<button type="button" class="t-ico" data-act="account" aria-label="Mon compte">' + IC('person', 24) + '</button></div>';
+      '<button type="button" class="t-ico t-acc" data-act="account" aria-label="Mon compte">' + IC('person', 24) + '</button>' + whoHTML() + '</div>';
   }
   G.homeHead = homeHead;
+
+  /* Lignes confortables (rowFix de Gestion SU) : sur téléphone, quand le texte d'une ligne est serré à côté du montant,
+     toute la liste passe sur deux étages : le texte sur toute la largeur, le montant et l'état dessous, à droite. */
+  var fixT = 0;
+  function rowFix() {
+    var narrow = window.innerWidth < 700, lists = document.querySelectorAll('.list');
+    for (var i = 0; i < lists.length; i++) {
+      var L = lists[i], w = L.clientWidth; if (!w) continue;
+      var key = (narrow ? 'n' : 'w') + w + ':' + L.children.length;
+      if (L.getAttribute('data-hz') === key) continue;
+      L.setAttribute('data-hz', key); L.classList.remove('it-w');
+      if (!narrow) continue;
+      var its = L.querySelectorAll('.item'), tight = false;
+      for (var j = 0; j < its.length && !tight; j++) {
+        var g = its[j].querySelector('.grow'); if (!g || its[j].children.length < 3 || !its[j].offsetParent) continue;
+        var b = g.querySelector('b'), lh = b ? parseFloat(getComputedStyle(b).lineHeight) || 20 : 20;
+        if (g.clientWidth < 190 && ((b && b.offsetHeight > lh * 1.6) || g.offsetHeight > lh * 3.4)) tight = true;
+      }
+      if (tight) L.classList.add('it-w');
+    }
+  }
+  function rowSoon() { clearTimeout(fixT); fixT = setTimeout(rowFix, 60); }
+  if (window.MutationObserver) new MutationObserver(rowSoon).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('resize', rowSoon);
 
   /* Bandeau sous la barre du haut : hors ligne, saisies en attente, puis « tout est envoyé » */
   function updateSyncBar() {
