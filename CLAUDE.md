@@ -83,8 +83,12 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
 - Voyage : `from`, `to`, `status` (`en_cours`…), `departAt`, `price`, `truckId`, `truckPlate`, `driverId`, `driverName`, `clientId`,
   `driverStartedAt`, `driverReturnedAt`, `lastAt`, `lastLat`, `lastLng`, `tracking`, `checklist`. Dépense : `category`, `amount`, `date`,
   `truckId`, `tripId`, `liters`, `odometer`, `byRole`, `byName`, `byUid`, `verified`, `stationId`, `createdAt`.
-- **Les règles de sécurité** se modifient dans Google Cloud › Firestore › Security (jeu actif : 23/11/2026). Elles n'ont pas encore été lues
-  en entier depuis cette session : à faire avant d'écrire la première page qui enregistre.
+- **Les règles de sécurité** se modifient dans Google Cloud › Firestore › Security (jeu actif : 23/11/2026 ; la console demande d'abord au
+  propriétaire d'accepter les conditions de Google Cloud : ne pas les accepter à sa place). Leur forme : `isMember(cid)`, `seesAll(cid)`,
+  `isOwner(cid)`, `can(cid, 'voyages' | 'depenses' | 'clients' | 'flotte' | 'inviter' | 'compta')`, `canDel(cid, p)` (tâche + « supprimer »),
+  comptes clôturés (`closedUntil`), voyage verrouillé (`locked`) ; `companies/{cid}` : le PDG ne change que name, phone, email, address, ninea,
+  rccm, logo, invoiceNote, updatedAt ; `members` : le PDG change revoked, revokedAt, revokedBy, perms. **Relire le texte complet avant d'écrire
+  la première page qui enregistre** (dernière version donnée au propriétaire dans les discussions de novembre 2026).
 
 ## Réglages faits le 26/12/2026 (compte Google du propriétaire)
 Dépôt public créé ; GitHub Pages sur `main` avec le domaine ; CNAME `transport` chez Cloudflare ; dans Firebase : application Web

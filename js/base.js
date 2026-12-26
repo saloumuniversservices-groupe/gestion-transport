@@ -330,7 +330,7 @@
     }, function () { }));
     var me = col('members').doc(S.uid);
     me.get().then(function (d) {
-      if (d && !d.exists) me.set({ name: S.userName, role: S.role, driverId: S.myDriverId, contact: S.email, joinedAt: Date.now(), revoked: false, perms: {} });
+      if (d && !d.exists) me.set({ name: S.userName, role: S.role, driverId: S.myDriverId, contact: S.email, joinedAt: Date.now(), revoked: false, perms: {} }).catch(function () { });
     }, function () { });
     regs.push(me.onSnapshot(function (d) {
       if (!d || !d.exists) return;
