@@ -91,6 +91,18 @@
     c.direction = 'ltr'; c.textAlign = 'left';
     return lines.length * lh;
   };
+  /* Pastille de texte, calée à droite sur xr (comme les pastilles des factures de Gestion SU). Rend sa largeur. */
+  P.pillAt = function (s, xr, top, size, bg, fg, stroke) {
+    var c = this.c; s = this.tr(s); c.font = font(size, true);
+    var w = c.measureText(s).width + 18, h = size + 9;
+    rr(c, xr - w, top, xr, top + h, h / 2); c.fillStyle = bg; c.fill();
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1; c.stroke(); }
+    c.fillStyle = fg; c.direction = isRtl(s) ? 'rtl' : 'ltr'; c.textAlign = 'center'; c.fillText(s, xr - w / 2, top + size * 0.93 + 4);
+    c.direction = 'ltr'; c.textAlign = 'left';
+    return w;
+  };
+  /* Bande de couleur tout en haut de la page */
+  P.band = function () { this.rect(0, 0, W, 11, COL.BLUE); this.rect(0, 11, W, 14.5, COL.AMBER); };
   P.measure = function (s, width, size, bold) { var c = measurer(); c.font = font(size, bold); return wrap(c, this.tr(s), Math.max(1, width)).length * size * LH; };
   P.text = function (s, size, bold, color) {
     var h = this.measure(s, W - 2 * M, size, bold);

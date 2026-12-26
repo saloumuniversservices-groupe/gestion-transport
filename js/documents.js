@@ -68,37 +68,69 @@
     return I.need(lg).then(function () { return Promise.all([Pdf.img(str(S.company.logo)), Pdf.img(str(S.company.payQr))]); }).then(function (im) {
       var logo = im[0], qr = im[1], W = Pdf.W, M = Pdf.M, draft = no === D.DRAFT;
       var p = new Pdf(S.companyName + ' · Facture ' + no, lg);
-      var top = head(p, logo, 17, 70, true);
-      p.textAt('FACTURE', 360, top, W - M - 360, 24, true, Pdf.BLUE, 'r');
-      p.textAt(draft ? 'BROUILLON · non validée\nSans valeur comptable' : 'N° ' + no + '\nDate : ' + U.date(at), 360, top + 32, W - M - 360, 10, true, draft ? Pdf.RED : Pdf.INK, 'r');
-      p.y = top + 100;
-      /* Client */
-      var cl = find(S.clients, str(t.clientId)), ci = dash(cl ? str(cl.name) : str(t.client));
-      if (cl) {
-        if (str(cl.address) !== '') ci += '\n' + str(cl.address);
-        if (str(cl.phone) !== '') ci += '\nTél. ' + str(cl.phone);
-        if (str(cl.ninea) !== '') ci += '\nNINEA : ' + str(cl.ninea);
+      /* Présentation comme la facture de Gestion SU (demande du propriétaire, 26/12/2026) : bande de couleur en haut, titre et numéro à droite,
+         la date et l'heure dans un petit cadre, la pastille de l'état, puis deux cases : le client et le transport. */
+      var price = num(t.price), paid = C.paidForTrip(str(t.id)), rest = price - paid;
+      p.band();
+      var top = head(p, logo, 16, 62, true);
+      p.textAt('FACTURE', 360, top - 4, W - M - 360, 25, true, Pdf.BLUE, 'r');
+      var hy = top + 28;
+      if (draft) { p.pillAt('BROUILLON', W - M, hy, 9.5, '#FEF2F2', Pdf.RED, Pdf.RED); hy += 24; p.textAt('Sans valeur comptable', 360, hy, W - M - 360, 9, false, Pdf.GREY, 'r'); hy += 14; }
+      else {
+        p.textAt('N° ' + no, 360, hy, W - M - 360, 11.5, true, Pdf.INK, 'r'); hy += 18;
+        var hd = new Date(at), hm = (hd.getHours() < 10 ? '0' : '') + hd.getHours() + ':' + (hd.getMinutes() < 10 ? '0' : '') + hd.getMinutes();
+        p.pillAt(U.date(at) + '  ·  ' + hm, W - M, hy, 9.5, '#EFF6FF', Pdf.INK, Pdf.BLUE); hy += 24;
+        if (price > 0) p.pillAt(rest <= 0 ? 'PAYÉE' : paid > 0 ? 'Partiel' : 'Impayé', W - M, hy, 9, rest <= 0 ? Pdf.GREEN : paid > 0 ? Pdf.AMBER : Pdf.RED, rest > 0 && paid > 0 ? Pdf.INK : Pdf.WHITE);
       }
-      var bh = p.measure(ci, 240, 10, false) + 30;
-      p.roundRect(320, p.y, W - M, p.y + bh, 6, Pdf.LIGHT);
-      p.textAt('FACTURÉ À', 332, p.y + 8, 220, 8.5, true, Pdf.GREY, 'n');
-      p.textAt(ci, 332, p.y + 20, 220, 10, false, Pdf.INK, 'n');
-      p.y += bh + 20;
+      p.y = top + 104;
+      /* Les deux cases : le client à gauche, le transport à droite */
+      var cl = find(S.clients, str(t.clientId)), ci = '';
+      if (cl) {
+        if (str(cl.address) !== '') ci += str(cl.address) + '\n';
+        if (str(cl.phone) !== '') ci += 'Tél. ' + str(cl.phone) + '\n';
+        if (str(cl.ninea) !== '') ci += 'NINEA : ' + str(cl.ninea);
+      }
+      ci = ci.trim();
+      var ti = C.route(t) + '\n' + 'Date du voyage : ' + U.date(num(t.departAt)) + (str(t.driverName) === '' ? '' : '\n' + 'Chauffeur : ' + str(t.driverName));
+      var cw = (W - 2 * M - 14) / 2, cname = dash(cl ? str(cl.name) : str(t.client)), plate = str(t.truckPlate);
+      var h1 = 24 + p.measure(cname, cw - 28, 12, true) + (ci ? p.measure(ci, cw - 28, 9.5, false) + 4 : 0) + 12;
+      var h2 = 24 + (plate ? 24 : 0) + p.measure(ti, cw - 28, 9.5, false) + 12, bh = Math.max(h1, h2, 78);
+      function caseBox(x, title) {
+        p.roundRect(x, p.y, x + cw, p.y + bh, 7, '#F8FAFC'); p.roundStroke(x, p.y, x + cw, p.y + bh, 7, Pdf.LINE, 1);
+        p.rect(x, p.y + 9, x + 3.5, p.y + 30, Pdf.BLUE);
+        p.textAt(title, x + 14, p.y + 9, cw - 28, 8.5, true, Pdf.GREY, 'n');
+      }
+      caseBox(M, 'FACTURÉ À');
+      var yy = p.y + 24; yy += p.textAt(cname, M + 14, yy, cw - 28, 12, true, Pdf.INK, 'n') + 4;
+      if (ci) p.textAt(ci, M + 14, yy, cw - 28, 9.5, false, Pdf.GREY, 'n');
+      var x2 = M + cw + 14; caseBox(x2, 'Transport'); yy = p.y + 24;
+      if (plate) {   /* la plaque dans son petit cadre, comme sur les factures de Gestion SU */
+        p.c.font = 'bold 11px sans-serif'; var pw0 = Math.min(cw - 28, plate.length * 7.4 + 16);
+        p.roundRect(x2 + 14, yy, x2 + 14 + pw0, yy + 18, 3, Pdf.WHITE); p.roundStroke(x2 + 14, yy, x2 + 14 + pw0, yy + 18, 3, Pdf.INK, 1.2);
+        p.textAt(plate, x2 + 14, yy + 3, pw0, 11, true, Pdf.INK, 'c'); yy += 24;
+      }
+      p.textAt(ti, x2 + 14, yy, cw - 28, 9.5, false, Pdf.INK, 'n');
+      p.y += bh + 18;
       /* Lignes */
       var w = [5.2, 1.6, 1.8], right = [false, false, true], sub = '';
       p.row(['Désignation', 'Date', 'Montant (' + cur() + ')'], w, right, true, false, false);
       if (str(t.cargo) !== '') sub += (str(t.loadType) === 'voyageurs' ? 'Passagers : ' : 'Marchandise : ') + str(t.cargo);
-      if (str(t.truckPlate) !== '') sub += (sub ? '\n' : '') + 'Véhicule : ' + str(t.truckPlate);
-      if (str(t.driverName) !== '') sub += (sub ? '\n' : '') + 'Chauffeur : ' + str(t.driverName);
-      var price = num(t.price), paid = C.paidForTrip(str(t.id)), rest = price - paid, tx = 330;
+      var tx = 330;
       p.row(['Transport ' + C.route(t) + (sub ? '\n' + sub : ''), U.date(num(t.departAt)), U.money(price)], w, right, false, false, false);
-      p.space(10);
-      p.total('Total', U.money(price) + ' ' + cur(), 11, true, Pdf.INK, tx);
-      if (paid > 0) p.total('Déjà payé', '- ' + U.money(paid) + ' ' + cur(), 10, false, Pdf.GREEN, tx);
-      p.line(tx, p.y, W - M, p.y, Pdf.NAVY, 1);
-      p.space(4);
-      p.total(rest > 0 ? 'Reste à payer' : 'Montant réglé', U.money(Math.max(0, rest)) + ' ' + cur(), 13, true, rest > 0 ? Pdf.RED : Pdf.GREEN, tx);
-      p.space(10);
+      p.space(12);
+      var ty0 = p.y, th = 12 + 20 + (paid > 0 ? 18 : 0);
+      p.roundRect(tx - 12, ty0, W - M, ty0 + th, 7, '#F8FAFC'); p.roundStroke(tx - 12, ty0, W - M, ty0 + th, 7, Pdf.LINE, 1);
+      p.y = ty0 + 8;
+      var mx = W - M - 10;
+      p.textAt('Total', tx, p.y, 120, 11, true, Pdf.INK, 'l'); p.textAt(U.money(price) + ' ' + cur(), tx + 60, p.y, mx - tx - 60, 11, true, Pdf.INK, 'r'); p.y += 20;
+      if (paid > 0) { p.textAt('Déjà payé', tx, p.y, 120, 10, false, Pdf.GREEN, 'l'); p.textAt('- ' + U.money(paid) + ' ' + cur(), tx + 60, p.y, mx - tx - 60, 10, false, Pdf.GREEN, 'r'); }
+      p.y = ty0 + th + 8;
+      if (rest > 0) {   /* comme Gestion SU : la bande « Reste à payer » seulement s'il reste quelque chose */
+        p.roundRect(tx - 12, p.y, W - M, p.y + 30, 7, Pdf.RED);
+        p.textAt('Reste à payer', tx, p.y + 8, 130, 12, true, Pdf.WHITE, 'l'); p.textAt(U.money(rest) + ' ' + cur(), tx + 90, p.y + 7, mx - tx - 90, 13.5, true, Pdf.WHITE, 'r');
+        p.y += 38;
+      }
+      p.space(8);
       var words = MOTS.of(price, lg);
       p.text('Arrêtée la présente facture à la somme de : ' + words.charAt(0).toUpperCase() + words.substring(1) + ' ' + I.tr(PAYS.words(G.country()), lg) + '.', 9.5, false, Pdf.INK);
       if (rest <= 0 && price > 0) {
