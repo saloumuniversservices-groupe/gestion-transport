@@ -48,6 +48,11 @@
     var cv = document.createElement('canvas'); cv.width = Math.round(W * SCALE); cv.height = Math.round(H * SCALE);
     var c = cv.getContext('2d');
     c.scale(SCALE, SCALE); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.textBaseline = 'alphabetic';
+    /* Le logo de l'entreprise en décor, très pâle, au milieu de chaque page (demande du propriétaire, 26/12/2026) */
+    if (Pdf.MARK) {
+      var mi = Pdf.MARK, mw = mi.naturalWidth || mi.width, mh = mi.naturalHeight || mi.height, ms = mw && mh ? Math.min(330 / mw, 330 / mh) : 0;
+      if (ms) { c.save(); c.globalAlpha = 0.07; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(mi, (W - mw * ms) / 2, (H - mh * ms) / 2, mw * ms, mh * ms); c.restore(); }
+    }
     this.pages.push(cv); this.c = c; this.y = M;
   };
   P.finishPage = function () {
@@ -176,6 +181,17 @@
     this.pages = [];
     return new Blob(parts, { type: 'application/pdf' });
   };
+
+  /* Le logo en décor des PDF : gardé prêt dès que l'entreprise est lue ou que son logo change */
+  Pdf.MARK = null;
+  var markSrc = null;
+  function markSync() {
+    var src = G.S && G.S.company ? String(G.S.company.logo || '') : '';
+    if (src === markSrc) return;
+    markSrc = src; Pdf.MARK = null;
+    if (src !== '') Pdf.img(src).then(function (im) { if (markSrc === src) Pdf.MARK = im; });
+  }
+  G.on('session', markSync); G.on('refresh', markSync);
 
   /* Image à partir d'un texte base64 (logo, QR de paiement, photo d'un reçu) : null si elle ne s'ouvre pas (Photos.decode) */
   Pdf.img = function (b64) {

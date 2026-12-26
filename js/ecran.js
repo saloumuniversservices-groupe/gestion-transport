@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '14';
+  var APP_V = G.APP_V = '15';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -493,7 +493,8 @@
   function buildMenu() {
     var m = document.getElementById('menu'); if (!m) return;
     var sc = cur.screen, has = G.has, is = G.is, h = '';
-    h += '<div class="m-top"><b data-notr>' + esc(S.companyName || 'Mon entreprise') + '</b><span>Gestion Transport Pro</span>' +
+    var lg = str(S.company && S.company.logo);
+    h += '<div class="m-top">' + (lg !== '' ? '<img class="m-logo" alt="" src="data:image/jpeg;base64,' + esc(lg) + '">' : '') + '<b data-notr>' + esc(S.companyName || 'Mon entreprise') + '</b><span>Gestion Transport Pro</span>' +
       '<button type="button" class="m-search" data-go="search">' + IC('search', 18) + '<span>Rechercher : voyage, client, véhicule…</span></button></div><div class="m-list">';
     h += mItem('home', 'Accueil', null, sc === 'home', 'home');
     /* Rangement du 26/12/2026 (le propriétaire : « séparer les factures, les bons de carburant et les dépenses des chauffeurs, revoir les rubriques et les ranger ») */
@@ -747,6 +748,18 @@
     cur = parse(); render();
   });
   G.on('refresh', schedule);
+  /* Le logo de l'entreprise en décor, en arrière-plan de tout le logiciel, comme dans Gestion SU (demande du propriétaire, 26/12/2026) */
+  var decoSrc = null;
+  function decoLogo() {
+    var src = S.company ? str(S.company.logo) : '';
+    if (src === decoSrc) return;
+    decoSrc = src;
+    var st = document.getElementById('decoLogo');
+    if (!st) { st = document.createElement('style'); st.id = 'decoLogo'; document.head.appendChild(st); }
+    st.textContent = src === '' ? '' : '#main::after{background-image:url("data:image/jpeg;base64,' + src.replace(/[^A-Za-z0-9+/=]/g, '') + '")}';
+    document.body.classList.toggle('a-logo', src !== '');
+  }
+  G.on('refresh', decoLogo); G.on('session', decoLogo);
   G.on('sync', updateSyncBar);
   G.on('toast', ui.toast);
   G.on('alert', function (t, m) { if (!S.uid) showLogin(); ui.alert(t, m); });

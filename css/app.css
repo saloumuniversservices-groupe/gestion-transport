@@ -434,3 +434,8 @@ button.kv.dt-l:hover { background: #F9FAFB; }
   .tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
   .tuile { min-height: 84px; } .tuile b { font-size: 22px; }
 }
+/* Le logo de l'entreprise : dans l'en-tête du menu et en décor pâle derrière les pages (v15) */
+.m-logo { display: block; width: 54px; height: 54px; object-fit: contain; background: #fff; border-radius: 12px; padding: 3px; margin-bottom: 8px; }
+body.a-logo #main::after { content: ''; position: fixed; inset-block: 70px 0; inset-inline: 0; background-repeat: no-repeat; background-position: center; background-size: min(62vw, 440px) auto; opacity: .07; mix-blend-mode: multiply; pointer-events: none; z-index: 5; }
+@media (min-width: 1000px) { body.a-logo #main::after { inset-inline-start: var(--menu); background-size: 460px auto; } }
+@media print { body.a-logo #main::after { display: none; } }
