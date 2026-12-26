@@ -37,7 +37,7 @@
     }
     if (!G.is.viewer()) {
       var a = '';
-      if (G.has('voyages')) a += '<button type="button" class="btn amber" data-go="trip-new">' + IC('add', 20) + '<span>Nouveau voyage</span></button>';
+      if (G.has('voyages')) a += '<button type="button" class="btn amber" data-act="tripNew">' + IC('add', 20) + '<span>Nouveau voyage</span></button>';
       if (G.has('clients')) a += '<button type="button" class="btn white" data-go="clients/1">' + IC('money', 20) + '<span>Encaisser</span></button>';
       if (a) h += '<div class="acts">' + a + '</div>';
     }

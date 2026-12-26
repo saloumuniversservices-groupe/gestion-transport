@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '2';
+  var APP_V = G.APP_V = '3';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -66,7 +66,9 @@
     if (sh.closed) return; sh.closed = true;
     var i = sheets.indexOf(sh); if (i >= 0) sheets.splice(i, 1);
     if (sh.el.parentNode) sh.el.parentNode.removeChild(sh.el);
-    if (sh.onClose) try { sh.onClose(); } catch (e) { }
+    if (sh.onClose || sh.after) setTimeout(function () {
+      try { if (sh.onClose) sh.onClose(); if (sh.after) sh.after(); } catch (e) { if (window.console) console.error(e); }
+    }, 0);
     if (!sheets.length && pendingRefresh) { pendingRefresh = false; schedule(); }
   }
   ui.alert = function (title, text, onOk) {
@@ -97,6 +99,102 @@
     l.onclick = function (e) { var b = e.target.closest('[data-i]'); if (!b) return; picked = options[+b.getAttribute('data-i')]; sh.close(); };
     return sh;
   };
+
+  /* Onglets d'une page : chaque onglet est une adresse (« trips/1 »), donc le Retour revient à l'onglet d'avant. */
+  ui.tabs = function (labels, active, base, values) {
+    return '<div class="tabs">' + labels.map(function (l, i) {
+      return '<button type="button" class="tab' + (i === active ? ' on' : '') + '" data-go="' + esc(values ? base + values[i] : base + '/' + i) + '">' + esc(l) + '</button>';
+    }).join('') + '</div>';
+  };
+  /* Carte avec un titre et son icône (section() de l'application) */
+  ui.section = function (title, icon, color, inner, cls) {
+    return '<section class="card sec' + (cls ? ' ' + cls : '') + '"><h3>' + ui.badge(icon, color, ui.tint(color, 0.86), 30) + '<span class="tt">' + esc(title) + '</span></h3>' + inner + '</section>';
+  };
+  /* Ligne « nom … valeur » (Ui.row) : { color, bold, go, act, arg } */
+  ui.kv = function (label, value, o) {
+    o = o || {};
+    var tag = o.go || o.act ? 'button' : 'div';
+    var at = o.go ? ' data-go="' + esc(o.go) + '"' : o.act ? ' data-act="' + esc(o.act) + '"' + (o.arg != null ? ' data-arg="' + esc(o.arg) + '"' : '') : '';
+    return '<' + tag + ' class="kv"' + (tag === 'button' ? ' type="button"' : '') + at + '><span>' + esc(label) + '</span><b' + (o.color ? ' style="color:' + o.color + '"' : '') + (o.bold ? ' class="fort"' : '') + '>' + esc(value) + '</b></' + tag + '>';
+  };
+  /* raw : texte écrit par une personne (remarque, nom) : jamais traduit */
+  ui.note = function (text, color, bold, raw) { return '<p class="note' + (bold ? ' fort' : '') + '"' + (color ? ' style="color:' + color + '"' : '') + (raw ? ' data-notr' : '') + '>' + esc(text) + '</p>'; };
+  ui.link = function (text, act, arg) { return '<button type="button" class="link" data-act="' + esc(act) + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : '') + '>' + esc(text) + '</button>'; };
+  /* Cases d'une fiche */
+  ui.field = function (label, name, value, hint, o) {
+    o = o || {};
+    return '<label class="field"><span>' + esc(label) + '</span><input class="input" name="' + name + '" type="' + (o.type || 'text') + '"' + (o.mode ? ' inputmode="' + o.mode + '"' : '') +
+      (o.money ? ' inputmode="numeric" data-money' : '') + (o.cap ? ' autocapitalize="' + o.cap + '"' : '') + ' autocomplete="off" placeholder="' + esc(hint || '') + '" value="' + esc(value == null || value === '0' ? '' : value) + '"></label>';
+  };
+  ui.moneyField = function (label, name, value, hint) { return ui.field(label, name, value > 0 ? U.money(value).replace(/\u00a0/g, ' ') : '', hint, { money: true }); };
+  ui.select = function (label, name, options, value) {
+    return '<label class="field"><span>' + esc(label) + '</span><select class="input" name="' + name + '">' + options.map(function (o) {
+      return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+    }).join('') + '</select></label>';
+  };
+  /* Fiche à remplir dans une fenêtre. onOk(fenêtre) rend false pour rester, ou une fonction à faire une fois la fenêtre fermée. */
+  ui.form = function (title, html, okLabel, onOk) {
+    if (G.is.locked()) { G.lockedAlert(); return null; }
+    var sh = ui.sheet(title, '<form novalidate>' + html + '<div class="row2"><button type="button" class="btn ghost" data-close>Annuler</button><button type="submit" class="btn">' + esc(okLabel) + '</button></div></form>');
+    sh.form = sh.body.querySelector('form');
+    sh.val = function (n) { var e = sh.form.elements[n]; return e ? String(e.value).trim() : ''; };
+    sh.form.onsubmit = function (e) {
+      e.preventDefault();
+      var r = onOk(sh);
+      if (r === false) return;
+      if (typeof r === 'function') sh.after = r;
+      sh.close();
+    };
+    return sh;
+  };
+  /* Demande le motif (obligatoire) avant une annulation : askReason() de l'application. */
+  ui.askReason = function (title, warning, done, okLabel) {
+    var h = (warning ? '<p class="muted">' + esc(warning) + '</p>' : '') + '<div class="field"><span>Motif (obligatoire)</span>' +
+      C.CANCEL_REASONS.map(function (r) { return '<label class="radio"><input type="radio" name="motif" value="' + esc(r) + '"><span>' + esc(r) + '</span></label>'; }).join('') + '</div>' +
+      ui.field('Précisez (obligatoire pour « Autre »)', 'extra', '', 'Ex. reçu illisible, refait', { cap: 'sentences' }) +
+      '<p class="small muted">La saisie reste visible, barrée, et sort des calculs. Elle peut être rétablie pendant ' + C.TRASH_DAYS + ' jours.</p>';
+    return ui.form(title, h, okLabel || 'Annuler la saisie', function (sh) {
+      var sel = sh.form.querySelector('input[name=motif]:checked');
+      if (!sel) { ui.toast('Choisissez un motif.'); return false; }
+      var r = sel.value, extra = sh.val('extra');
+      if (r === 'Autre') { if (extra === '') { ui.toast('Précisez le motif.'); return false; } r = extra; }
+      else if (extra !== '') r = r + ' : ' + extra;
+      return function () { done(r); };
+    });
+  };
+  /* Recherche qui filtre des lignes déjà affichées (listSearch) : les lignes portent data-k. Rien sous 3 lignes. */
+  var queries = {};
+  ui.search = function (hint, count) {
+    if (count < 3) return '';
+    var k = cur.screen + '/' + cur.arg;
+    return '<div class="lsearch"><input class="input" type="search" data-filter placeholder="' + esc(hint) + '" value="' + esc(queries[k] || '') + '"><small data-count></small></div>';
+  };
+  function applyFilter(box) {
+    if (!box) return;
+    var q = U.norm(box.value), rows = document.querySelectorAll('#content [data-k]'), shown = 0, i;
+    for (i = 0; i < rows.length; i++) { var ok = q === '' || rows[i].getAttribute('data-k').indexOf(q) >= 0; rows[i].hidden = !ok; if (ok) shown++; }
+    var c = box.parentNode.querySelector('[data-count]');
+    if (c) c.textContent = I.t('Affichage ' + shown + ' sur ' + rows.length);
+  }
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (!t || !t.getAttribute) return;
+    if (t.hasAttribute('data-filter')) { queries[cur.screen + '/' + cur.arg] = t.value; applyFilter(t); }
+    else if (t.hasAttribute('data-money')) { var d = t.value.replace(/[^0-9]/g, ''); t.value = d === '' ? '' : U.money(parseInt(d, 10)).replace(/\u00a0/g, ' '); }
+  });
+  /* Photo en grand */
+  ui.photoView = function (id) {
+    G.photo(id).then(function (src) {
+      if (!src) { ui.toast('Photo en cours de chargement…'); return; }
+      ui.sheet('Photo', '<img class="photo-big" alt="" src="' + src + '">');
+    }, function () { ui.toast('Photo indisponible.'); });
+  };
+  function loadPhotos(root) {
+    var l = root.querySelectorAll('img[data-photo]');
+    Array.prototype.forEach.call(l, function (im) {
+      if (im.getAttribute('src')) return;
+      G.photo(im.getAttribute('data-photo')).then(function (src) { if (src) im.src = src; }, function () { });
+    });
+  }
 
   /* ---------- Connexion ---------- */
   function langChip() { return '<button type="button" class="auth-chip" data-act="lang">' + IC('language', 16) + '<span data-notr>' + esc(I.name()) + '</span></button>'; }
@@ -194,7 +292,7 @@
     h += '<div class="m-title">Activité</div>';
     if (has('voyages') || is.seesAll()) {
       var s = [];
-      if (has('voyages') && !is.viewer()) s.push(['+ Nouveau voyage', 'trip-new']);
+      if (has('voyages') && !is.viewer()) s.push(['+ Nouveau voyage', '', 'tripNew']);
       s.push(['En cours', 'trips/0'], ['Terminés', 'trips/1'], ['Annulés', 'trips/2'], ['Archivés', 'trips/3']);
       h += mGroup('trips', 'route', 'Voyages', sc === 'trips' || sc === 'trip', s);
     }
@@ -300,7 +398,8 @@
     else { navN++; history.pushState({ n: navN, s: 0 }, '', h); }
     cur = parse(); render(); window.scrollTo(0, 0);
   };
-  G.back = function () { history.back(); };
+  G.canBack = function () { return navN > 0; };
+  G.back = function () { if (navN > 0 || sheets.length) history.back(); else G.go('home', true); };
   window.addEventListener('popstate', function (e) {
     var st = e.state || {}, s = st.s || 0;
     if (sheets.length > s) { while (sheets.length > s) drop(sheets[sheets.length - 1]); if ((st.n || 0) === navN) return; }
@@ -318,11 +417,15 @@
     var content = document.getElementById('content'); if (!content) return;
     acts = {};
     var view = G.views[cur.screen] || G.views._soon;
-    var ctx = { arg: cur.arg, screen: cur.screen, el: content, head: setHead, on: function (name, fn) { acts[name] = fn; } };
+    var after = [];
+    var ctx = { arg: cur.arg, screen: cur.screen, el: content, head: setHead, on: function (name, fn) { acts[name] = fn; }, after: function (f) { after.push(f); } };
     var html;
+    G.emit('page', cur.screen, cur.arg);
     try { html = view(ctx); }
     catch (err) { if (window.console) console.error(err); html = '<div class="card"><h3>Cette page ne s\'est pas ouverte</h3><p class="muted">' + esc(err && err.message || '') + '</p><button type="button" class="btn" data-act="reload">Recharger</button></div>'; setHead({ title: 'Petit souci' }); }
     if (typeof html === 'string') content.innerHTML = html;
+    after.forEach(function (f) { try { f(content); } catch (e) { if (window.console) console.error(e); } });
+    loadPhotos(content); applyFilter(content.querySelector('[data-filter]'));
     buildMenu(); updateSyncBar();
   }
   /* Les données ont changé : on redessine à la même hauteur, sauf pendant qu'une fenêtre est ouverte ou qu'on écrit. */
@@ -341,7 +444,7 @@
   /* Touches communes à toutes les pages */
   var common = {
     menu: openMenu,
-    back: function () { history.back(); },
+    back: function () { G.back(); },
     reload: function () { location.reload(); },
     lang: chooseLanguage,
     logout: function () { ui.confirm('Se déconnecter', 'Voulez-vous vous déconnecter de ce logiciel ?', 'Se déconnecter', function () { G.logout(); }); },
@@ -356,6 +459,8 @@
       sh.body.querySelector('[data-x=out]').onclick = function () { sh.close(); setTimeout(function () { G.logout(); }, 50); };
     }
   };
+  common.photo = function (a) { ui.photoView(a.getAttribute('data-arg')); };
+  G.common = common;
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
     var g = e.target.closest('[data-grp]');
@@ -372,7 +477,7 @@
 
   /* Page pas encore faite dans le logiciel (elle existe dans l'application Android) */
   G.views._soon = function (ctx) {
-    var names = { trips: 'Voyages', trip: 'Voyage', 'trip-new': 'Nouveau voyage', clients: 'Clients', client: 'Client', activity: 'Reçus à vérifier', trucks: 'Véhicules', drivers: 'Chauffeurs', live: 'Suivi en direct',
+    var names = { expense: 'Dépense', truck: 'Véhicule', driverView: 'Chauffeur', invoice: 'Facture', trips: 'Voyages', trip: 'Voyage', 'trip-new': 'Nouveau voyage', clients: 'Clients', client: 'Client', activity: 'Reçus à vérifier', trucks: 'Véhicules', drivers: 'Chauffeurs', live: 'Suivi en direct',
       alerts: 'À surveiller', stations: 'Comptes station', bons: 'Bons de carburant', compta: 'Comptabilité', trash: 'Saisies annulées', access: 'Équipe et accès', audit: 'Historique des actions',
       settings: "Infos de l'entreprise", guide: "Guide d'utilisation", about: 'À propos', search: 'Recherche' };
     ctx.head({ title: names[ctx.screen] || 'Page' });

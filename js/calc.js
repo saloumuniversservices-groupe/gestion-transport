@@ -3,7 +3,7 @@
    d'une seule façon dans l'application et dans le logiciel. Toute règle changée là-bas se change ici aussi. */
 (function () {
   'use strict';
-  var G = window.GTP, S = G.S, U = window.GTP_U;
+  var G = window.GTP, S = G.S, U = window.GTP_U, P = window.GTP_PAYS;
   var str = U.str, num = U.num, dbl = U.dbl, find = U.find;
   var C = {};
   var FUEL = 'Carburant', OIL = 'Vidange';
@@ -204,5 +204,175 @@
       return ua !== ub ? ua - ub : num(a.createdAt) - num(b.createdAt);
     });
   };
+  /* ---------- Voyages : états et droits (isArchived, isLocked, canEditTrip… de l'application) ---------- */
+  C.TRASH_DAYS = 30;
+  C.CANCEL_REASONS = ['Doublon (saisi deux fois)', 'Erreur de montant', 'Mauvaise mission ou mauvais chauffeur', 'Saisie de test', 'Autre'];
+  C.CHECK_ITEMS = [['pneus', 'Pneus'], ['freins', 'Freins'], ['feux', 'Feux et clignotants'], ['huile', 'Huile et eau'], ['papiers', 'Papiers du véhicule']];
+  C.isArchived = function (t) { return !!t && t.archived === true; };
+  C.isLocked = function (t) { return !!t && t.locked === true; };
+  C.closedUntil = function () { return num(S.company.closedUntil); };
+  C.isClosed = function (date) { return date > 0 && date < C.closedUntil(); };
+  C.tripSpent = C.tripExpenses;
+  C.fullyPaid = function (t) { var price = num(t.price); return price <= 0 || C.paidForTrip(str(t.id)) >= price; };
+  /* « En route depuis 08:30 · vu il y a 5 min » */
+  C.tripStatus = function (t) {
+    var pos = num(t.lastAt) > 0 ? ' · vu ' + U.ago(num(t.lastAt)) : '';
+    if (num(t.driverArrivedAt) > 0) return 'Arrivé ' + U.when(num(t.driverArrivedAt)) + pos;
+    if (num(t.driverStartedAt) > 0) return 'En route depuis ' + U.time(num(t.driverStartedAt)) + pos;
+    return '';
+  };
+  C.canEditTrip = function (t) {
+    if (G.is.viewer() || !G.has('voyages') || C.isClosed(num(t.departAt)) || C.isLocked(t)) return false;
+    return str(t.status) === 'en_cours' || G.is.owner();
+  };
+  C.canCancelTrip = function (t) {
+    if (G.is.viewer() || C.isClosed(num(t.departAt)) || C.isLocked(t) || !(G.has('voyages') && G.has('depenses') && G.has('supprimer'))) return false;
+    if (G.is.owner()) return true;
+    var id = str(t.id);
+    return !S.expenses.some(function (e) { return str(e.tripId) === id && e.verified === true; });
+  };
+  /* Rouvrir un voyage terminé : le PDG et les gestionnaires qui ont la tâche Voyages. */
+  C.canReopen = function () { return !G.is.viewer() && (G.is.owner() || (S.role === 'gestionnaire' && G.has('voyages'))); };
+  C.restorable = function (m) { return Date.now() - num(m.cancelledAt) < C.TRASH_DAYS * U.DAY; };
+  C.trashLabel = function (coll, m) {
+    if (coll === 'trips') return 'Voyage ' + C.route(m) + ' · ' + U.money(num(m.price)) + ' ' + G.cur();
+    if (coll === 'payments') return 'Paiement ' + U.money(num(m.amount)) + ' ' + G.cur() + ' · ' + str(m.method);
+    return str(m.category) + ' · ' + U.money(num(m.amount)) + ' ' + G.cur() + (str(m.byName) === '' ? '' : ' · ' + str(m.byName));
+  };
+  C.oldDriverFuel = function (e) { return str(e.category) === FUEL && str(e.byRole) === 'chauffeur' && str(e.bonId) === '' && str(e.bonCode) === '' && e.emergency !== true; };
+  C.tripLiters = function (tid) {
+    var l = 0; if (!tid) return 0;
+    S.expenses.forEach(function (e) { if (str(e.tripId) === tid && str(e.category) === FUEL) l += dbl(e.liters); });
+    return l;
+  };
+  C.haversine = function (a1, o1, a2, o2) {
+    var r = 6371, rad = Math.PI / 180, dA = (a2 - a1) * rad, dO = (o2 - o1) * rad;
+    var h = Math.sin(dA / 2) * Math.sin(dA / 2) + Math.cos(a1 * rad) * Math.cos(a2 * rad) * Math.sin(dO / 2) * Math.sin(dO / 2);
+    return 2 * r * Math.asin(Math.sqrt(h));
+  };
+  /* La ligne « À surveiller » mène à la fiche du chauffeur (permis) ou du véhicule (plaque à la fin). */
+  C.alertTarget = function (label) {
+    var i, pre = 'Permis · ';
+    if (label.indexOf(pre) === 0) {
+      var n = label.substring(pre.length);
+      for (i = 0; i < S.drivers.length; i++) if (str(S.drivers[i].name) === n) return 'driverView/' + str(S.drivers[i].id);
+      return null;
+    }
+    var best = null;
+    S.trucks.forEach(function (t) {
+      var pl = str(t.plate);
+      if (pl !== '' && label.length >= pl.length && label.lastIndexOf(pl) === label.length - pl.length && (!best || pl.length > str(best.plate).length)) best = t;
+    });
+    return best ? 'truck/' + str(best.id) : null;
+  };
+
+  /* ---------- Véhicules : 4 types (les anciens deviennent « Camion remorque ») ---------- */
+  C.VTYPES = [['porteur', 'Camion remorque', 'M'], ['conteneur', 'Porte-conteneur', 'M'], ['voyageurs', 'Bus', 'V'], ['minibus', 'Minibus', 'V']];
+  C.vtypeOf = function (t) { var v = str(t.vtype); return v === 'conteneur' || v === 'voyageurs' || v === 'minibus' ? v : 'porteur'; };
+  C.vtypeName = function (key) { for (var i = 0; i < C.VTYPES.length; i++) if (C.VTYPES[i][0] === key) return C.VTYPES[i][1]; return C.VTYPES[0][1]; };
+  C.vtypeLabel = function (t) { return C.vtypeName(C.vtypeOf(t)); };
+  /* Le chargement d'un minibus se saisit comme celui d'un bus (passagers). */
+  C.loadKind = function (vt) { return vt === 'minibus' ? 'voyageurs' : vt; };
+  C.vtypeIcon = function (key) { return key === 'voyageurs' || key === 'minibus' ? 'bus' : key === 'livraison' ? 'van' : 'truck'; };
+  /* Résumé lisible du chargement (affiché partout : voyage, facture, bon de livraison). */
+  C.cargoText = function (vt, l) {
+    var what = str(l.what), qty = str(l.qty), b = '';
+    switch (vt) {
+      case 'voyageurs':
+        var n = U.parseMoney(str(l.pax)), pr = U.parseMoney(str(l.seat));
+        if (n > 0) b += n + (n > 1 ? ' passagers' : ' passager');
+        if (pr > 0) b += ' × ' + U.money(pr) + ' ' + G.cur();
+        break;
+      case 'conteneur':
+        b += 'Conteneur';
+        if (str(l.ref) !== '') b += ' ' + str(l.ref);
+        if (str(l.size) !== '') b += ' (' + str(l.size) + ')';
+        if (what !== '') b += ' · ' + what;
+        break;
+      case 'citerne':
+        b += what;
+        if (qty !== '') b += (b.length > 0 ? ' · ' : '') + U.money(U.parseMoney(qty)) + ' L';
+        break;
+      case 'livraison':
+        if (str(l.parcels) !== '') b += str(l.parcels) + ' colis';
+        if (what !== '') b += (b.length > 0 ? ' · ' : '') + what;
+        if (str(l.address) !== '') b += (b.length > 0 ? ' · ' : '') + 'à ' + str(l.address);
+        break;
+      default:
+        b += what;
+        if (qty !== '') b += (b.length > 0 ? ' · ' : '') + qty + ' t';
+        if (str(l.rot) !== '') b += ' · ' + str(l.rot) + ' rotations';
+        if (str(l.temp) !== '') b += ' · ' + str(l.temp) + ' °C';
+    }
+    return b.trim();
+  };
+
+  /* ---------- Moyens de paiement par pays (payCatalog, payMethods) ---------- */
+  var UEMOA = ['Sénégal', 'Mali', "Côte d'Ivoire", 'Burkina Faso', 'Niger', 'Togo', 'Bénin', 'Guinée-Bissau'];
+  C.payCatalog = function (country) {
+    var l;
+    switch (country) {
+      case 'Sénégal': l = ['Wave', 'Orange Money', 'Mixx by Yas']; break;
+      case "Côte d'Ivoire": l = ['Wave', 'Orange Money', 'MTN MoMo', 'Moov Money']; break;
+      case 'Mali': case 'Burkina Faso': l = ['Orange Money', 'Moov Money', 'Wave']; break;
+      case 'Niger': l = ['Airtel Money', 'Moov Money']; break;
+      case 'Togo': l = ['Mixx by Yas', 'Moov Money']; break;
+      case 'Bénin': l = ['MTN MoMo', 'Moov Money', 'Celtiis Cash']; break;
+      case 'Guinée-Bissau': case 'Guinée': l = ['Orange Money', 'MTN MoMo']; break;
+      case 'Gambie': l = ['Wave', 'QMoney', 'Afrimoney']; break;
+      case 'Mauritanie': l = ['Bankily', 'Masrvi', 'Sedad']; break;
+      default: l = P.momo(country).slice();
+    }
+    if (UEMOA.indexOf(country) >= 0) l.unshift('PI-SPI');
+    l.push('Virement bancaire', 'Chèque', 'Carte bancaire');
+    return l;
+  };
+  /* Moyens cochés par l'entreprise : [nom, numéro / alias / lien]. */
+  C.enabledPayMethods = function () {
+    var out = [], l = S.company.payMethods;
+    if (Array.isArray(l)) l.forEach(function (m) { if (m && typeof m === 'object' && m.on === true) out.push([str(m.name), str(m.value)]); });
+    return out;
+  };
+  /* Modes proposés à l'encaissement : espèces + moyens de l'entreprise (ou la liste du pays). */
+  C.payMethods = function () {
+    var l = ['Espèces'], en = C.enabledPayMethods();
+    if (!en.length) l = l.concat(C.payCatalog(G.country()));
+    else en.forEach(function (h) { if (l.indexOf(h[0]) < 0) l.push(h[0]); });
+    if (l.indexOf('Virement bancaire') < 0) l.push('Virement bancaire');
+    return l;
+  };
+
+  /* Exemples des cases selon le pays (tableau EX de MainActivity.java) */
+  var EX = [
+    ["Sénégal", "Dakar", "Tambacounda", "Kaolack", "Total Diamniadio", "Diamniadio", "77 123 45 67", "DK-1234-AB", "Moussa Diop", "Ousmane Diallo", "Abdou Ndiaye", "Zone industrielle, Dakar", "Route de Rufisque, Dakar", "Marché Sandaga, Dakar", "Wizall, Kpay…", "Wave 8F3K… ou PI-SPI 2611…", "SN-DKR-2024-B-1234", "Paiement à 30 jours. Wave : 77 000 00 00", "755", "Péage autoroute Diamniadio"],
+    ["Mali", "Bamako", "Kayes", "Ségou", "Total Kati", "Kati", "76 12 34 56", "AB 1234 MD", "Bakary Traoré", "Seydou Coulibaly", "Fatoumata Keïta", "Zone industrielle, Bamako", "Route de Koulikoro, Bamako", "Grand marché, Bamako", "Moov Money, Sama Money…", "Orange Money MP2611…", "MA-BKO-2024-B-1234", "Paiement à 30 jours. Orange Money : 76 00 00 00", "940", "Poste de péage de Kasséla"],
+    ["Côte d'Ivoire", "Abidjan", "Bouaké", "Yamoussoukro", "Total Yopougon", "Yopougon", "07 12 34 56 78", "AB-123-CD 01", "Koffi Kouassi", "Yao N'Guessan", "Adjoua Konan", "Zone industrielle de Vridi, Abidjan", "Boulevard de Marseille, Abidjan", "Marché d'Adjamé, Abidjan", "MTN MoMo, Moov Money…", "Wave 8F3K… ou Orange Money…", "CI-ABJ-2024-B-12345", "Paiement à 30 jours. Wave : 07 00 00 00 00", "700", "Péage d'Attinguié"],
+    ["Burkina Faso", "Ouagadougou", "Bobo-Dioulasso", "Boromo", "Total Kossodo", "Kossodo", "70 12 34 56", "11 AB 1234", "Issouf Ouédraogo", "Adama Sawadogo", "Salif Compaoré", "Zone industrielle de Kossodo, Ouagadougou", "Avenue Kwame Nkrumah, Ouagadougou", "Marché Rood Woko, Ouagadougou", "Moov Money, Coris Money…", "Orange Money MP2611…", "BF-OUA-2024-B-1234", "Paiement à 30 jours. Orange Money : 70 00 00 00", "750", "Péage de Boromo"],
+    ["Niger", "Niamey", "Zinder", "Dosso", "Total Gamkalley", "Gamkalley", "96 12 34 56", "8A 1234 RN", "Moussa Issoufou", "Abdou Hamani", "Mariama Souley", "Zone industrielle, Niamey", "Route de Tillabéri, Niamey", "Grand marché, Niamey", "Airtel Money, Amana…", "Airtel Money…", "NE-NIA-2024-B-1234", "Paiement à 30 jours. Airtel Money : 96 00 00 00", "618", "Poste de péage de Dosso"],
+    ["Togo", "Lomé", "Kara", "Atakpamé", "Total Bè", "Bè", "90 12 34 56", "TG-1234-AB", "Komlan Agbéko", "Kossi Mensah", "Afi Amouzou", "Zone portuaire, Lomé", "Boulevard du 13 janvier, Lomé", "Grand marché, Lomé", "Flooz, T-Money…", "T-Money…", "TG-LOM-2024-B-1234", "Paiement à 30 jours. T-Money : 90 00 00 00", "750", "Péage de Davié"],
+    ["Bénin", "Cotonou", "Parakou", "Bohicon", "Total Akpakpa", "Akpakpa", "01 97 12 34 56", "AB 1234 RB", "Rodrigue Houénou", "Gérard Dossou", "Afiavi Ahouandjinou", "Zone industrielle, Cotonou", "Route de Porto-Novo, Cotonou", "Marché Dantokpa, Cotonou", "Moov Money, Celtiis Cash…", "MTN MoMo…", "RB-COT-2024-B-1234", "Paiement à 30 jours. MTN MoMo : 01 97 00 00 00", "750", "Péage d'Ekpè"],
+    ["Guinée-Bissau", "Bissau", "Gabú", "Bafatá", "Total Bissau", "Bissau", "955 123 456", "AB-12-34", "Mamadu Baldé", "Braima Djaló", "Fatumata Embaló", "Zona industrial, Bissau", "Avenida dos Combatentes, Bissau", "Mercado de Bandim, Bissau", "Orange Money, MTN MoMo…", "Orange Money…", "GW-BIS-2024-B-1234", "Paiement à 30 jours. Orange Money : 955 000 000", "898", "Poste de contrôle de Safim"],
+    ["Guinée", "Conakry", "Kankan", "Kindia", "Total Matoto", "Matoto", "622 12 34 56", "AB 1234 02", "Mamadou Camara", "Alpha Bah", "Fanta Condé", "Zone industrielle, Conakry", "Route du Niger, Conakry", "Marché Madina, Conakry", "MTN MoMo, Paycard…", "Orange Money MP2611…", "GN.TCC.2024.B.12345", "Paiement à 30 jours. Orange Money : 622 00 00 00", "12000", "Péage de Kindia"],
+    ["Gambie", "Banjul", "Basse", "Soma", "Total Kanifing", "Kanifing", "712 3456", "BJL 1234 A", "Lamin Jallow", "Ebrima Ceesay", "Fatou Touray", "Kanifing Industrial Estate", "Kairaba Avenue, Serrekunda", "Serrekunda Market", "QMoney, Afrimoney…", "Wave 8F3K…", "BJL-2024-1234", "Paiement à 30 jours. Wave : 712 0000", "120", "Péage du pont de Farafenni"],
+    ["Mauritanie", "Nouakchott", "Rosso", "Boutilimit", "Total Ksar", "Ksar", "22 12 34 56", "0377 AB 00", "Mohamed Ould Ahmed", "Sidi Ould Cheikh", "Mariem Mint Ahmed", "Zone industrielle, Nouakchott", "Route de Rosso, Nouakchott", "Marché Capitale, Nouakchott", "Bankily, Masrvi, Sedad…", "Bankily…", "NKC-2024-B-1234", "Paiement à 30 jours. Bankily : 22 00 00 00", "56", "Poste de péage de Rosso"]];
+  C.X = { CITY: 1, DEST: 2, MID: 3, STATION: 4, STCITY: 5, PHONE: 6, PLATE: 7, DRIVER: 8, STAFF: 9, RECEIVER: 10, ZONE: 11, ADDR: 12, MARKET: 13, MOMO: 14, REF: 15, RCCM: 16, INVNOTE: 17, FUEL: 18, TOLL: 19 };
+  C.exRow = function () {
+    var c = G.country();
+    for (var i = 0; i < EX.length; i++) if (EX[i][0] === c) return EX[i];
+    return P.exRow(c) || EX[0];
+  };
+  /* « Ex. Bamako » au Mali, « Ex. Dakar » au Sénégal… */
+  C.ex = function (col) { return 'Ex. ' + C.exRow()[col]; };
+  C.exVal = function (col) { return C.exRow()[col]; };
+  /* Montant d'exemple donné en FCFA, converti dans la monnaie du pays et arrondi joliment. */
+  C.exAmt = function (fcfa) {
+    if (G.cur() === 'FCFA') return fcfa;
+    var v = fcfa * P.perEur(G.country()) / 655.957;
+    if (v < 10) return Math.max(1, Math.round(v));
+    var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10) - 1);
+    return Math.round(Math.round(v / p) * p);
+  };
+  C.exMoney = function (fcfa) { return 'Ex. ' + U.money(C.exAmt(fcfa)); };
+
   G.calc = C;
 })();

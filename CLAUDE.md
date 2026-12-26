@@ -59,9 +59,18 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
 - `js/pays.js` (`GTP_PAYS`) : pays, indicatifs, monnaies, exemples (`Countries.java`, `Afrique.java`).
 - `js/base.js` (`GTP`) : Firebase, connexion, session (`GTP.S`), droits (`GTP.has('voyages')`, `GTP.is.owner()`…), listes en direct
   (`listen`, `listenDelta`). Signaux : `GTP.on('refresh' | 'session' | 'login' | 'sync' | 'toast' | 'alert', f)`.
-- `js/calc.js` (`GTP.calc`) : tous les calculs partagés.
+- `js/calc.js` (`GTP.calc`) : tous les calculs partagés, les droits sur un voyage (`canEditTrip`, `canCancelTrip`, `canReopen`), les types de
+  véhicule, `cargoText`, les moyens de paiement par pays (`payMethods`) et les exemples des cases (`ex`, `exMoney`, tableau `EX`).
+- Écrire dans la base : `GTP.save(liste, id, fiche)` (fiche entière), `GTP.update(liste, id, cases)`, `GTP.batch()`, `GTP.audit(action, détail)`
+  (historique des actions), `GTP.cancelFields(motif, groupe)` / `GTP.restoreFields()`, `GTP.photo(id)` (reçu ou preuve), `GTP.watchTrack(id, f)`.
+  Abonnement ou essai terminé : `GTP.lockedAlert()`, rien ne s'écrit.
 - `js/ecran.js` : connexion, menu (même rangement que `buildDrawer()`), barre du haut, pages (`GTP.go('trips/1')`, adresse `#/trips/1`),
-  fenêtres et briques (`GTP.ui` : `row`, `list`, `listHeader`, `sheet`, `alert`, `confirm`, `choose`, `toast`, `pill`, `badge`).
+  fenêtres et briques (`GTP.ui` : `row`, `list`, `listHeader`, `sheet`, `alert`, `confirm`, `choose`, `toast`, `pill`, `badge`, `tabs`, `section`,
+  `kv`, `note`, `link`, `field`, `moneyField`, `select`, `form`, `askReason`, `search`, `photoView`). `ui.form(titre, cases, touche, onOk)` : `onOk`
+  rend `false` pour rester, ou une fonction à faire une fois la fenêtre fermée. **Ce qui suit la fermeture d'une fenêtre se fait toujours juste
+  après le Retour** (`onClose`, `sh.after`), jamais pendant : sinon la fenêtre suivante se referme toute seule. `ctx.after(f)` : à faire après
+  l'affichage (carte) ; `GTP.common.<nom>` : une touche connue de toutes les pages (`tripNew`, `restore`, `photo`) ; `GTP.back()` ; signal `page`.
+  Une recherche de liste : `ui.search(texte, nombre)` + `data-k` sur chaque ligne (rien sous 3 lignes, comme l'application).
 - Une page = un fichier (`js/accueil.js`…) qui pose `GTP.views.<écran> = function (ctx) { ctx.head({ title, sub, action }); ctx.on('nom', f); return html; }`.
   Les touches : `data-go="écran/argument"` ouvre une page, `data-act="nom"` appelle `ctx.on('nom', …)`. Une page pas encore faite montre
   « Cette page arrive bientôt » (`GTP.views._soon`). Les noms d'écran sont ceux de l'application (`home`, `trips`, `trip`, `clients`,
@@ -69,6 +78,18 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
   `access`, `audit`, `settings`, `guide`, `about`, `search`).
 - `css/app.css` : un seul fichier ; bleu marine `#13213F`, bleu `#1E3A8A`, orange `#F59E0B` (couleurs de l'application). Téléphone d'abord ;
   à partir de 1000 px le menu reste ouvert à gauche et l'accueil passe sur deux colonnes.
+
+## Où en est le travail (26/12/2026)
+- **Fait et en ligne** : 1) la base (connexion, menu, accueil), vérifiée avec le vrai compte du PDG ; 2) Voyages et suivi (v3) :
+  `js/voyages.js` (liste à 4 onglets avec recherche, fiche d'un voyage, « Nouveau voyage » et « Modifier », terminer et verrouiller, rouvrir avec
+  un motif, archiver, annuler avec un motif et rétablir pendant 30 jours, « Tout valider », régler les frais de voyage du chauffeur),
+  `js/carte.js` (Leaflet, tuiles Esri), `js/suivi.js` (« Suivi en direct », « À surveiller »).
+- **Laissé pour les parties suivantes, avec leur branchement déjà prêt dans la fiche d'un voyage** : « + Ajouter un frais » et la page d'une
+  dépense (`G.pickCategory`, `G.editExpense`, écran `expense` : partie 3) ; « + Paiement », « Aperçu facture », « Valider la facture », « Relancer
+  par WhatsApp » (`G.tripPayActions(t, reste, client)` : partie 4) ; « + Nouveau client » dans la fiche d'un voyage (`G.editClient(null, suite)` :
+  partie 4) ; fiches `client`, `truck`, `driverView` (parties 4 et 5). Les phrases propres au logiciel sont à ajouter aux 4 dictionnaires (partie 6).
+- Une modification de voyage n'envoie que les cases changées (pour ne pas écraser la position que le chauffeur envoie au même moment) ;
+  une création écrit la fiche entière, comme `save()` de l'application.
 
 ## La base (Firestore), comme l'application l'utilise
 - `users/{uid}` : `companyId`, `role` (`patron` = PDG, `gestionnaire`, `lecteur` = observateur, `chauffeur`), `name`, `driverId`.
@@ -83,12 +104,36 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
 - Voyage : `from`, `to`, `status` (`en_cours`…), `departAt`, `price`, `truckId`, `truckPlate`, `driverId`, `driverName`, `clientId`,
   `driverStartedAt`, `driverReturnedAt`, `lastAt`, `lastLat`, `lastLng`, `tracking`, `checklist`. Dépense : `category`, `amount`, `date`,
   `truckId`, `tripId`, `liters`, `odometer`, `byRole`, `byName`, `byUid`, `verified`, `stationId`, `createdAt`.
-- **Les règles de sécurité** se modifient dans Google Cloud › Firestore › Security (jeu actif : 23/11/2026 ; la console demande d'abord au
-  propriétaire d'accepter les conditions de Google Cloud : ne pas les accepter à sa place). Leur forme : `isMember(cid)`, `seesAll(cid)`,
-  `isOwner(cid)`, `can(cid, 'voyages' | 'depenses' | 'clients' | 'flotte' | 'inviter' | 'compta')`, `canDel(cid, p)` (tâche + « supprimer »),
-  comptes clôturés (`closedUntil`), voyage verrouillé (`locked`) ; `companies/{cid}` : le PDG ne change que name, phone, email, address, ninea,
-  rccm, logo, invoiceNote, updatedAt ; `members` : le PDG change revoked, revokedAt, revokedBy, perms. **Relire le texte complet avant d'écrire
-  la première page qui enregistre** (dernière version donnée au propriétaire dans les discussions de novembre 2026).
+- **Les règles de sécurité** se modifient dans Google Cloud › Firestore › Security (le propriétaire a donné son accord le 26/12/2026 pour
+  accepter les conditions de Google Cloud ; les e-mails de publicité ne sont pas cochés). **Jeu actif : 23/11/2026, relu en entier le
+  26/12/2026** (350 lignes). Ce qu'il faut savoir avant d'écrire une page qui enregistre :
+  - Outils : `isMember(cid)`, `isStaff`, `isDriver`, `seesAll` (patron, gestionnaire, lecteur), `isOwner`, `can(cid, tâche)` (le patron a tout ;
+    le gestionnaire selon `members/{uid}.perms`), `canDel` = tâche + `supprimer`, `isClosedDate` (`companies.closedUntil`), `tripLocked`
+    (`trips.locked`), `cancelChanged`, `deletedChanged`. **Rien ne s'efface** (`delete: false` presque partout).
+  - `companies/{cid}` : le patron change seulement name, phone, email, address, ninea, rccm, logo, invoiceNote, closedUntil, country, activity,
+    fuelPrice, emergencyMax, payMethods, payQr, updatedAt. Création : `ownerUid` = soi, `plan: 'essai'`.
+  - `members` : création par la personne elle-même (role et driverId de sa fiche `users`, `revoked: false`, `perms` = ceux de son invitation) ;
+    le patron change revoked, revokedAt, revokedBy, perms (pas sa propre fiche) ; `inviter` retire un chauffeur.
+  - `trips` : création `can('voyages')`, date pas clôturée, pas annulé. Modification `can('voyages')` : annuler ou rétablir demande aussi
+    `supprimer` + `depenses` ; un voyage verrouillé n'accepte que l'archivage (archived, archivedAt, archivedBy) ou la réouverture (locked: false,
+    reopens) ; `invoiceNo` et `avoirs` ne changent pas ici ; avec une facture, plus de changement de price, clientId, client, from, to, cargo, load,
+    loadType ; mois clôturé : plus de price, advance, departAt, cancelled, clientId. `can('clients')` : seulement invoiceNo, invoiceAt, avoirs
+    (valider une facture, ou l'annuler par un avoir de plus). Chauffeur : seulement ses positions, étapes, checklist, delivery.
+    `trips/{id}/track` : lu par `seesAll`, écrit par le chauffeur du voyage.
+  - `trucks` : `can('flotte')` ; `can('voyages')` change seulement status + updatedAt. `drivers` : `can('flotte')` ; `inviter` change accessState,
+    accessCode, accessAt. `stations` : flotte, depenses ou compta. `clients` : `can('clients')` (mettre de côté = + `supprimer`).
+  - `expenses` : création `can('depenses')`, date pas clôturée, voyage pas verrouillé. Modification : une dépense vérifiée = le patron seulement ;
+    annuler = `supprimer` ou patron ; `compta` peut valider (verified, verifiedBy, verifiedAt) ; `stationSentAt` par depenses ou compta.
+  - `payments` : `can('clients')`, montant > 0 à la création, voyage pas verrouillé pour une modification, annuler = + `supprimer`.
+    `counters` (numéros de facture) : `can('clients')`, `n` entier qui ne fait que monter.
+  - `staff`, `payroll` : `can('compta')` (payroll : `byUid` = soi). `deposits` : lus par depenses, compta ou l'observateur ; créés par `compta`
+    (amount entier > 0) ; ensuite seulement l'annulation (compta + supprimer) ou `sentAt`.
+  - `bons` : lus par `seesAll` ; créés par le chauffeur ; `can('depenses')` passe demande / urgence → approuve / refuse avec seulement status,
+    amount, code, price, payMode, reason, decidedBy, decidedByName, decidedAt, updatedAt.
+  - `receipts` (photos) : lus par `seesAll` ; écrits par depenses ou compta. `audit` : lu par le patron et l'observateur ; créé avec `byUid` = soi.
+  - À la racine : `invites` (créés par le patron pour gestionnaire / lecteur, par `inviter` pour un chauffeur avec `drivers.accessState: 'code'` et
+    `accessCode` = le code), `logins/{numéro}` (e-mail du compte), `resets/{numéro}` (staff : status envoye / refuse / retire + decidedAt),
+    `config/app` (lecture seule), `deletionRequests/{uid}`.
 
 ## Réglages faits le 26/12/2026 (compte Google du propriétaire)
 Dépôt public créé ; GitHub Pages sur `main` avec le domaine ; CNAME `transport` chez Cloudflare ; dans Firebase : application Web

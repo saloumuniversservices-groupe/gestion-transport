@@ -1,6 +1,8 @@
 /* Faux Firebase pour les essais : rien de vrai n'est touché. Données dans window.FAUX (chemin → { id: fiche }). */
 (function () {
-  var DB = window.FAUX || {}, WRITES = window.FAUX_WRITES = [];
+  var DB = window.FAUX || {}, WRITES = window.FAUX_WRITES = [], LIVE = [], again = 0;
+  /* Après une écriture, les listes en direct sont relues (comme Firebase le fait tout de suite sur l'appareil). */
+  function wrote() { clearTimeout(again); again = setTimeout(function () { LIVE.slice().forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); }, 15); }
   function snapDoc(path, id) { var c = DB[path] || {}, d = c[id]; return { id: id, exists: !!d, data: function () { return d ? JSON.parse(JSON.stringify(d)) : undefined; }, get: function (k) { return d ? d[k] : undefined; }, metadata: { hasPendingWrites: false, fromCache: false } }; }
   function Query(path, filters) { this.path = path; this.filters = filters || []; }
   Query.prototype.where = function (f, op, v) { return new Query(this.path, this.filters.concat([[f, op, v]])); };
@@ -15,13 +17,13 @@
     return { docs: docs, size: docs.length, empty: !docs.length, forEach: function (f) { docs.forEach(f); }, metadata: { fromCache: false, hasPendingWrites: false }, docChanges: function () { return []; } };
   };
   Query.prototype.get = function () { return Promise.resolve(this._run()); };
-  Query.prototype.onSnapshot = function (a, b, c) { var next = typeof a === 'function' ? a : b, self = this; setTimeout(function () { next(self._run()); }, 20); return function () { }; };
+  Query.prototype.onSnapshot = function (a, b, c) { var next = typeof a === 'function' ? a : b, self = this, f = function () { next(self._run()); }; setTimeout(f, 20); LIVE.push(f); return function () { var i = LIVE.indexOf(f); if (i >= 0) LIVE.splice(i, 1); }; };
   Query.prototype.doc = function (id) { var path = this.path; id = id || ('n' + Math.random().toString(36).slice(2, 10));
     return { id: id, path: path + '/' + id,
       get: function () { return Promise.resolve(snapDoc(path, id)); },
-      onSnapshot: function (a, b) { var next = typeof a === 'function' ? a : b; setTimeout(function () { next(snapDoc(path, id)); }, 20); return function () { }; },
-      set: function (v) { WRITES.push(['set', path + '/' + id, v]); (DB[path] = DB[path] || {})[id] = v; return Promise.resolve(); },
-      update: function (v) { WRITES.push(['update', path + '/' + id, v]); var d = (DB[path] = DB[path] || {})[id] || {}; Object.keys(v).forEach(function (k) { d[k] = v[k]; }); DB[path][id] = d; return Promise.resolve(); },
+      onSnapshot: function (a, b) { var next = typeof a === 'function' ? a : b, f = function () { next(snapDoc(path, id)); }; setTimeout(f, 20); LIVE.push(f); return function () { var i = LIVE.indexOf(f); if (i >= 0) LIVE.splice(i, 1); }; },
+      set: function (v) { WRITES.push(['set', path + '/' + id, v]); (DB[path] = DB[path] || {})[id] = JSON.parse(JSON.stringify(v)); wrote(); return Promise.resolve(); },
+      update: function (v) { WRITES.push(['update', path + '/' + id, v]); var d = (DB[path] = DB[path] || {})[id] || {}; Object.keys(v).forEach(function (k) { d[k] = v[k]; }); DB[path][id] = d; wrote(); return Promise.resolve(); },
       delete: function () { WRITES.push(['delete', path + '/' + id]); if (DB[path]) delete DB[path][id]; return Promise.resolve(); },
       collection: function (n) { return new Query(path + '/' + id + '/' + n); } };
   };

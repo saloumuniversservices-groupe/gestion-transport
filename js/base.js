@@ -351,6 +351,61 @@
     startPayListeners(); startDepositListener(); watchBons();
     setTimeout(function () { if (S.uid) checkResets(true); }, 4000);
   }
+  /* ---------- Enregistrer (save(), audit(), cancelFields() de l'application) ----------
+     Toute écriture pose updatedAt : la synchronisation économe en dépend. Rien ne s'efface : on annule avec un motif. */
+  function lockedAlert() {
+    G.emit('alert', onTrial() ? 'Votre essai est terminé' : 'Votre abonnement est terminé',
+      "Rien n'est perdu : tout votre travail reste disponible et vous pouvez le consulter. Les nouvelles saisies reprendront dès l'activation de votre abonnement.");
+  }
+  function refused(title) { return function (err) { G.emit('alert', title || 'Enregistrement refusé', err && err.message || ''); }; }
+  function clean(data) { var m = {}; Object.keys(data).forEach(function (k) { if (k !== 'id' && data[k] !== undefined) m[k] = data[k]; }); return m; }
+  /* Écrit la fiche entière (comme save()) ; id vide = nouvelle fiche. Rend sa référence. */
+  G.save = function (collection, id, data) {
+    if (locked()) { lockedAlert(); return null; }
+    var ref = id ? col(collection).doc(id) : col(collection).doc();
+    var m = clean(data); m.updatedAt = Date.now();
+    ref.set(m).catch(refused());
+    return ref;
+  };
+  /* Change seulement quelques cases d'une fiche. */
+  G.update = function (collection, id, up, title) {
+    if (locked()) { lockedAlert(); return; }
+    if (!up.updatedAt) up.updatedAt = Date.now();
+    col(collection).doc(id).update(up).catch(refused(title || 'Refusé'));
+  };
+  G.batch = function () { return db.batch(); };
+  G.newRef = function (collection) { return col(collection).doc(); };
+  G.audit = function (action, detail) {
+    if (!S.companyId || !S.uid) return;
+    col('audit').add({ at: Date.now(), byUid: S.uid, byName: S.userName, role: S.role, action: action, detail: detail == null ? '' : detail }).catch(function () { });
+  };
+  G.cancelFields = function (reason, group) {
+    var now = Date.now();
+    return { cancelled: true, cancelledAt: now, cancelledBy: S.userName + ' (' + roleLabel(S.role).replace(' (lecture seule)', '') + ')', cancelledByUid: S.uid,
+      cancelReason: reason, cancelGroup: group, updatedAt: now };
+  };
+  G.restoreFields = function () { return { cancelled: false, restoredAt: Date.now(), restoredBy: S.userName, updatedAt: Date.now() }; };
+  G.refused = refused; G.lockedAlert = lockedAlert; G.historyCutoff = historyCutoff;
+  /* Photo d'un reçu ou d'une preuve (receipts/{id}, case img en base64), gardée en mémoire. */
+  var photos = {};
+  G.photo = function (id) {
+    if (photos[id]) return Promise.resolve(photos[id]);
+    return col('receipts').doc(id).get().then(function (d) {
+      var b64 = d && d.exists ? d.get('img') : null;
+      if (!b64) return null;
+      photos[id] = 'data:image/jpeg;base64,' + String(b64).replace(/^data:[^,]*,/, '');
+      return photos[id];
+    });
+  };
+  /* Trajet d'un voyage (trips/{id}/track) : écouté seulement tant que sa page est ouverte. */
+  G.watchTrack = function (tid, cb) {
+    return col('trips').doc(tid).collection('track').orderBy('at', 'asc').limit(3000).onSnapshot(function (qs) {
+      var pts = [];
+      qs.forEach(function (d) { var a = U.dbl(d.get('lat')), b = U.dbl(d.get('lng')); if (a !== 0 || b !== 0) pts.push([a, b]); });
+      cb(pts);
+    }, function () { });
+  };
+
   /* Dépenses de plus de 12 mois : chargées à la demande. */
   G.loadFullHistory = function () { if (S.fullHistory) return; S.fullHistory = true; G.emit('toast', 'Chargement des mois anciens…'); startListeners(); };
 
