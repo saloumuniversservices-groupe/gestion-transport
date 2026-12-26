@@ -2201,5 +2201,16 @@
  "Activité › Suivi en direct": "Activity › Live tracking",
  "Carburant et dépenses › Comptes station": "Fuel and expenses › Station accounts",
  "Carburant et dépenses › Bons de carburant": "Fuel and expenses › Fuel vouchers",
- "Entreprise › Saisies annulées": "Company › Cancelled entries"
+ "Entreprise › Saisies annulées": "Company › Cancelled entries",
+ "Relancer tous": "Remind all",
+ "Relancer tous les clients qui doivent": "Remind all customers who owe",
+ "WhatsApp s'ouvre avec le message prêt pour un client : touchez Envoyer, revenez ici, puis touchez « Suivant ».": "WhatsApp opens with the message ready for one customer: tap Send, come back here, then tap “Next”.",
+ "Tous les clients de la liste sont relancés.": "All customers in the list have been reminded.",
+ "Renvoyer": "Send again",
+ "Commencer : ": "Start: ",
+ "Suivant : ": "Next: ",
+ "Pour toute question, appelez-nous": "For any question, call us",
+ "Aucun client à relancer n'a de numéro de téléphone.": "No customer to remind has a phone number.",
+ "{n} sur {n} relancé(s) aujourd'hui": "{n} of {n} reminded today",
+ "{n} client(s) sans numéro de téléphone : pas dans la liste.": "{n} customer(s) without a phone number: not in the list."
 }

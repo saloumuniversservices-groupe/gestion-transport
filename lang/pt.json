@@ -2201,5 +2201,16 @@
  "Activité › Suivi en direct": "Atividade › Seguimento em direto",
  "Carburant et dépenses › Comptes station": "Combustível e despesas › Contas de posto",
  "Carburant et dépenses › Bons de carburant": "Combustível e despesas › Vales de combustível",
- "Entreprise › Saisies annulées": "Empresa › Registos anulados"
+ "Entreprise › Saisies annulées": "Empresa › Registos anulados",
+ "Relancer tous": "Lembrar todos",
+ "Relancer tous les clients qui doivent": "Lembrar todos os clientes que devem",
+ "WhatsApp s'ouvre avec le message prêt pour un client : touchez Envoyer, revenez ici, puis touchez « Suivant ».": "O WhatsApp abre com a mensagem pronta para um cliente: toque em Enviar, volte aqui e toque em «Seguinte».",
+ "Tous les clients de la liste sont relancés.": "Todos os clientes da lista foram lembrados.",
+ "Renvoyer": "Reenviar",
+ "Commencer : ": "Começar: ",
+ "Suivant : ": "Seguinte: ",
+ "Pour toute question, appelez-nous": "Para qualquer questão, ligue-nos",
+ "Aucun client à relancer n'a de numéro de téléphone.": "Nenhum cliente a lembrar tem número de telefone.",
+ "{n} sur {n} relancé(s) aujourd'hui": "{n} de {n} lembrado(s) hoje",
+ "{n} client(s) sans numéro de téléphone : pas dans la liste.": "{n} cliente(s) sem número de telefone: fora da lista."
 }

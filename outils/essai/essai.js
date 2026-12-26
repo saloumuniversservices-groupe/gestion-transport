@@ -95,6 +95,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'client-modifier', hash: '#/client/k2', writes: 1, steps: [{ click: '#top [data-act=edit]' }, { fill: ['input[name=phone]', '775001122'] }, { click: '.sheet [data-langue]', wait: 400 }, { click: '.sheet [data-i="1"]', wait: 500 },
       { click: '.sheet button[type=submit]', wait: 500 }] },
     { ...TEL, name: 'client-supprimer', hash: '#/client/k2', writes: 1, steps: [{ click: '#top [data-act=edit]' }, { click: '.sheet [data-extra]', wait: 500 }, { click: '.sheet [data-ok]', wait: 500 }] },
+    { ...TEL, name: 'relancer-tous', hash: '#/clients/1', txt: 1, steps: [{ click: '[data-act=remindAll]', wait: 500 }] },
+    { ...TEL, name: 'relancer-tous-suivant', hash: '#/clients/1', wa: 1, txt: 1, steps: [{ click: '[data-act=remindAll]', wait: 500 }, { click: '.sheet .btn[data-rel]', wait: 900 }] },
     { ...TEL, name: 'rattacher', hash: '#/clients/1', writes: 1, steps: [{ click: '[data-act=attach]' }, { click: '.sheet [data-i="1"]', wait: 500 }] },
     { ...TEL, name: 'paiement-fiche', hash: '#/trip/v1', full: 0, steps: [{ click: '[data-act=payAdd]' }] },
     { ...TEL, name: 'paiement', hash: '#/trip/v1', writes: 1, steps: [{ click: '[data-act=payAdd]' }, { type: ['input[name=amount]', '200000'] }, { select: ['select[name=method]', 'Wave'] }, { fill: ['input[name=note]', 'TRX 4471'] }, { click: '.sheet button[type=submit]', wait: 500 }] },

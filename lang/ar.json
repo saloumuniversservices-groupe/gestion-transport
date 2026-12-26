@@ -2201,5 +2201,16 @@
  "Activité › Suivi en direct": "النشاط › التتبع المباشر",
  "Carburant et dépenses › Comptes station": "الوقود والمصاريف › حسابات المحطات",
  "Carburant et dépenses › Bons de carburant": "الوقود والمصاريف › قسائم الوقود",
- "Entreprise › Saisies annulées": "الشركة › الإدخالات الملغاة"
+ "Entreprise › Saisies annulées": "الشركة › الإدخالات الملغاة",
+ "Relancer tous": "تذكير الجميع",
+ "Relancer tous les clients qui doivent": "تذكير جميع العملاء المدينين",
+ "WhatsApp s'ouvre avec le message prêt pour un client : touchez Envoyer, revenez ici, puis touchez « Suivant ».": "يفتح واتساب والرسالة جاهزة لعميل واحد: اضغط إرسال، عد إلى هنا، ثم اضغط «التالي».",
+ "Tous les clients de la liste sont relancés.": "تم تذكير جميع العملاء في القائمة.",
+ "Renvoyer": "إعادة الإرسال",
+ "Commencer : ": "ابدأ: ",
+ "Suivant : ": "التالي: ",
+ "Pour toute question, appelez-nous": "لأي استفسار، اتصل بنا",
+ "Aucun client à relancer n'a de numéro de téléphone.": "لا يوجد رقم هاتف لأي عميل يجب تذكيره.",
+ "{n} sur {n} relancé(s) aujourd'hui": "تم تذكير {n} من {n} اليوم",
+ "{n} client(s) sans numéro de téléphone : pas dans la liste.": "{n} عميل بدون رقم هاتف: غير موجودين في القائمة."
 }

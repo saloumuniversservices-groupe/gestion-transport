@@ -84,6 +84,7 @@
     G.tabs.clients = tab;
     ctx.head({ title: 'Clients', sub: S.clients.length + ' client' + (S.clients.length > 1 ? 's' : '') + ' · ' + cash(C.receivables()) + ' à encaisser', action: G.has('clients') ? { label: '+ Client', act: 'clientNew' } : null });
     ctx.on('clientNew', function () { editClient(null, null); });
+    ctx.on('remindAll', function () { remindAll(); });
     ctx.on('attach', function (a) { var t = find(S.trips, a.getAttribute('data-arg')); if (t) attachClient(t); });
     ctx.on('invPeriod', function (a) { invPeriod = +a.getAttribute('data-arg'); ui.areaRefresh('inv'); });
     ctx.on('invStatus', function (a) { invStatus = +a.getAttribute('data-arg'); ui.areaRefresh('inv'); });
@@ -106,7 +107,10 @@
     l.forEach(function (c) { bals[str(c.id)] = C.clientBalance(str(c.id)); });
     if (tab === 0) l.sort(function (a, b) { return str(a.name).localeCompare(str(b.name), undefined, { sensitivity: 'base' }); });
     else l.sort(function (a, b) { return bals[str(b.id)][2] - bals[str(a.id)][2]; });
-    if (tab === 1) { var due = C.receivables(); h += '<div class="card">' + ui.kv('Total à encaisser', cash(due), { color: due > 0 ? RED : GREEN, bold: true }) + '</div>'; }
+    if (tab === 1) {
+      var due = C.receivables(); h += '<div class="card">' + ui.kv('Total à encaisser', cash(due), { color: due > 0 ? RED : GREEN, bold: true }) + '</div>';
+      if (due > 0) h += '<button type="button" class="btn full orange sous" data-act="remindAll">Relancer tous les clients qui doivent</button>';
+    }
     var rows = [];
     l.forEach(function (cl) {
       var id = str(cl.id), bal = bals[id], nt = 0;
@@ -188,11 +192,59 @@
       if (rest <= 0) return;
       sb += '• ' + C.route(t) + ', ' + U.date(num(t.departAt)) + (str(t.invoiceNo) === '' ? '' : ' (' + str(t.invoiceNo) + ')') + ' : ' + U.money(rest) + ' ' + cur() + '\n';
     });
-    sb += '\n*Total : ' + U.money(Math.max(0, C.clientBalance(id)[2])) + ' ' + cur() + '*\n\n' + D.howToPayText() + 'Merci.\n';
+    sb += '\n*Total : ' + U.money(Math.max(0, C.clientBalance(id)[2])) + ' ' + cur() + '*\n\n' + D.howToPayText();
+    /* Le numéro de l'entreprise (Infos de l'entreprise › Téléphone) : le client sait qui appeler, même si un gestionnaire envoie la relance */
+    if (str(S.company.phone) !== '') sb += 'Pour toute question, appelez-nous : ' + str(S.company.phone) + '\n';
+    sb += 'Merci.\n';
     I.withLang(lg, function () { G.waText(str(cl.phone), plain(I.tr(sb, lg) + S.companyName)); });
     G.audit('Relance client', str(cl.name));
   }
   G.remindClient = remindClient;
+
+  /* « Relancer tous » : un client après l'autre (WhatsApp n'envoie pas à plusieurs d'un coup depuis un numéro ordinaire).
+     Chaque client reçoit son propre message, avec son nom et son montant ; la liste coche ceux qui sont faits (jusqu'à la fin de la journée, sur cet appareil). */
+  var RKEY = 'gtp_relances';
+  function relDone() {
+    var d = {}; try { d = JSON.parse(localStorage.getItem(RKEY) || '{}') || {}; } catch (e) { d = {}; }
+    var day = U.date(Date.now()); if (d.day !== day) d = { day: day, ids: {} };
+    if (!d.ids) d.ids = {};
+    return d;
+  }
+  function relMark(id) { var d = relDone(); d.ids[id] = Date.now(); try { localStorage.setItem(RKEY, JSON.stringify(d)); } catch (e) { /* mémoire pleine : la liste ne coche pas, rien d'autre */ } }
+  function remindAll() {
+    var all = [], no = 0;
+    S.clients.forEach(function (cl) {
+      var b = C.clientBalance(str(cl.id))[2]; if (b <= 0) return;
+      if (str(cl.phone) === '') { no++; return; }
+      all.push([cl, b]);
+    });
+    all.sort(function (x, y) { return y[1] - x[1]; });
+    if (!all.length) { ui.alert('Relancer tous', no ? "Aucun client à relancer n'a de numéro de téléphone." : 'Aucune créance : tous les clients sont à jour.'); return; }
+    var sh = ui.sheet('Relancer tous', '');
+    function draw() {
+      var d = relDone().ids, left = all.filter(function (x) { return !d[str(x[0].id)]; }), h = '';
+      h += '<p class="small muted">' + esc("WhatsApp s'ouvre avec le message prêt pour un client : touchez Envoyer, revenez ici, puis touchez « Suivant ».") + '</p>';
+      if (left.length) h += '<button type="button" class="btn full orange" data-rel="' + esc(str(left[0][0].id)) + '">' + esc((left.length === all.length ? 'Commencer : ' : 'Suivant : ') + str(left[0][0].name)) + '</button>';
+      else h += '<p class="note fort pos">' + esc('Tous les clients de la liste sont relancés.') + '</p>';
+      h += '<p class="small muted sous">' + esc((all.length - left.length) + ' sur ' + all.length + ' relancé(s) aujourd\'hui') + '</p><div class="list plat">';
+      all.forEach(function (x) {
+        var id = str(x[0].id), ok = !!d[id];
+        h += '<div class="item">' + ui.badge(ok ? 'check' : 'box', ok ? GREEN : BLUE, ok ? GREEN_BG : BLUE_BG, 34) + '<span class="grow"><b>' + esc(str(x[0].name)) + '</b><span>' + esc(cash(x[1]) + ' · ' + str(x[0].phone)) + '</span></span>' +
+          '<button type="button" class="link" data-rel="' + esc(id) + '">' + esc(ok ? 'Renvoyer' : 'Relancer') + '</button></div>';
+      });
+      h += '</div>';
+      if (no) h += '<p class="small muted sous">' + esc(no + ' client(s) sans numéro de téléphone : pas dans la liste.') + '</p>';
+      sh.body.innerHTML = h;
+      if (I.tree) I.tree(sh.body);
+    }
+    sh.body.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-rel]') : null; if (!b) return;
+      var cl = find(S.clients, b.getAttribute('data-rel')); if (!cl) return;
+      remindClient(cl); relMark(str(cl.id)); draw();
+    });
+    draw();
+  }
+  G.remindAll = remindAll;
   /* Demande de paiement d'une facture (requestPayment) */
   function requestPayment(t, cl, rest) {
     var no = str(t.invoiceNo), lg = cl ? D.clientLang(cl) : I.lang;
