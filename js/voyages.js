@@ -179,6 +179,8 @@
   /* Carte « Suivi de la mission » (addTrackingCard) */
   function trackingCard(t) {
     var tid = str(t.id), live = t.tracking === true, h = missionSteps(t);
+    /* Mission terminée (voyage terminé, ou le chauffeur est revenu) : plus de carte ni de position, seulement les trois étapes (demande du propriétaire, 26/12/2026) */
+    if (str(t.status) !== 'en_cours' || num(t.driverReturnedAt) > 0) return ui.section('Suivi de la mission', 'route', BLUE, h + ui.note('Mission terminée : le suivi sur la carte est fermé.'));
     if (num(t.lastAt) === 0) {
       return ui.section('Suivi de la mission', 'route', live ? GREEN : BLUE, h + ui.note(num(t.driverStartedAt) > 0 ? 'En attente de la première position du chauffeur…'
         : 'Le suivi GPS commencera quand le chauffeur appuiera sur « Démarrer le trajet » dans son application.'));
