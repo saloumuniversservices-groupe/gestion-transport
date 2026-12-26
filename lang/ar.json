@@ -2186,5 +2186,20 @@
  "Chaque paiement reçu pendant le mois, le plus récent en haut.": "كل دفعة مستلمة خلال الشهر، الأحدث في الأعلى.",
  "Les dépenses du mois, par catégorie.": "مصاريف الشهر حسب الفئة.",
  "Les recettes, moins les dépenses du mois.": "الإيرادات ناقص مصاريف الشهر.",
- "Mission terminée : le suivi sur la carte est fermé.": "انتهت المهمة: تم إغلاق التتبع على الخريطة."
+ "Mission terminée : le suivi sur la carte est fermé.": "انتهت المهمة: تم إغلاق التتبع على الخريطة.",
+ "Dépenses des chauffeurs": "مصاريف السائقين",
+ "Liste des clients": "قائمة العملاء",
+ "Consommation de carburant": "استهلاك الوقود",
+ "Carburant et dépenses": "الوقود والمصاريف",
+ "Par véhicule et par chauffeur": "حسب المركبة والسائق",
+ "Carburant et dépenses › Dépenses des chauffeurs": "الوقود والمصاريف › مصاريف السائقين",
+ "Carburant et dépenses › Dépense": "الوقود والمصاريف › مصروف",
+ "Activité › Factures": "النشاط › الفواتير",
+ "Carburant et dépenses › Carburant": "الوقود والمصاريف › الوقود",
+ "Comptabilité › Salaires": "المحاسبة › الرواتب",
+ "Comptabilité › Performance": "المحاسبة › الأداء",
+ "Activité › Suivi en direct": "النشاط › التتبع المباشر",
+ "Carburant et dépenses › Comptes station": "الوقود والمصاريف › حسابات المحطات",
+ "Carburant et dépenses › Bons de carburant": "الوقود والمصاريف › قسائم الوقود",
+ "Entreprise › Saisies annulées": "الشركة › الإدخالات الملغاة"
 }

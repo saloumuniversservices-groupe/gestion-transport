@@ -20,7 +20,7 @@
   function periodChips() { return ui.chips(['Jour', 'Semaine', 'Mois', 'Année'], G.tabs.period, 'period'); }
   function onPeriod(ctx) { ctx.on('period', function (a) { G.tabs.period = +a.getAttribute('data-arg'); G.refresh(); }); }
   function companyRef() { return G.db.collection('companies').doc(S.companyId); }
-  function comptaTabIds() { return G.canPay() ? [0, 1, 2, 3, 6, 5] : [0, 1, 2, 3, 6]; }
+  function comptaTabIds() { return G.canPay() ? [0, 2, 3, 5] : [0, 2, 3]; }   /* Factures (1) et Carburant (6) ont leur propre rubrique depuis la v13 */
   function card(inner) { return '<div class="card">' + inner + '</div>'; }
   function list(rows) { return '<div class="list plat">' + rows.join('') + '</div>'; }
 
@@ -43,6 +43,13 @@
   /* ---------- Comptabilité ---------- */
   var allMonths = false, payMonthOffset = 0, salaryFilter = 0;
 
+  /* Consommation de carburant : dans la rubrique Carburant du menu (avant : un onglet de la Comptabilité) */
+  G.views.conso = function (ctx) {
+    ctx.head({ title: 'Consommation de carburant', sub: 'Par véhicule et par chauffeur' });
+    if (!G.has('compta')) return card('<p class="muted">La comptabilité n\'est pas dans vos tâches. Demandez au PDG si vous en avez besoin.</p>');
+    onPeriod(ctx);
+    return periodChips() + fuel(ctx, U.periodStart(G.tabs.period));
+  };
   G.views.compta = function (ctx) {
     var tab = parseInt(String(ctx.arg || '').split('/')[0], 10) || 0;
     ctx.head({ title: 'Comptabilité', sub: 'Recettes, dépenses et bénéfice', action: G.has('depenses') ? { label: '+ Dépense', act: 'expenseNew' } : null });
@@ -50,6 +57,8 @@
       return card('<p class="muted">La comptabilité n\'est pas dans vos tâches. Demandez au PDG si vous en avez besoin.</p>') +
         (G.has('clients') ? '<button type="button" class="btn full" data-go="clients/0">Clients et créances</button>' : '');
     }
+    if (tab === 1) return G.views.invoices(ctx);
+    if (tab === 6) return G.views.conso(ctx);
     var ids = comptaTabIds();
     if (tab === 4 || ids.indexOf(tab) < 0) tab = 0;
     G.tabs.compta = tab;

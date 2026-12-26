@@ -2186,5 +2186,20 @@
  "Chaque paiement reçu pendant le mois, le plus récent en haut.": "Each payment received during the month, most recent first.",
  "Les dépenses du mois, par catégorie.": "The expenses of the month, by category.",
  "Les recettes, moins les dépenses du mois.": "Revenue, minus the expenses of the month.",
- "Mission terminée : le suivi sur la carte est fermé.": "Mission finished: map tracking is closed."
+ "Mission terminée : le suivi sur la carte est fermé.": "Mission finished: map tracking is closed.",
+ "Dépenses des chauffeurs": "Drivers' expenses",
+ "Liste des clients": "Customer list",
+ "Consommation de carburant": "Fuel consumption",
+ "Carburant et dépenses": "Fuel and expenses",
+ "Par véhicule et par chauffeur": "By vehicle and by driver",
+ "Carburant et dépenses › Dépenses des chauffeurs": "Fuel and expenses › Drivers' expenses",
+ "Carburant et dépenses › Dépense": "Fuel and expenses › Expense",
+ "Activité › Factures": "Activity › Invoices",
+ "Carburant et dépenses › Carburant": "Fuel and expenses › Fuel",
+ "Comptabilité › Salaires": "Accounting › Salaries",
+ "Comptabilité › Performance": "Accounting › Performance",
+ "Activité › Suivi en direct": "Activity › Live tracking",
+ "Carburant et dépenses › Comptes station": "Fuel and expenses › Station accounts",
+ "Carburant et dépenses › Bons de carburant": "Fuel and expenses › Fuel vouchers",
+ "Entreprise › Saisies annulées": "Company › Cancelled entries"
 }

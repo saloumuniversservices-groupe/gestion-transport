@@ -85,6 +85,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'mois-detail-depenses', hash: '#/month/' + MS0, full: 0, txt: 1, steps: [{ click: '[data-act=stat][data-arg=dep]', wait: 400 }] },
     { name: 'mois-detail-recettes-ordi', w: 1366, h: 768, init: U1, full: 0, hash: '#/month/' + MS0, steps: [{ click: '[data-act=stat][data-arg=rec]', wait: 400 }] },
     { ...TEL, name: 'station-detail-servi', hash: '#/station/s3', full: 0, txt: 1, steps: [{ click: '[data-act=stat][data-arg=srv]', wait: 400 }] },
+    { ...TEL, name: 'factures-rubrique', hash: '#/invoices', txt: 1 }, { ...TEL, name: 'consommation', hash: '#/conso', txt: 1 },
+    { name: 'menu-ordi', w: 1366, h: 1100, init: U1, full: 1, hash: '#/invoices' }, { ...TEL, name: 'menu-tel', hash: '#/bons', full: 0, steps: [{ click: '[data-act=menu]', wait: 400 }] },
     { ...TEL, name: 'client', hash: '#/client/k1', txt: 1 }, { ...TEL, name: 'client-etranger', hash: '#/client/k3', txt: 1 }, { ...TEL, name: 'client-observateur', init: U1 + OBS, hash: '#/client/k1', txt: 1 },
     { ...TEL, name: 'client-fiche', hash: '#/clients/0', full: 0, steps: [{ click: '#top [data-act=clientNew]' }, { fill: ['input[name=name]', 'Abidjan Négoce'] }, { type: ['input[name=phone]', '+2250708091011'] }] },
     { ...TEL, name: 'client-nouveau', hash: '#/clients/0', writes: 1, steps: [{ click: '#top [data-act=clientNew]' }, { fill: ['input[name=name]', 'Abidjan Négoce'] }, { type: ['input[name=phone]', '+2250708091011'] },

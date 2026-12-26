@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '12';
+  var APP_V = G.APP_V = '13';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -485,9 +485,9 @@
     return '<button type="button" class="m-item' + (on ? ' on' : '') + '"' + (go ? ' data-go="' + esc(go) + '"' : '') + (extra || '') + '>' + IC(icon, 22) + '<span class="grow">' + esc(label) + '</span>' +
       (badge ? '<span class="m-badge">' + esc(badge) + '</span>' : '') + '</button>';
   }
-  function mGroup(key, icon, label, on, subs) {
+  function mGroup(key, icon, label, on, subs, badge) {
     var open = groupsOpen[key] || (on && !groupsShut[key]);
-    return '<button type="button" class="m-item' + (on ? ' on' : '') + '" data-grp="' + key + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + IC(icon, 22) + '<span class="grow">' + esc(label) + '</span>' + IC('chevron', 18, 'm-chev') + '</button>' +
+    return '<button type="button" class="m-item' + (on ? ' on' : '') + '" data-grp="' + key + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + IC(icon, 22) + '<span class="grow">' + esc(label) + '</span>' + (badge ? '<span class="m-badge">' + esc(String(badge)) + '</span>' : '') + IC('chevron', 18, 'm-chev') + '</button>' +
       (open ? subs.map(function (s) { return '<button type="button" class="m-item m-sub"' + (s[2] ? ' data-act="' + s[2] + '"' : ' data-go="' + esc(s[1]) + '"') + '>' + esc(s[0]) + '</button>'; }).join('') : '');
   }
   function buildMenu() {
@@ -496,38 +496,42 @@
     h += '<div class="m-top"><b data-notr>' + esc(S.companyName || 'Mon entreprise') + '</b><span>Gestion Transport Pro</span>' +
       '<button type="button" class="m-search" data-go="search">' + IC('search', 18) + '<span>Rechercher : voyage, client, véhicule…</span></button></div><div class="m-list">';
     h += mItem('home', 'Accueil', null, sc === 'home', 'home');
+    /* Rangement du 26/12/2026 (le propriétaire : « séparer les factures, les bons de carburant et les dépenses des chauffeurs, revoir les rubriques et les ranger ») */
+    var arg0 = String(cur.arg || '').split('/')[0], isInv = sc === 'invoices' || sc === 'invoice' || (sc === 'clients' && arg0 === '2') || (sc === 'compta' && arg0 === '1'), isConso = sc === 'conso' || (sc === 'compta' && arg0 === '6');
     h += '<div class="m-title">Activité</div>';
     if (has('voyages') || is.seesAll()) {
       var s = [];
       if (has('voyages') && !is.viewer()) s.push(['+ Nouveau voyage', '', 'tripNew']);
-      s.push(['En cours', 'trips/0'], ['Terminés', 'trips/1'], ['Annulés', 'trips/2'], ['Archivés', 'trips/3']);
-      h += mGroup('trips', 'route', 'Voyages', sc === 'trips' || sc === 'trip', s);
+      s.push(['En cours', 'trips/0'], ['Terminés', 'trips/1'], ['Annulés', 'trips/2'], ['Archivés', 'trips/3'], ['Suivi en direct', 'live']);
+      h += mGroup('trips', 'route', 'Voyages', sc === 'trips' || sc === 'trip' || sc === 'live', s);
     }
-    if (has('clients') || has('compta')) h += mGroup('clients', 'box', 'Clients', sc === 'clients' || sc === 'client', [['Liste', 'clients/0'], ['Créances', 'clients/1'], ['Factures', 'clients/2']]);
+    if (has('clients') || has('compta')) {
+      h += mGroup('clients', 'box', 'Clients', (sc === 'clients' || sc === 'client') && !isInv, [['Liste des clients', 'clients/0'], ['Créances', 'clients/1']]);
+      h += mItem('receipt', 'Factures', null, isInv, 'invoices');
+    }
+    h += '<div class="m-title">Carburant et dépenses</div>';
+    if ((has('compta') || is.seesAll()) && G.seesStations()) {
+      var lowSt = 0, pb = G.canApproveBons() ? C.pendingBons().length : 0, fs = [['Bons de carburant', 'bons'], ['Comptes station', 'stations']];
+      S.stations.forEach(function (st) { if (C.stationLow(str(st.id))) lowSt++; });
+      if (has('compta')) fs.push(['Consommation', 'conso']);
+      h += mGroup('fuel', 'fuel', 'Carburant', sc === 'bons' || sc === 'stations' || sc === 'station' || sc === 'deposit' || isConso, fs, pb + lowSt);
+    }
     var tv = C.toVerifyCount();
-    h += mItem('receipt', 'Reçus à vérifier', tv > 0 ? String(tv) : null, sc === 'activity', 'activity');
+    h += mGroup('spend', 'receipt', 'Dépenses des chauffeurs', sc === 'activity' || sc === 'expense', [['À vérifier', 'activity/0'], ['Toutes les dépenses', 'activity/1']], tv);
     h += '<div class="m-title">Flotte</div>';
     h += mItem('truck', 'Véhicules', null, sc === 'trucks' || sc === 'truck', 'trucks');
     h += mItem('person', 'Chauffeurs', null, sc === 'drivers' || sc === 'driverView', 'drivers');
-    h += mItem('map', 'Suivi en direct', null, sc === 'live', 'live');
     var al = C.alerts().length;
     h += mItem('warning', 'À surveiller', al > 0 ? String(al) : null, sc === 'alerts', 'alerts');
-    if (has('compta') || is.seesAll()) {
-      h += '<div class="m-title">Finances</div>';
-      if (G.seesStations()) {
-        var lowSt = 0;
-        S.stations.forEach(function (st) { if (C.stationLow(str(st.id))) lowSt++; });
-        h += mItem('fuel', 'Comptes station', lowSt > 0 ? String(lowSt) : null, sc === 'stations' || sc === 'station' || sc === 'deposit', 'stations');
-        var pb = G.canApproveBons() ? C.pendingBons().length : 0;
-        h += mItem('fuel', 'Bons de carburant', pb > 0 ? String(pb) : null, sc === 'bons', 'bons');
-      }
-      if (has('compta')) h += mGroup('compta', 'chart', 'Comptabilité', sc === 'compta' || sc === 'month' || sc === 'sum' || sc === 'salary', [['Performance', 'compta/0'], ['Factures', 'compta/1'], ['Par chauffeur', 'compta/2'], ['Par véhicule', 'compta/3'], ['Carburant', 'compta/6']].concat(G.canPay() ? [['Salaires', 'compta/5']] : []));
-      h += mItem('delete', 'Saisies annulées', null, sc === 'trash', 'trash');
+    if (has('compta')) {
+      h += '<div class="m-title">Comptabilité</div>';
+      h += mGroup('compta', 'chart', 'Comptabilité', (sc === 'compta' && !isInv && !isConso) || sc === 'month' || sc === 'sum' || sc === 'salary', [['Performance', 'compta/0'], ['Par chauffeur', 'compta/2'], ['Par véhicule', 'compta/3']].concat(G.canPay() ? [['Salaires', 'compta/5']] : []));
     }
     h += '<div class="m-title">Entreprise</div>';
     h += mItem('shield', is.owner() ? 'Équipe et accès' : 'Sécurité', null, sc === 'access', 'access');
     if (is.owner() || is.viewer()) h += mItem('history', 'Historique des actions', null, sc === 'audit', 'audit');
     if (is.owner()) h += mItem('edit', "Infos de l'entreprise", null, sc === 'settings', 'settings');
+    if (has('compta') || is.seesAll()) h += mItem('delete', 'Saisies annulées', null, sc === 'trash', 'trash');
     h += mItem('person', 'Mon compte', null, false, null, ' data-act="account"');
     h += '<button type="button" class="m-item" data-act="lang">' + IC('language', 22) + '<span class="grow">Langue · <span data-notr>' + esc(I.name()) + '</span></span></button>';
     h += mItem('key', "Guide d'utilisation", null, sc === 'guide', 'guide');
@@ -544,19 +548,20 @@
     switch (s) {
       case 'trips': case 'trip': return 'Activité › Voyages';
       case 'clients': case 'client': return 'Activité › Clients';
-      case 'activity': return 'Activité › Reçus à vérifier';
-      case 'expense': return 'Activité › Dépense';
+      case 'activity': return 'Carburant et dépenses › Dépenses des chauffeurs';
+      case 'expense': return 'Carburant et dépenses › Dépense';
       case 'trucks': case 'truck': return 'Flotte › Véhicules';
-      case 'invoice': return 'Finances › Factures';
-      case 'salary': return 'Finances › Salaires';
-      case 'month': case 'sum': return 'Finances › Performance';
+      case 'invoice': case 'invoices': return 'Activité › Factures';
+      case 'conso': return 'Carburant et dépenses › Carburant';
+      case 'salary': return 'Comptabilité › Salaires';
+      case 'month': case 'sum': return 'Comptabilité › Performance';
       case 'drivers': case 'driverView': return 'Flotte › Chauffeurs';
-      case 'live': return 'Flotte › Suivi en direct';
+      case 'live': return 'Activité › Suivi en direct';
       case 'alerts': return 'Flotte › À surveiller';
-      case 'stations': case 'station': case 'deposit': return 'Finances › Comptes station';
-      case 'bons': return 'Finances › Bons de carburant';
-      case 'compta': return 'Finances › Comptabilité';
-      case 'trash': return 'Finances › Saisies annulées';
+      case 'stations': case 'station': case 'deposit': return 'Carburant et dépenses › Comptes station';
+      case 'bons': return 'Carburant et dépenses › Bons de carburant';
+      case 'compta': return 'Comptabilité';
+      case 'trash': return 'Entreprise › Saisies annulées';
       case 'access': return 'Entreprise › ' + (G.is.owner() ? 'Équipe et accès' : 'Sécurité');
       case 'audit': return 'Entreprise › Historique des actions';
       case 'settings': return "Entreprise › Infos de l'entreprise";

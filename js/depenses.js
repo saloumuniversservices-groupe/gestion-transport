@@ -56,7 +56,7 @@
     all.forEach(function (e) { if (C.toCheck(e)) n++; });
     var only = ctx.arg === '' ? n > 0 : ctx.arg === '0';
     if (n === 0) only = false;
-    ctx.head({ title: 'Reçus et saisies', sub: all.length + ' saisie' + (all.length > 1 ? 's' : '') + ' · ' + n + ' à vérifier' });
+    ctx.head({ title: 'Dépenses des chauffeurs', sub: all.length + ' saisie' + (all.length > 1 ? 's' : '') + ' · ' + n + ' à vérifier' });
     var h = ui.tabs(['À vérifier (' + n + ')', 'Toutes'], only ? 0 : 1, 'activity');
     var l = all.filter(function (e) { return !only || C.toCheck(e); });
     ctx.on('verifyGroup', function (a) {

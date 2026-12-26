@@ -72,16 +72,22 @@
     return ui.searchArea('inv', 'Chercher une facture (numéro, client, ville)', invoicesBody);
   };
 
+  /* Factures : une rubrique à part (le propriétaire, 26/12/2026 : « séparer les factures ») ; les anciennes adresses clients/2 et compta/1 l'ouvrent aussi */
+  G.views.invoices = function (ctx) {
+    var n = 0; S.trips.forEach(function (t) { if (str(t.invoiceNo) !== '') n++; });
+    ctx.head({ title: 'Factures', sub: n + ' facture' + (n > 1 ? 's' : '') });
+    return G.invoicesArea(ctx);
+  };
   G.views.clients = function (ctx) {
     var tab = parseInt(ctx.arg, 10) || 0; if (tab < 0 || tab > 2) tab = 0;
+    if (tab === 2) return G.views.invoices(ctx);
     G.tabs.clients = tab;
     ctx.head({ title: 'Clients', sub: S.clients.length + ' client' + (S.clients.length > 1 ? 's' : '') + ' · ' + cash(C.receivables()) + ' à encaisser', action: G.has('clients') ? { label: '+ Client', act: 'clientNew' } : null });
     ctx.on('clientNew', function () { editClient(null, null); });
     ctx.on('attach', function (a) { var t = find(S.trips, a.getAttribute('data-arg')); if (t) attachClient(t); });
     ctx.on('invPeriod', function (a) { invPeriod = +a.getAttribute('data-arg'); ui.areaRefresh('inv'); });
     ctx.on('invStatus', function (a) { invStatus = +a.getAttribute('data-arg'); ui.areaRefresh('inv'); });
-    var h = ui.tabs(['Liste', 'Créances', 'Factures'], tab, 'clients');
-    if (tab === 2) return h + ui.searchArea('inv', 'Chercher une facture (numéro, client, ville)', invoicesBody);
+    var h = ui.tabs(['Liste', 'Créances'], tab, 'clients');
     var orphan = C.unlinkedTrips();
     if (orphan.length && tab === 1) {
       var sum = 0, oc = '';
