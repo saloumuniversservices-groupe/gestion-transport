@@ -374,6 +374,16 @@
     col(collection).doc(id).update(up).catch(refused(title || 'Refusé'));
   };
   G.batch = function () { return db.batch(); };
+  /* Cases changées entre l'ancienne fiche et la nouvelle (une modification n'envoie que cela, pour ne rien écraser de ce qu'un autre appareil
+     écrit au même moment). Une case retirée de la nouvelle fiche est effacée dans la base. */
+  G.changes = function (old, now) {
+    var up = {}, n = 0, k;
+    for (k in now) if (Object.prototype.hasOwnProperty.call(now, k) && k !== 'id' && JSON.stringify(now[k]) !== JSON.stringify(old[k])) { up[k] = now[k]; n++; }
+    for (k in old) if (Object.prototype.hasOwnProperty.call(old, k) && k !== 'id' && !Object.prototype.hasOwnProperty.call(now, k)) { up[k] = firebase.firestore.FieldValue.delete(); n++; }
+    return n ? up : null;
+  };
+  /* Lire puis écrire d'un seul geste (un bon ne reçoit qu'une décision) : f(tx) rend une promesse */
+  G.tx = function (f) { return db.runTransaction(f); };
   G.newRef = function (collection) { return col(collection).doc(); };
   G.audit = function (action, detail) {
     if (!S.companyId || !S.uid) return;
@@ -397,6 +407,7 @@
       return photos[id];
     });
   };
+  G.photoForget = function (id) { delete photos[id]; };
   /* Trajet d'un voyage (trips/{id}/track) : écouté seulement tant que sa page est ouverte. */
   G.watchTrack = function (tid, cb) {
     return col('trips').doc(tid).collection('track').orderBy('at', 'asc').limit(3000).onSnapshot(function (qs) {

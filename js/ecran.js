@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '3';
+  var APP_V = G.APP_V = '4';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -76,9 +76,9 @@
     sh.body.querySelector('[data-ok]').onclick = function () { sh.close(); };
     return sh;
   };
-  ui.confirm = function (title, text, okLabel, onOk, red) {
+  ui.confirm = function (title, text, okLabel, onOk, red, cancelLabel) {
     var done = false;
-    var sh = ui.sheet(title, '<p>' + esc(text) + '</p><div class="row2"><button type="button" class="btn ghost" data-close>Annuler</button><button type="button" class="btn' + (red ? ' red' : '') + '" data-ok>' + esc(okLabel) + '</button></div>',
+    var sh = ui.sheet(title, '<p>' + esc(text) + '</p><div class="row2"><button type="button" class="btn ghost" data-close>' + esc(cancelLabel || 'Annuler') + '</button><button type="button" class="btn' + (red ? ' red' : '') + '" data-ok>' + esc(okLabel) + '</button></div>',
       { onClose: function () { if (done) onOk(); } });
     sh.body.querySelector('[data-ok]').onclick = function () { done = true; sh.close(); };
     return sh;
@@ -181,6 +181,95 @@
     if (t.hasAttribute('data-filter')) { queries[cur.screen + '/' + cur.arg] = t.value; applyFilter(t); }
     else if (t.hasAttribute('data-money')) { var d = t.value.replace(/[^0-9]/g, ''); t.value = d === '' ? '' : U.money(parseInt(d, 10)).replace(/\u00a0/g, ' '); }
   });
+  /* Recherche qui redessine seulement la zone en dessous (searchArea) : fill(texte) rend le html. La recherche est gardée par nom. */
+  var areas = {};
+  ui.searchArea = function (key, hint, fill) {
+    areas[key] = fill;
+    var q = queries['zone:' + key] || '';
+    return '<div class="lsearch"><input class="input" type="search" data-area="' + esc(key) + '" placeholder="' + esc(hint) + '" value="' + esc(q) + '"></div><div data-area-body="' + esc(key) + '">' + fill(q) + '</div>';
+  };
+  ui.areaRefresh = function (key) {
+    var body = document.querySelector('[data-area-body="' + key + '"]'); if (!body || !areas[key]) return;
+    body.innerHTML = areas[key](queries['zone:' + key] || ''); loadPhotos(body);
+  };
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (!t || !t.getAttribute || !t.hasAttribute('data-area')) return;
+    var key = t.getAttribute('data-area'); queries['zone:' + key] = t.value; ui.areaRefresh(key);
+  });
+  /* Petits filtres en rangée (filterChips) : data-act + data-arg = le rang */
+  ui.chips = function (labels, active, act) {
+    return '<div class="tabs petits">' + labels.map(function (l, i) { return '<button type="button" class="tab' + (i === active ? ' on' : '') + '" data-act="' + esc(act) + '" data-arg="' + i + '">' + esc(l) + '</button>'; }).join('') + '</div>';
+  };
+  /* Petite case de chiffre (driverStat) */
+  ui.stat = function (label, value, color) { return '<div class="stat"><small>' + esc(label) + '</small><b' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</b></div>'; };
+
+  /* Photo d'un reçu dans une fiche (addPhotoPicker) : réduite à 1280 px et à 380 Ko au plus, comme Photos.encode() de l'application. */
+  ui.photoPicker = function (title, text) {
+    return '<div class="field"><span>' + esc(title) + '</span><div class="row2 haut"><label class="btn">Prendre une photo<input type="file" accept="image/*" capture="environment" hidden data-photo-in></label>' +
+      '<label class="btn ghost">Galerie<input type="file" accept="image/*" hidden data-photo-in></label></div><p class="small muted" data-photo-label>' + esc(text || "Aucune photo pour l'instant.") + '</p><img class="photo-prev" alt="" data-photo-prev hidden></div>';
+  };
+  function encodePhoto(file, maxPx, maxBytes) {
+    return new Promise(function (ok, ko) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        try {
+          var sc = Math.min(1, maxPx / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(im.naturalWidth * sc)); c.height = Math.max(1, Math.round(im.naturalHeight * sc));
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+          var q = 70, b64;
+          for (;;) { b64 = c.toDataURL('image/jpeg', q / 100).replace(/^data:[^,]*,/, ''); if (b64.length * 3 / 4 <= maxBytes || q <= 30) break; q -= 10; }
+          URL.revokeObjectURL(url); ok(b64);
+        } catch (e) { URL.revokeObjectURL(url); ko(e); }
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); ko(new Error('Image illisible')); };
+      im.src = url;
+    });
+  }
+  G.encodePhoto = encodePhoto;
+  /* Branche les deux touches photo d'une fenêtre ; la photo choisie est dans sh.photo (JPEG en base64). */
+  ui.photoWire = function (sh) {
+    sh.photo = null;
+    var lbl = sh.body.querySelector('[data-photo-label]'), prev = sh.body.querySelector('[data-photo-prev]');
+    Array.prototype.forEach.call(sh.body.querySelectorAll('[data-photo-in]'), function (inp) {
+      inp.onchange = function () {
+        var f = inp.files && inp.files[0]; if (!f) return;
+        if (lbl) lbl.textContent = I.t('Préparation de la photo…');
+        encodePhoto(f, 1280, 380000).then(function (b64) {
+          sh.photo = b64;
+          if (lbl) { lbl.textContent = I.t('Photo prête (' + Math.floor(b64.length * 3 / 4 / 1024) + " Ko). Elle sera envoyée à l'enregistrement."); lbl.style.color = '#047857'; }
+          if (prev) { prev.src = 'data:image/jpeg;base64,' + b64; prev.hidden = false; }
+        }, function () { if (lbl) lbl.textContent = I.t('Image illisible'); });
+        inp.value = '';
+      };
+    });
+  };
+
+  /* ---------- WhatsApp (openWaText, shareText, sendFileWhatsApp) ---------- */
+  G.shareText = function (text) {
+    if (navigator.share) { navigator.share({ text: text }).catch(function () { }); return; }
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  };
+  G.waText = function (rawPhone, text) {
+    var phone = rawPhone ? P.waNumber(rawPhone, G.country()) : '';
+    if (!phone) { G.shareText(text); return; }
+    window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  };
+  /* Photo + message : par le partage de l'appareil quand il sait joindre un fichier ; sinon le message seul part sur WhatsApp. */
+  G.sharePhoto = function (photoId, name, text, textAlone, rawPhone) {
+    return G.photo(photoId).then(function (src) {
+      if (!src) { ui.toast('Photo pas encore envoyée : réessayez avec du réseau.'); return false; }
+      try {
+        var bin = atob(src.replace(/^data:[^,]*,/, '')), arr = new Uint8Array(bin.length), i;
+        for (i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        var file = new File([arr], name, { type: 'image/jpeg' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], text: text }).catch(function () { }); return true; }
+      } catch (e) { }
+      ui.toast("Cet appareil ne sait pas joindre la photo : le message part seul.");
+      G.waText(rawPhone, textAlone);
+      return true;
+    }, function (err) { ui.toast('Photo indisponible : ' + (err && err.message || '')); return false; });
+  };
+
   /* Photo en grand */
   ui.photoView = function (id) {
     G.photo(id).then(function (src) {
@@ -308,7 +397,9 @@
     if (has('compta') || is.seesAll()) {
       h += '<div class="m-title">Finances</div>';
       if (G.seesStations()) {
-        h += mItem('fuel', 'Comptes station', null, sc === 'stations' || sc === 'station', 'stations');
+        var lowSt = 0;
+        S.stations.forEach(function (st) { if (C.stationLow(str(st.id))) lowSt++; });
+        h += mItem('fuel', 'Comptes station', lowSt > 0 ? String(lowSt) : null, sc === 'stations' || sc === 'station' || sc === 'deposit', 'stations');
         var pb = G.canApproveBons() ? C.pendingBons().length : 0;
         h += mItem('fuel', 'Bons de carburant', pb > 0 ? String(pb) : null, sc === 'bons', 'bons');
       }
@@ -415,7 +506,7 @@
   function render() {
     if (!shellOn) return;
     var content = document.getElementById('content'); if (!content) return;
-    acts = {};
+    acts = {}; areas = {};
     var view = G.views[cur.screen] || G.views._soon;
     var after = [];
     var ctx = { arg: cur.arg, screen: cur.screen, el: content, head: setHead, on: function (name, fn) { acts[name] = fn; }, after: function (f) { after.push(f); } };

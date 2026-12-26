@@ -9,6 +9,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   await new Promise(ok => srv.listen(8123, ok));
   const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const faux = fs.readFileSync(__dirname + '/faux-firebase.js', 'utf8'), don = fs.readFileSync(__dirname + '/donnees.js', 'utf8');
+  const IMG = 'window.FAUX_IMG="' + fs.readFileSync(__dirname + '/recu.jpg').toString('base64') + '";';
   const U1 = 'window.FAUX_USER={uid:"u1",email:"sarr@exemple.com"};';
   const LEAF = process.env.LEAFLET || '/home/claude/outils-tmp/leaflet/package/dist';
   const GEST = 'window.FAUX_ROLE="gestionnaire";window.FAUX_PERMS={voyages:true};', OBS = 'window.FAUX_ROLE="lecteur";';
@@ -30,7 +31,43 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'annuler', hash: '#/trip/v4', writes: 1, txt: 1, steps: [{ click: '[data-act=cancel]' }, { click: 'input[name=motif][value="Saisie de test"]' }, { click: '.sheet button[type=submit]', wait: 600 }] },
     { ...TEL, name: 'retablir', hash: '#/trips/2', writes: 1, steps: [{ click: '[data-act=restore]' }, { click: '.sheet [data-ok]', wait: 500 }] },
     { ...TEL, name: 'archiver', hash: '#/trips/1', full: 0, steps: [{ click: '[data-act=archive]' }] },
-    { ...TEL, name: 'recherche-liste', hash: '#/trips/1', txt: 1, steps: [{ fill: ['[data-filter]', 'kaol'] }] }];
+    { ...TEL, name: 'recherche-liste', hash: '#/trips/1', txt: 1, steps: [{ fill: ['[data-filter]', 'kaol'] }] },
+    /* Partie 3 : reçus, dépenses, comptes station, bons */
+    { ...TEL, name: 'recus-a-verifier', hash: '#/activity', txt: 1 }, { ...TEL, name: 'recus-toutes', hash: '#/activity/1' }, { name: 'recus-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/activity' },
+    { ...TEL, name: 'recus-recherche', hash: '#/activity/1', txt: 1, steps: [{ fill: ['[data-area=act]', 'péage'] }] },
+    { ...TEL, name: 'recus-tout-valider', hash: '#/activity', writes: 1, steps: [{ click: '[data-act=verifyGroup]' }, { click: '.sheet [data-ok]', wait: 500 }] },
+    { ...TEL, name: 'depense-recu', hash: '#/expense/e1', wait: 900 }, { ...TEL, name: 'depense-station', hash: '#/expense/e6', wait: 900, txt: 1 }, { ...TEL, name: 'depense-annulee', hash: '#/expense/e8' },
+    { ...TEL, name: 'depense-observateur', init: U1 + OBS, hash: '#/expense/e6', txt: 1 }, { ...TEL, name: 'depense-gestionnaire', init: U1 + GEST, hash: '#/expense/e1', txt: 1 },
+    { ...TEL, name: 'depense-valider', hash: '#/expense/e1', writes: 1, steps: [{ click: '[data-act=verify]', wait: 400 }] },
+    { ...TEL, name: 'depense-annuler', hash: '#/expense/e2', writes: 1, steps: [{ click: '[data-act=cancel]' }, { click: 'input[name=motif][value="Erreur de montant"]' }, { click: '.sheet button[type=submit]', wait: 500 }] },
+    { ...TEL, name: 'depense-modifier', hash: '#/expense/e2', writes: 1, steps: [{ click: '[data-act=edit]' }, { type: ['input[name=amount]', '3500'] }, { click: '.sheet button[type=submit]', wait: 500 }] },
+    { ...TEL, name: 'frais-categories', hash: '#/trip/v1', full: 0, steps: [{ click: '[data-act=addExpense]' }] },
+    { ...TEL, name: 'frais-fiche', hash: '#/trip/v1', full: 0, steps: [{ click: '[data-act=addExpense]' }, { click: '.cats [data-i="0"]', wait: 500 }] },
+    { ...TEL, name: 'frais-enregistre', hash: '#/trip/v1', writes: 1, steps: [{ click: '[data-act=addExpense]' }, { click: '.cats [data-i="0"]', wait: 500 }, { type: ['input[name=amount]', '45000'] }, { fill: ['input[name=liters]', '59,6'] },
+      { type: ['input[name=km]', '121900'] }, { fill: ['input[name=note]', 'Station Total Mbour'] }, { file: ['.sheet input[data-photo-in]:not([capture])', __dirname + '/recu.jpg'], wait: 900 }, { click: '.sheet button[type=submit]', wait: 600 }] },
+    { ...TEL, name: 'stations', hash: '#/stations', txt: 1 }, { name: 'stations-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/stations' },
+    { ...TEL, name: 'station', hash: '#/station/s1', wait: 900, txt: 1 }, { ...TEL, name: 'station-vide', hash: '#/station/s3' }, { ...TEL, name: 'station-observateur', init: U1 + OBS, hash: '#/station/s1', txt: 1 },
+    { ...TEL, name: 'station-recherche', hash: '#/station/s1', txt: 1, steps: [{ fill: ['[data-area=st_fills]', '330'] }] },
+    { ...TEL, name: 'station-nouvelle', hash: '#/stations', writes: 1, steps: [{ click: '#top [data-act=stationNew]' }, { fill: ['input[name=name]', 'Oilibya Thiès'] }, { fill: ['input[name=city]', 'Thiès'] }, { fill: ['input[name=phone]', '775550011'] }, { click: '.sheet button[type=submit]', wait: 500 }] },
+    { ...TEL, name: 'station-retirer', hash: '#/station/s3', writes: 1, steps: [{ click: '#top [data-act=edit]' }, { click: '.sheet [data-retire]', wait: 500 }, { click: '.sheet [data-ok]', wait: 500 }] },
+    { ...TEL, name: 'depot-fiche', hash: '#/station/s1', full: 0, steps: [{ click: '[data-act=deposit]' }] },
+    { ...TEL, name: 'depot-enregistre', hash: '#/station/s1', writes: 1, steps: [{ click: '[data-act=deposit]' }, { type: ['input[name=amount]', '1000000'] }, { select: ['select[name=method]', 'Virement'] }, { fill: ['input[name=note]', 'reçu n° 2001'] },
+      { file: ['.sheet input[data-photo-in]:not([capture])', __dirname + '/recu.jpg'], wait: 900 }, { click: '.sheet button[type=submit]', wait: 600 }] },
+    { ...TEL, name: 'depot', hash: '#/deposit/dp1', wait: 900, txt: 1 }, { ...TEL, name: 'depot-annule', hash: '#/deposit/dp3' },
+    { ...TEL, name: 'depot-annuler', hash: '#/deposit/dp2', writes: 1, steps: [{ click: '[data-act=cancel]' }, { click: 'input[name=motif][value="Saisie de test"]' }, { click: '.sheet button[type=submit]', wait: 500 }] },
+    { ...TEL, name: 'bons', hash: '#/bons', txt: 1 }, { name: 'bons-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/bons' }, { ...TEL, name: 'bons-observateur', init: U1 + OBS, hash: '#/bons' },
+    { ...TEL, name: 'bons-filtre', hash: '#/bons', txt: 1, steps: [{ click: '[data-act=bonFilter][data-arg="2"]' }] }, { ...TEL, name: 'bons-recherche', hash: '#/bons', txt: 1, steps: [{ fill: ['[data-area=bons]', '482103'] }] },
+    { ...TEL, name: 'bon-fenetre', hash: '#/bons', full: 0, steps: [{ click: '[data-act=bonApprove][data-arg=b1]' }, { type: ['input[name=amount]', '120000'] }] },
+    { ...TEL, name: 'bon-approuve', hash: '#/bons', writes: 1, full: 0, steps: [{ click: '[data-act=bonApprove][data-arg=b1]' }, { type: ['input[name=amount]', '120000'] }, { click: '.sheet button[type=submit]', wait: 700 }] },
+    { ...TEL, name: 'bon-urgence-frais', hash: '#/bons', writes: 1, full: 0, steps: [{ click: '[data-act=bonApprove][data-arg=b2]' }, { type: ['input[name=amount]', '60000'] }, { click: '.sheet button[type=submit]', wait: 700 }] },
+    { ...TEL, name: 'bon-refuse', hash: '#/bons', writes: 1, full: 0, steps: [{ click: '[data-act=bonApprove][data-arg=b1]' }, { click: '.sheet [data-refuse]', wait: 500 }, { fill: ['input[name=why]', 'Plein déjà fait ce matin'] }, { click: '.sheet button[type=submit]', wait: 700 }] },
+    { ...TEL, name: 'bon-en-cours', hash: '#/bons', full: 0, steps: [{ click: '[data-act=bonShow][data-arg=b4]' }] },
+    { ...TEL, name: 'accueil-bons', hash: '', full: 0, steps: [{ click: '[data-act=bonsPending]' }] },
+    /* Messages préparés pour WhatsApp (wa : le message est lu au lieu d'être ouvert) */
+    { ...TEL, name: 'msg-releve', hash: '#/station/s1', wa: 1, full: 0, steps: [{ click: '[data-act=statement]' }, { click: '.sheet [data-i="2"]', wait: 500 }] },
+    { ...TEL, name: 'msg-plein', hash: '#/expense/e6', wa: 1, writes: 1, full: 0, steps: [{ click: '[data-act=sendFill]', wait: 900 }] },
+    { ...TEL, name: 'msg-depot', hash: '#/deposit/dp2', wa: 1, writes: 1, full: 0, steps: [{ click: '[data-act=send]', wait: 600 }] },
+    { ...TEL, name: 'msg-bon', hash: '#/bons', wa: 1, full: 0, steps: [{ click: '[data-act=bonShow][data-arg=b4]' }, { click: '.sheet [data-ok]', wait: 600 }] }];
   const only = process.argv[3] && process.argv[3][0] !== '[' ? process.argv[3].split(',') : null;
   const cas = process.argv[3] && process.argv[3][0] === '[' ? JSON.parse(process.argv[3]) : only ? tous.filter(c => only.includes(c.name)) : tous;
   let bad = 0;
@@ -40,9 +77,10 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     const errs = [];
     page.on('pageerror', e => errs.push('ERREUR ' + e.message));
     page.on('console', m => { if (m.type() === 'error') errs.push('console ' + m.text()); });
-    await page.route('**/firebasejs/**', rt => rt.fulfill({ contentType: 'application/javascript', body: rt.request().url().includes('firebase-app-compat') ? (c.init || '') + don + faux : '' }));
+    await page.route('**/firebasejs/**', rt => rt.fulfill({ contentType: 'application/javascript', body: rt.request().url().includes('firebase-app-compat') ? IMG + (c.init || '') + don + faux : '' }));
     await page.route('**/leaflet@1.9.4/dist/**', rt => { const f = path.join(LEAF, rt.request().url().split('/').pop()); fs.existsSync(f) ? rt.fulfill({ contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(f) }) : rt.abort(); });
     await page.route('**/server.arcgisonline.com/**', rt => rt.abort());
+    if (c.wa) await page.addInitScript(() => { window.__wa = []; window.open = u => { window.__wa.push(decodeURIComponent(u)); return null; }; });
     await page.goto('http://localhost:8123/' + (c.hash || ''));
     await page.waitForTimeout(c.wait || 700);
     for (const st of (c.steps || [])) {
@@ -51,13 +89,15 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       if (st.type) { await page.fill(st.type[0], ''); await page.type(st.type[0], st.type[1]); }
       if (st.select) await page.selectOption(st.select[0], st.select[1]);
       if (st.eval) await page.evaluate(st.eval);
+      if (st.file) await page.setInputFiles(st.file[0], st.file[1]);
       await page.waitForTimeout(st.wait || 300);
     }
     await page.screenshot({ path: OUT + '/' + c.name + '.png', fullPage: !!c.full });
     const info = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, txt: document.body.innerText.slice(0, 1500), bad: /undefined|NaN|\[object/.test(document.body.innerText) }));
     const err2 = errs.filter(e => !/ERR_FAILED|net::/.test(e));
     console.log('== ' + c.name + ' | déborde: ' + info.over + ' | mots suspects: ' + info.bad + (err2.length ? ' | ' + err2.join(' ; ') : ''));
-    if (c.writes) console.log('   écrit : ' + (await page.evaluate(() => JSON.stringify(window.FAUX_WRITES))).slice(0, 2600));
+    if (c.writes) console.log('   écrit : ' + (await page.evaluate(() => JSON.stringify(window.FAUX_WRITES))).replace(/"img":"[^"]{40,}"/g, '"img":"…photo…"').slice(0, 2600));
+    if (c.wa) { const wa = await page.evaluate(() => window.__wa); console.log('   message : ' + (wa.length ? wa.join('\n   ---\n') : 'AUCUN')); if (!wa.length) bad++; }
     if (c.txt) console.log(info.txt.replace(/\n+/g, ' ⏎ '));
     if (err2.length || info.bad || info.over > 0) bad++;
     await ctx.close();

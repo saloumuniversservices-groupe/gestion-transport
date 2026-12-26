@@ -204,6 +204,37 @@
       return ua !== ub ? ua - ub : num(a.createdAt) - num(b.createdAt);
     });
   };
+  /* ---------- Comptes station (stationFills, stationDeposits, stationBalance, avgFill, stationLow) ---------- */
+  C.BON_MS = 2 * 3600000; C.EMERG_MS = 30 * 60000;
+  C.DEP_METHODS = ['Espèces', 'Virement', 'Wave', 'Orange Money', 'Chèque', 'Autre'];
+  function byDateDesc(a, b) { return num(b.date) - num(a.date); }
+  C.stationFills = function (sid) { return S.expenses.filter(function (e) { return str(e.stationId) === sid; }).sort(byDateDesc); };
+  C.stationDeposits = function (sid) { return S.deposits.filter(function (d) { return str(d.stationId) === sid; }).sort(byDateDesc); };
+  /* [déposé, servi, solde] */
+  C.stationBalance = function (sid) {
+    var i = 0, o = 0;
+    C.stationDeposits(sid).forEach(function (d) { i += num(d.amount); });
+    C.stationFills(sid).forEach(function (e) { o += num(e.amount); });
+    return [i, o, i - o];
+  };
+  /* Montant moyen d'un plein à cette station (pour « ≈ pleins restants ») */
+  C.avgFill = function (sid) {
+    var l = C.stationFills(sid), s = 0, n = 0, i;
+    for (i = 0; i < Math.min(10, l.length); i++) { s += num(l[i].amount); n++; }
+    if (n > 0) return Math.floor(s / n);
+    var price = C.coFuelPrice(), tank = 0;
+    S.trucks.forEach(function (t) { tank = Math.max(tank, num(t.tankL)); });
+    return price > 0 && tank > 0 ? Math.round(price * tank) : 0;
+  };
+  /* Station trop basse : solde négatif ou moins d'un plein */
+  C.stationLow = function (sid) { var bl = C.stationBalance(sid), av = C.avgFill(sid); return bl[2] < 0 || (av > 0 && bl[2] < av); };
+  /* Bons : onglet (0 à approuver, 1 en cours, 2 utilisé, 3 refusé, annulé, abandonné), urgence, « compte station » ou « frais de voyage » */
+  C.bonTab = function (b) { var st = str(b.status); return st === 'demande' || st === 'urgence' ? 0 : st === 'approuve' ? 1 : st === 'utilise' ? 2 : 3; };
+  C.isUrgentBon = function (b) { return str(b.status) === 'urgence' || b.emergency === true; };
+  C.payLabel = function (b) { return str(b.payMode) === 'frais' || b.emergency === true ? 'frais de voyage' : 'compte station'; };
+  /* Prix à enregistrer : entier si le prix est rond (comme avant), sinon avec décimales (priceValue) */
+  C.priceValue = function (p) { return Math.abs(p - Math.round(p)) < 0.005 ? Math.round(p) : p; };
+
   /* ---------- Voyages : états et droits (isArchived, isLocked, canEditTrip… de l'application) ---------- */
   C.TRASH_DAYS = 30;
   C.CANCEL_REASONS = ['Doublon (saisi deux fois)', 'Erreur de montant', 'Mauvaise mission ou mauvais chauffeur', 'Saisie de test', 'Autre'];

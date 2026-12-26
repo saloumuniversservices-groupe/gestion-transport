@@ -71,6 +71,15 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
   après le Retour** (`onClose`, `sh.after`), jamais pendant : sinon la fenêtre suivante se referme toute seule. `ctx.after(f)` : à faire après
   l'affichage (carte) ; `GTP.common.<nom>` : une touche connue de toutes les pages (`tripNew`, `restore`, `photo`) ; `GTP.back()` ; signal `page`.
   Une recherche de liste : `ui.search(texte, nombre)` + `data-k` sur chaque ligne (rien sous 3 lignes, comme l'application).
+  Une recherche qui refait seulement la zone du dessous (`searchArea` de l'application) : `ui.searchArea(nom, texte, function (q) { return html; })`,
+  `ui.areaRefresh(nom)` ; petits filtres en rangée : `ui.chips(noms, choisi, act)` ; `ui.stat(nom, valeur, couleur)`.
+  Photo d'un reçu dans une fiche : `ui.photoPicker(titre)` puis `ui.photoWire(fenêtre)` ; la photo choisie est dans `fenêtre.photo`, déjà réduite
+  comme `Photos.encode()` de l'application (1280 px au plus, JPEG de 380 Ko au plus, en base64). Elle s'écrit dans `receipts/{id de la fiche}`
+  (`{ img, byUid, createdAt }`), dans le même lot que la fiche (`GTP.batch()`).
+  WhatsApp : `GTP.waText(numéro, message)` (wa.me), `GTP.shareText(message)`, `GTP.sharePhoto(id photo, nom du fichier, message, message sans photo, numéro)` :
+  la photo part par le partage de l'appareil quand il sait joindre un fichier ; sinon le message part seul et on le dit.
+  Une phrase d'écran s'écrit **entière, en français**, et l'écran la traduit (comme `I18n.t` de l'application) : ne pas traduire des morceaux à la main ;
+  `data-notr` seulement sur une note écrite par une personne. Un message WhatsApp se traduit avec `I.tr(phrase, I.lang)`.
 - Une page = un fichier (`js/accueil.js`…) qui pose `GTP.views.<écran> = function (ctx) { ctx.head({ title, sub, action }); ctx.on('nom', f); return html; }`.
   Les touches : `data-go="écran/argument"` ouvre une page, `data-act="nom"` appelle `ctx.on('nom', …)`. Une page pas encore faite montre
   « Cette page arrive bientôt » (`GTP.views._soon`). Les noms d'écran sont ceux de l'application (`home`, `trips`, `trip`, `clients`,
@@ -80,16 +89,26 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
   à partir de 1000 px le menu reste ouvert à gauche et l'accueil passe sur deux colonnes.
 
 ## Où en est le travail (26/12/2026)
-- **Fait et en ligne** : 1) la base (connexion, menu, accueil), vérifiée avec le vrai compte du PDG ; 2) Voyages et suivi (v3) :
+- **Fait et en ligne** : 1) la base (connexion, menu, accueil), vérifiée avec le vrai compte du PDG ; 3) Carburant et reçus (v4) :
+  `js/depenses.js` (« Reçus et saisies » : une carte par mission, « Tout valider » ; la page d'une dépense : photo du reçu, points à vérifier,
+  photo de la pompe, compte station, valider, modifier, annuler avec un motif, « Envoyer à la station » ; `GTP.pickCategory`, `GTP.editExpense`),
+  `js/carburant.js` (« Comptes station » : liste, page d'une station, « + Station », « + Dépôt » avec la photo du reçu, page d'un dépôt, annuler un
+  dépôt, relevé pour la station ; « Bons de carburant » : filtres, approuver avec le prix du litre, le montant et « Payé avec », refuser avec un
+  motif, « Prévenir la station » ; une seule décision par bon, lue et écrite d'un seul geste : `GTP.tx()`). 2) Voyages et suivi (v3) :
   `js/voyages.js` (liste à 4 onglets avec recherche, fiche d'un voyage, « Nouveau voyage » et « Modifier », terminer et verrouiller, rouvrir avec
   un motif, archiver, annuler avec un motif et rétablir pendant 30 jours, « Tout valider », régler les frais de voyage du chauffeur),
   `js/carte.js` (Leaflet, tuiles Esri), `js/suivi.js` (« Suivi en direct », « À surveiller »).
-- **Laissé pour les parties suivantes, avec leur branchement déjà prêt dans la fiche d'un voyage** : « + Ajouter un frais » et la page d'une
-  dépense (`G.pickCategory`, `G.editExpense`, écran `expense` : partie 3) ; « + Paiement », « Aperçu facture », « Valider la facture », « Relancer
+- **Pas encore comme l'application, à faire avec les PDF de la partie 4** : le relevé d'une station part en message écrit (l'application l'envoie
+  en PDF avec les photos des reçus) ; « Envoyer en PDF » d'un dépôt et « PDF avec les photos » d'un plein ne sont pas encore là.
+  Une station prend sa position par celle de l'appareil (`navigator.geolocation`).
+- **Laissé pour les parties suivantes, avec leur branchement déjà prêt** : « + Dépense » de la Comptabilité (`GTP.common.expenseNew` : partie 6),
+  « + Vidange » de la fiche d'un véhicule (`GTP.editExpense(null, null, 'Vidange', id du véhicule)` : partie 5) ; « + Paiement », « Aperçu facture », « Valider la facture », « Relancer
   par WhatsApp » (`G.tripPayActions(t, reste, client)` : partie 4) ; « + Nouveau client » dans la fiche d'un voyage (`G.editClient(null, suite)` :
   partie 4) ; fiches `client`, `truck`, `driverView` (parties 4 et 5). Les phrases propres au logiciel sont à ajouter aux 4 dictionnaires (partie 6).
-- Une modification de voyage n'envoie que les cases changées (pour ne pas écraser la position que le chauffeur envoie au même moment) ;
-  une création écrit la fiche entière, comme `save()` de l'application.
+- Une modification de voyage ou de dépense n'envoie que les cases changées (`GTP.changes(avant, après)`, pour ne pas écraser ce que le chauffeur
+  envoie au même moment) ; une création écrit la fiche entière, comme `save()` de l'application.
+- Essais : `outils/essai/essai.js` a maintenant les pages de la partie 3 ; `file` choisit une photo (`outils/essai/recu.jpg`, un faux reçu),
+  `wa: 1` lit le message préparé pour WhatsApp au lieu de l'ouvrir ; la fausse base sait faire `runTransaction`.
 
 ## La base (Firestore), comme l'application l'utilise
 - `users/{uid}` : `companyId`, `role` (`patron` = PDG, `gestionnaire`, `lecteur` = observateur, `chauffeur`), `name`, `driverId`.

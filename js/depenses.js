@@ -1,0 +1,305 @@
+/* Gestion Transport Pro — Dépenses : « Reçus et saisies » des chauffeurs, la page d'une dépense (photo du reçu, valider,
+   modifier, annuler avec un motif) et la fiche « Nouvelle dépense ».
+   Repris de MainActivity.java (renderActivity, addMissionGroups, renderExpense, addStationDetails, pickCategory, editExpense,
+   verify, cancelExpense…), avec les mêmes mots et les mêmes cases. La photo d'un reçu est gardée dans receipts/{id de la dépense}. */
+(function () {
+  'use strict';
+  var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, C = G.calc, ui = G.ui;
+  var esc = U.esc, str = U.str, num = U.num, dbl = U.dbl, find = U.find, dash = U.dash;
+  var BLUE = '#1E3A8A', BLUE_BG = '#EFF6FF', GREEN = '#047857', GREEN_BG = '#ECFDF5', RED = '#B91C1C', ORANGE = '#92400E', ORANGE_BG = '#FEF3C7',
+    GREY = '#4B5563', INK = '#111827', AMBER = '#F59E0B', NAVY2 = '#1B2D52', DGREEN = '#065F46';
+  function cur() { return G.cur(); }
+
+  /* Texte cherché dans une dépense (expenseKey) */
+  function expenseKey(e) {
+    var a = num(e.amount), t = find(S.trips, str(e.tripId));
+    return str(e.category) + ' ' + U.money(a) + ' ' + a + ' ' + str(e.note) + ' ' + str(e.truckPlate) + ' ' + str(e.byName) + ' ' + str(e.stationName) + ' ' + U.dateTime(num(e.date)) + ' ' +
+      (t ? C.route(t) : '') + ' ' + str(e.bonCode) + (e.fromAdvance === true ? ' frais de voyage' : '') + (str(e.stationId) !== '' ? ' compte station' : '');
+  }
+  G.expenseKey = expenseKey;
+  /* Prix au litre : celui fixé dans le bon, sinon montant ÷ litres (priceText) */
+  function priceText(e) {
+    if (num(e.unitPrice) > 0) return U.money(num(e.unitPrice));
+    var l = dbl(e.liters); if (l <= 0) return '-';
+    return C.fmtPrice(num(e.amount) / l);
+  }
+  G.priceText = priceText;
+  function spaced(code) { code = str(code); return code.length === 6 ? code.substring(0, 3) + ' ' + code.substring(3) : code; }
+  G.spaced = spaced;
+  function flagsOf(e) { return Array.isArray(e.checkFlags) ? e.checkFlags.filter(function (x) { return x != null; }).map(String) : []; }
+  function companyHeader() { return S.companyName === '' ? '' : '*' + S.companyName.toUpperCase() + '*\n'; }
+  G.companyHeader = companyHeader;
+  function tr(s) { return I.tr(s, I.lang); }
+
+  /* ---------- Reçus et saisies des chauffeurs ---------- */
+  /* Une carte par mission : trajet, chauffeur, total, saisies avec leurs reçus (addMissionGroups) */
+  function missionGroups(list, showWho) {
+    var order = [], groups = {};
+    list.forEach(function (e) { var k = str(e.tripId); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(e); });
+    return order.map(function (k) {
+      var t = find(S.trips, k), items = groups[k], total = 0, todo = 0;
+      items.forEach(function (e) { total += num(e.amount); if (C.toCheck(e)) todo++; });
+      var op = !!t && str(t.status) === 'en_cours';
+      var sub = t ? dash(str(t.driverName)) + ' · ' + U.date(num(t.departAt)) + ' · ' + (op ? 'en route' : 'terminé') : 'Dépenses sans voyage';
+      var h = '<' + (t ? 'button type="button" data-go="trip/' + esc(k) + '"' : 'div') + ' class="item tete-g">' + ui.badge(t ? 'route' : 'receipt', op ? BLUE : GREY, op ? BLUE_BG : '#F3F4F6', 40) +
+        '<span class="grow"><b>' + esc(t ? C.route(t) : 'Hors mission') + '</b><span>' + esc(sub) + '</span></span><span class="droite"><span class="val neg">' + esc(U.money(total)) + '</span><span class="small muted">' +
+        esc(items.length + ' saisie' + (items.length > 1 ? 's' : '')) + '</span></span></' + (t ? 'button' : 'div') + '>';
+      h += '<div class="list plat">' + items.map(function (e) { return G.expenseRow(e, showWho); }).join('') + '</div>';
+      if (G.has('depenses') && !G.is.viewer() && todo > 0) h += '<button type="button" class="btn full vert sous" data-act="verifyGroup" data-arg="' + esc(k) + '">' + esc('Tout valider (' + todo + ')') + '</button>';
+      return '<div class="card">' + h + '</div>';
+    }).join('');
+  }
+  G.missionGroups = missionGroups;
+
+  G.views.activity = function (ctx) {
+    var all = C.driverEntries(), n = 0;
+    all.forEach(function (e) { if (C.toCheck(e)) n++; });
+    var only = ctx.arg === '' ? n > 0 : ctx.arg === '0';
+    if (n === 0) only = false;
+    ctx.head({ title: 'Reçus et saisies', sub: all.length + ' saisie' + (all.length > 1 ? 's' : '') + ' · ' + n + ' à vérifier' });
+    var h = ui.tabs(['À vérifier (' + n + ')', 'Toutes'], only ? 0 : 1, 'activity');
+    var l = all.filter(function (e) { return !only || C.toCheck(e); });
+    ctx.on('verifyGroup', function (a) {
+      var k = str(a.getAttribute('data-arg')), todo = l.filter(function (e) { return str(e.tripId) === k && C.toCheck(e); });
+      if (!todo.length) return;
+      ui.confirm('Valider ' + todo.length + ' saisie(s) ?', 'Vous confirmez avoir vérifié les montants et les reçus.', 'OK', function () { G.verifyAll(todo); });
+    });
+    if (!l.length) return h + '<div class="card"><p class="muted">' + esc(all.length ? 'Tout est vérifié. Appuyez sur « Toutes » pour revoir l\'historique.'
+      : "Aucune saisie pour l'instant. Donnez un code d'accès à vos chauffeurs (menu › Équipe et accès › Inviter un chauffeur).") + '</p></div>';
+    return h + ui.searchArea('act', 'Chercher : chauffeur, type, montant, date, véhicule', function (q) {
+      var m = l.filter(function (e) { return U.found(q, expenseKey(e)); });
+      if (!m.length) return '<div class="card"><p class="muted">Aucune saisie ne correspond à la recherche.</p></div>';
+      return missionGroups(m, true);
+    });
+  };
+
+  /* ---------- Valider, annuler ---------- */
+  function verify(e, v) {
+    G.update('expenses', str(e.id), { verified: v, verifiedBy: v ? S.userName : '', verifiedAt: v ? Date.now() : 0 });
+    G.audit(v ? 'Dépense validée' : 'Validation retirée', str(e.category) + ' · ' + U.money(num(e.amount)) + ' ' + cur());
+    ui.toast(v ? 'Dépense validée' : 'Validation retirée');
+  }
+  /* Qui peut annuler cette dépense ? Validée : le PDG seulement (canCancelExpense). */
+  function canCancelExpense(e) {
+    if (G.is.viewer() || C.isClosed(num(e.date))) return false;
+    if (e.verified === true) return G.is.owner();
+    return G.has('depenses') && G.has('supprimer');
+  }
+  function cancelExpense(e) {
+    ui.askReason('Annuler cette dépense ?', str(e.category) + ' · ' + U.money(num(e.amount)) + ' ' + cur(), function (reason) {
+      G.update('expenses', str(e.id), G.cancelFields(reason, ''), 'Annulation refusée');
+      G.audit('Dépense annulée', str(e.category) + ' · ' + U.money(num(e.amount)) + ' ' + cur() + ' · motif : ' + reason);
+      ui.toast('Dépense annulée');
+    });
+  }
+
+  /* ---------- La page d'une dépense ---------- */
+  function photoBox(id, has, none) {
+    if (!has) return '<div class="card"><div class="ligne">' + ui.badge('image', GREY, '#F3F4F6', 40) + '<span class="grow muted">' + esc(none) + '</span></div></div>';
+    return '<div class="card"><button type="button" class="recu" data-act="photo" data-arg="' + esc(id) + '"><img alt="" data-photo="' + esc(id) + '"><span>Touchez pour agrandir</span></button></div>';
+  }
+  G.photoBox = photoBox;
+  /* Message envoyé à la station pour vérifier un plein (fillText) */
+  function fillText(e, attached) {
+    var sb = companyHeader();
+    sb += '*' + str(e.stationName) + ' · ' + tr("Vérification d'un plein") + '*\n\n';
+    if (str(e.bonCode) !== '') {
+      sb += tr('N° de bon') + ' : *' + spaced(e.bonCode) + '*';
+      if (num(e.bonAt) > 0) sb += ' (' + tr('Bon demandé').toLowerCase() + ' ' + U.dateTime(num(e.bonAt)) + ')';
+      sb += '\n';
+    }
+    if (str(e.truckPlate) !== '') sb += tr('Véhicule') + ' : ' + str(e.truckPlate) + '\n';
+    if (str(e.byName) !== '') sb += tr('Chauffeur') + ' : ' + str(e.byName) + '\n';
+    sb += tr('Date') + ' : ' + U.dateTime(num(e.date) > 0 ? num(e.date) : num(e.createdAt)) + '\n';
+    if (dbl(e.liters) > 0) sb += tr('Litres') + ' : ' + C.fmtLiters(dbl(e.liters)) + ' L\n' + tr('Prix au litre') + ' : ' + priceText(e) + ' ' + cur() + '\n';
+    sb += tr('Montant') + ' : *' + U.money(num(e.amount)) + ' ' + cur() + '*\n';
+    if (num(e.odometer) > 0) sb += tr('Compteur') + ' : ' + U.money(num(e.odometer)) + ' km\n';
+    sb += '\n' + tr(attached ? 'La photo est jointe à ce message. Merci de confirmer ce plein.' : 'Merci de confirmer ce plein.') + '\n\n';
+    return (sb + tr('Cordialement,') + '\n' + S.companyName).replace(/\u00a0/g, ' ');
+  }
+  function canSendFill() { return !G.is.viewer() && (G.is.owner() || G.has('compta') || G.has('depenses')); }
+  /* Photo de la pompe (sinon du reçu) + message, sur le WhatsApp de la station (sendFillPhoto) */
+  function sendFill(e) {
+    var id = str(e.id), st = find(S.stations, str(e.stationId)), phone = st ? str(st.phone) : '';
+    var pid = e.hasPump === true ? id + '_p' : e.hasPhoto === true ? id : '';
+    function mark() {
+      G.col('expenses').doc(id).update({ stationSentAt: Date.now(), updatedAt: Date.now() }).catch(function () { });
+      G.audit('Plein envoyé à la station', str(e.stationName) + ' · bon ' + str(e.bonCode) + ' · ' + U.money(num(e.amount)) + ' ' + cur());
+    }
+    if (pid === '') { G.waText(phone, fillText(e, false)); mark(); return; }
+    G.sharePhoto(pid, 'Plein-' + str(e.bonCode).replace(/[^0-9A-Za-z]/g, '') + '-' + id.substring(0, 5) + '.jpg', fillText(e, true), fillText(e, false), phone).then(function (ok) { if (ok) mark(); });
+  }
+  /* Points à vérifier, photo de la pompe, compte station (addStationDetails) */
+  function stationDetails(e) {
+    var sid = str(e.stationId), flags = flagsOf(e), h = '';
+    if (flags.length && e.verified !== true) {
+      h += '<div class="card orange"><b style="color:' + ORANGE + '">Points à vérifier</b>' + flags.map(function (x) { return '<p class="note" style="color:' + INK + '">' + esc('• ' + x) + '</p>'; }).join('') +
+        (str(e.note) !== '' ? '<p class="note fort" style="color:' + INK + '">' + esc('Explication du chauffeur : ' + str(e.note)) + '</p>' : '') +
+        "<p class=\"small muted\">Simple contrôle : ce n'est pas une accusation. Regardez les photos, puis validez si tout est en ordre.</p></div>";
+    }
+    if (e.hasPump === true) h += ui.section('Photo de la pompe', 'image', '#2563EB', '<button type="button" class="recu clair" data-act="photo" data-arg="' + esc(str(e.id) + '_p') + '"><img alt="" data-photo="' + esc(str(e.id) + '_p') + '"></button>');
+    if (sid !== '') {
+      var d = ui.kv('Station', dash(str(e.stationName)), { bold: true });
+      if (str(e.bonCode) !== '') d += ui.kv('N° de bon', spaced(e.bonCode), { bold: true });
+      if (num(e.bonAt) > 0) d += ui.kv('Bon demandé', U.dateTime(num(e.bonAt)));
+      if (e.distM != null) d += ui.kv('Distance à la station', num(e.distM) < 1000 ? num(e.distM) + ' m' : C.f1(num(e.distM) / 1000) + ' km', { color: num(e.distM) > 1000 ? ORANGE : INK });
+      if (e.noReceipt === true) d += ui.kv('Reçu', 'non donné par la station', { color: ORANGE });
+      if (G.seesStations() && find(S.stations, sid)) d += ui.kv('Solde de la station', 'Voir', { color: BLUE, bold: true, go: 'station/' + sid });
+      if (num(e.stationSentAt) > 0) d += ui.kv('Envoyé à la station', U.dateTime(num(e.stationSentAt)), { color: GREEN });
+      if (canSendFill() && !G.isCancelled(e)) d += '<button type="button" class="btn full vert sous" data-act="sendFill">Envoyer à la station</button>';
+      h += ui.section('Compte station', 'fuel', '#2563EB', d);
+    }
+    return h;
+  }
+
+  G.views.expense = function (ctx) {
+    var e = find(S.expenses, ctx.arg) || find(S.cExpenses, ctx.arg);
+    if (!e) { ctx.head({ title: 'Dépense', back: true }); return '<div class="card"><p class="muted">Cette dépense est introuvable.</p></div>'; }
+    var id = str(e.id), cat = str(e.category), when = num(e.createdAt) > 0 ? num(e.createdAt) : num(e.date);
+    var gone = G.isCancelled(e), closed = C.isClosed(num(e.date)), verified = e.verified === true;
+    ctx.head({ title: cat, sub: (str(e.byName) === '' ? '' : str(e.byName) + ' · ') + U.dateTime(when), back: true });
+    var h = '<div class="tete"><b class="gros2">' + esc(U.money(num(e.amount)) + ' ' + cur()) + '</b><div class="pills">' +
+      (S.pendingIds[id] ? ui.pill("En attente d'envoi", ORANGE_BG, ORANGE) : C.toCheck(e) ? ui.pill('À vérifier', AMBER, INK) : verified ? ui.pill('Vérifié par ' + dash(str(e.verifiedBy)), GREEN_BG, DGREEN) : '') +
+      (str(e.truckPlate) !== '' ? ui.pill(str(e.truckPlate), NAVY2, '#fff') : '') + '</div></div>';
+    if (gone) h += '<div class="card rouge">' + G.cancelledRow('expenses', e, true).replace(' data-go="expense/' + esc(id) + '"', '') + '</div>';
+    else if (closed) h += '<div class="card">' + ui.note('Mois clôturé : cette dépense ne peut plus être modifiée ni annulée.', '#7C3AED', true) + '</div>';
+    h += photoBox(id, e.hasPhoto === true, 'Pas de photo de reçu pour cette dépense.');
+
+    var tr0 = find(S.trips, str(e.tripId)), d = '';
+    if (tr0) d += ui.kv('Mission', C.route(tr0), { color: BLUE, bold: true, go: 'trip/' + str(tr0.id) });
+    if (str(e.byName) !== '') d += ui.kv('Saisi par', str(e.byName));
+    d += ui.kv('Date', U.dateTime(when));
+    if (dbl(e.liters) > 0) d += ui.kv('Litres', C.fmtLiters(dbl(e.liters)) + ' L') + ui.kv('Prix au litre', priceText(e) + ' ' + cur());
+    if (num(e.odometer) > 0) d += ui.kv('Compteur', U.money(num(e.odometer)) + ' km');
+    d += ui.kv('Payé avec', str(e.stationId) !== '' ? 'le compte station' : e.fromAdvance === true ? 'les frais de voyage' : 'la caisse');
+    if (str(e.note) !== '') d += '<div class="kv"><span>Note</span><b data-notr>' + esc(str(e.note)) + '</b></div>';
+    h += ui.section('Détails', C.catIcon(cat), C.catColor(cat), d);
+    h += stationDetails(e);
+
+    if ((G.has('depenses') || G.has('compta')) && !G.is.viewer() && C.toCheck(e) && !gone && !closed) h += '<button type="button" class="btn full vert sous" data-act="verify">Valider cette dépense</button>';
+    var live = !gone && !closed && !G.is.viewer() && !C.isLocked(find(S.trips, str(e.tripId)));
+    var canMod = live && G.has('depenses') && (!verified || G.is.owner()), canDel = live && canCancelExpense(e);
+    if (canMod || canDel) h += '<div class="row2 sous">' + (canMod ? '<button type="button" class="btn ghost" data-act="edit">Modifier</button>' : '') + (canDel ? '<button type="button" class="btn rougep" data-act="cancel">Annuler</button>' : '') + '</div>';
+    if (G.is.owner() && verified && !gone && !closed && str(e.byRole) === 'chauffeur') h += ui.link('Retirer la validation', 'unverify');
+    if (G.has('depenses') && !G.is.owner() && verified && !gone) h += ui.note("Dépense validée : seul le PDG peut la modifier ou l'annuler.");
+
+    ctx.on('verify', function () { verify(e, true); });
+    ctx.on('unverify', function () { verify(e, false); });
+    ctx.on('edit', function () { editExpense(e, str(e.tripId), cat); });
+    ctx.on('cancel', function () { cancelExpense(e); });
+    ctx.on('sendFill', function () { sendFill(e); });
+    return h;
+  };
+
+  /* ---------- Nouvelle dépense ---------- */
+  /* Grille de grosses tuiles colorées, une par catégorie (pickCategory, categoryGrid) */
+  function pickCategory(cb) {
+    if (G.is.locked()) { G.lockedAlert(); return; }
+    var picked = null;
+    var sh = ui.sheet('Type de dépense', '<div class="cats">' + C.CATS.map(function (c, i) {
+      var col = C.catColor(c);
+      return '<button type="button" data-i="' + i + '" style="background:' + ui.tint(col, 0.88) + ';border-color:' + ui.tint(col, 0.6) + '">' + ui.badge(C.catIcon(c), '#fff', col, 44) + '<b>' + esc(c) + '</b></button>';
+    }).join('') + '</div>', { onClose: function () { if (picked) cb(picked); } });
+    sh.body.querySelector('.cats').onclick = function (ev) { var b = ev.target.closest('[data-i]'); if (!b) return; picked = C.CATS[+b.getAttribute('data-i')]; sh.close(); };
+  }
+  G.pickCategory = pickCategory;
+
+  var AMOUNT_HINT = { 'Carburant': 45000, 'Péage': 3000, 'Vidange': 35000, 'Pneus': 150000, 'Réparation': 25000, 'Police / route': 2000, 'Repas / hébergement': 5000, 'Prime chauffeur': 10000, 'Chargement': 15000 };
+  var NOTE_LABEL = { 'Carburant': 'Station (facultatif)', 'Péage': 'Lieu du péage (facultatif)', 'Vidange': 'Garage (facultatif)', 'Pneus': 'Détail (facultatif)', 'Réparation': 'Panne réparée (facultatif)',
+    'Police / route': 'Lieu du contrôle (facultatif)', 'Repas / hébergement': 'Où (facultatif)', 'Prime chauffeur': 'Motif (facultatif)', 'Chargement': 'Détail (facultatif)' };
+  function lastName(n) { var p = str(n).trim().split(/\s+/); return p[p.length - 1]; }
+  /* Exemple de note selon la catégorie et le pays (exNote) */
+  function exNote(cat) {
+    var X = C.X, mid = C.exVal(X.MID), last = lastName(C.exVal(X.DRIVER));
+    switch (cat) {
+      case 'Carburant': return 'Ex. Station ' + C.exVal(X.STATION);
+      case 'Péage': return 'Ex. ' + C.exVal(X.TOLL);
+      case 'Vidange': return 'Ex. Garage ' + last + ', ' + mid;
+      case 'Pneus': return 'Ex. 2 pneus arrière, garage ' + last;
+      case 'Réparation': return 'Ex. Plaquettes de frein changées';
+      case 'Police / route': return 'Ex. Contrôle de gendarmerie, ' + mid;
+      case 'Repas / hébergement': return 'Ex. Déjeuner à ' + mid;
+      case 'Prime chauffeur': return 'Ex. Prime voyage ' + C.exVal(X.CITY) + ' – ' + mid;
+      case 'Chargement': return str(S.company.activity) === 'voyageurs' ? 'Ex. Chargement des bagages' : 'Ex. Manœuvres, 30 sacs de ciment';
+      default: return 'Ex. Lavage du véhicule';
+    }
+  }
+  function dayValue(ms) { var d = new Date(ms); function p(n) { return n < 10 ? '0' + n : '' + n; } return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  G.dayValue = dayValue;
+  /* Jour choisi dans une case de date, en gardant l'heure de départ (pickDate) */
+  G.dayPicked = function (value, base) {
+    var d = new Date(base), v = str(value).split('-');
+    if (v.length === 3 && +v[0] > 1990) d.setFullYear(+v[0], +v[1] - 1, +v[2]);
+    return d.getTime();
+  };
+
+  /* presetTruck : véhicule déjà choisi (« + Vidange » sur la fiche d'un véhicule) */
+  function editExpense(e, forTrip, presetCat, presetTruck) {
+    var isNew = !e, cat = presetCat != null ? presetCat : e ? str(e.category) : C.CATS[0];
+    var trip = find(S.trips, forTrip), col = C.catColor(cat), fuel = cat === C.FUEL, date0 = e ? num(e.date) : Date.now();
+    var truckSel = e ? str(e.truckId) : '';
+    if (truckSel === '' && trip) truckSel = str(trip.truckId);
+    if (truckSel === '' && presetTruck) truckSel = presetTruck;
+    var stSel = e ? str(e.stationId) : '';
+    function byName(list, f) { return list.slice().sort(function (x, y) { return str(x[f]).localeCompare(str(y[f]), undefined, { sensitivity: 'base' }); }); }
+    var h = '<div class="ligne">' + ui.badge(C.catIcon(cat), '#fff', col, 40) + '<span class="grow"><b class="gros3">' + esc(cat) + '</b><br><span class="small muted">' + esc(trip ? 'Voyage ' + C.route(trip) : 'Dépense générale') + '</span></span></div>';
+    h += ui.moneyField('Montant (' + cur() + ')', 'amount', e ? num(e.amount) : 0, C.exMoney(AMOUNT_HINT[cat] || 5000));
+    if (fuel) h += ui.field('Litres', 'liters', e && dbl(e.liters) > 0 ? C.fmtLiters(dbl(e.liters)) : '', 'Ex. 60', { mode: 'decimal' });
+    if (C.needsKm(cat)) h += ui.moneyField('Compteur du véhicule (km)', 'km', e ? num(e.odometer) : 0, 'Ex. 125 400');
+    h += ui.field(NOTE_LABEL[cat] || 'Précisez (facultatif)', 'note', e ? str(e.note) : '', exNote(cat), { cap: 'sentences' });
+    if (!trip) h += ui.select('Véhicule concerné', 'truck', [['', 'Aucun']].concat(byName(S.trucks, 'plate').map(function (t) { return [str(t.id), str(t.plate)]; })), truckSel);
+    if (fuel && (S.stations.length || stSel !== '')) {
+      var opts = [['', 'Non (caisse ou frais de voyage)']].concat(byName(S.stations, 'name').map(function (s) { return [str(s.id), str(s.name)]; }));
+      if (stSel !== '' && !find(S.stations, stSel)) opts.push([stSel, dash(str(e.stationName))]);
+      h += ui.select('Payé avec le compte station', 'station', opts, stSel);
+    }
+    if (trip) h += '<label class="check"><input type="checkbox" name="fromAdv"' + ((e ? e.fromAdvance === true : true) ? ' checked' : '') + '><span>Payé avec les frais de voyage du chauffeur</span></label>';
+    h += ui.field('Date', 'date', dayValue(date0), '', { type: 'date' });
+    h += ui.photoPicker('Photo du reçu ou de la facture', e && e.hasPhoto === true ? 'Une photo est déjà jointe. Une nouvelle photo la remplacera.' : "Aucune photo pour l'instant.");
+
+    var sh = ui.form(isNew ? 'Nouvelle dépense' : 'Modifier la dépense', h, 'Enregistrer', function (sh) {
+      var amt = U.parseMoney(sh.val('amount')), E = sh.form.elements;
+      if (amt <= 0) { ui.toast('Indiquez le montant.'); return false; }
+      var date = G.dayPicked(sh.val('date'), date0);
+      if (C.isClosed(date)) { ui.toast('Ce mois est clôturé : choisissez une autre date.'); return false; }
+      var m = {}, k;
+      if (e) for (k in e) if (Object.prototype.hasOwnProperty.call(e, k) && k !== 'id') m[k] = e[k];
+      var st = E.station ? E.station.value : stSel;
+      m.category = cat; m.amount = amt; m.note = sh.val('note'); m.date = date;
+      m.tripId = trip ? str(trip.id) : '';
+      var tr0 = find(S.trucks, E.truck ? E.truck.value : truckSel);
+      m.truckId = tr0 ? str(tr0.id) : ''; m.truckPlate = tr0 ? str(tr0.plate) : '';
+      m.fromAdvance = !!trip && !!E.fromAdv && E.fromAdv.checked && st === '';
+      if (fuel) {
+        var stn = find(S.stations, st);
+        if (st === '') { delete m.stationId; delete m.stationName; delete m.paidWith; }
+        else if (stn) { m.stationId = st; m.stationName = str(stn.name); m.paidWith = 'station'; }
+      }
+      if (E.liters) m.liters = U.parseDouble(E.liters.value);
+      if (E.km) m.odometer = U.parseMoney(E.km.value);
+      if (isNew) {
+        m.createdAt = Date.now(); m.byUid = S.uid; m.byName = S.userName; m.byRole = S.role;
+        m.driverId = trip ? str(trip.driverId) : '';
+        m.hasPhoto = false;
+        var staff = G.has('depenses');
+        m.verified = staff; m.verifiedBy = staff ? S.userName : ''; m.verifiedAt = staff ? Date.now() : 0;
+      }
+      var ref = isNew ? G.newRef('expenses') : G.col('expenses').doc(str(e.id)), b = G.batch();
+      if (sh.photo) { m.hasPhoto = true; b.set(G.col('receipts').doc(ref.id), { img: sh.photo, byUid: S.uid, createdAt: Date.now() }); }
+      /* Nouvelle dépense : la fiche entière. Modification : seulement les cases changées. */
+      if (isNew) { m.updatedAt = Date.now(); b.set(ref, m); }
+      else {
+        var up = G.changes(e, m);
+        if (!up && !sh.photo) { ui.toast('Enregistré'); return; }
+        up = up || {}; up.updatedAt = Date.now(); b.update(ref, up);
+      }
+      b.commit().catch(G.refused());
+      G.audit(isNew ? 'Dépense ajoutée' : 'Dépense modifiée', cat + ' · ' + U.money(amt) + ' ' + cur() + (trip ? ' · ' + C.route(trip) : '') + (!isNew && num(e.amount) !== amt ? ' (avant : ' + U.money(num(e.amount)) + ' ' + cur() + ')' : ''));
+      if (sh.photo && G.photoForget) G.photoForget(ref.id);
+      ui.toast('Enregistré');
+    });
+    if (sh) ui.photoWire(sh);
+  }
+  G.editExpense = editExpense;
+  G.common.expenseNew = function () { if (G.has('depenses') && !G.is.viewer()) pickCategory(function (c) { editExpense(null, null, c); }); };
+})();

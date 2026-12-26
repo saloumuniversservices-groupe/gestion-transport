@@ -83,6 +83,12 @@
     try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { }
     return s;
   };
+  /* Sans accents ni espaces : « 150000 » trouve « 150 000 », « cheikhmbow » trouve « Cheikh Mbow » (flat, found) */
+  U.flat = function (s) { return U.norm(s).replace(/[\s\u00a0\u202f]/g, ''); };
+  U.found = function (query, key) { var q = U.flat(query); return q === '' || U.flat(key).indexOf(q) >= 0; };
+  /* « 15,01 » → 15.01 (parseDouble, parsePrice) */
+  U.parseDouble = function (s) { var c = String(s == null ? '' : s).trim().replace(',', '.').replace(/[^0-9.]/g, ''), v = parseFloat(c); return isNaN(v) ? 0 : v; };
+  U.parsePrice = function (s) { return Math.round(U.parseDouble(s) * 100) / 100; };
   U.plural = function (n, one, many) { return n + ' ' + (n > 1 ? many : one); };
   /* Tableau trié par date, la plus récente en haut (copie) */
   U.newest = function (list, key) { return list.slice().sort(function (a, b) { return U.num(b[key]) - U.num(a[key]); }); };

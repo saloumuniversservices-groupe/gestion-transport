@@ -9,7 +9,7 @@
   F[C + 'members'] = { u1: { name: 'Mamadou Sarr', role: window.FAUX_ROLE || 'patron', perms: window.FAUX_PERMS || {}, revoked: false }, u2: { name: 'Awa Diop', role: 'gestionnaire', perms: { voyages: true, depenses: true }, revoked: false }, u3: { name: 'Ibou Fall', role: 'chauffeur', revoked: false } };
   F[C + 'trucks'] = { t1: { plate: 'DK-1234-AB', vtype: 'porteur', driverId: 'd1', km: 120000, oilEvery: 10000, tankL: 400, insuranceEnd: now + 5 * D, inspectionEnd: now + 60 * D, status: 'en_route' }, t2: { plate: 'DK-5678-CD', vtype: 'conteneur', km: 80000, oilEvery: 10000, tankL: 350, insuranceEnd: now + 200 * D, status: 'disponible' }, t3: { plate: 'DK-9012-EF', vtype: 'voyageurs', km: 50000, status: 'disponible' } };
   F[C + 'drivers'] = { d1: { name: 'Ibou Fall', phone: '771234567', licenseEnd: now + 10 * D, accessState: 'actif' }, d2: { name: 'Modou Ndiaye', phone: '781112233', licenseEnd: now + 400 * D } };
-  F[C + 'stations'] = { s1: { name: 'Total Kaolack' } };
+  F[C + 'stations'] = { s1: { name: 'Total Kaolack', city: 'Kaolack', phone: '776543210', lat: 14.15, lng: -16.07, deleted: false }, s2: { name: 'Shell Tamba', city: 'Tambacounda', phone: '', deleted: false }, s3: { name: 'Elton Mbour', city: 'Mbour', deleted: false } };
   F[C + 'clients'] = { k1: { name: 'Ciments du Sahel', phone: '338001122' }, k2: { name: 'SENICO' } };
   F[C + 'trips'] = {
     v1: { from: 'Dakar', to: 'Tambacounda', status: 'en_cours', departAt: now - 5 * H, price: 450000, truckId: 't1', truckPlate: 'DK-1234-AB', driverId: 'd1', driverName: 'Ibou Fall', clientId: 'k1', client: 'Ciments du Sahel', driverStartedAt: now - 4 * H, lastAt: now - 50 * 60000, lastLat: 14.14, lastLng: -16.07, lastSpeed: 62, tracking: true, advance: 50000, fuelAllowedL: 300, cargo: 'Ciment · 30 t', load: { what: 'Ciment', qty: '30' }, loadType: 'porteur',
@@ -30,8 +30,26 @@
   F[C + 'trips'].v6 = { from: 'Kaolack', to: 'Tambacounda', status: 'termine', locked: true, lockedAt: now - 9 * D, lockedBy: 'Mamadou Sarr', arrivedAt: now - 9 * D, departAt: now - 10 * D, price: 380000, truckId: 't1', truckPlate: 'DK-1234-AB', driverId: 'd1', driverName: 'Ibou Fall', clientId: 'k1', client: 'Ciments du Sahel', invoiceNo: 'F-2026-0007', invoiceAt: now - 9 * D, updatedAt: now };
   F[C + 'trips'].v7 = { from: 'Dakar', to: 'Louga', status: 'termine', archived: true, departAt: now - 50 * D, price: 150000, truckPlate: 'DK-5678-CD', driverName: 'Modou Ndiaye', client: 'SENICO', clientId: 'k2', updatedAt: now };
   F[C + 'trips'].v5 = { from: 'Dakar', to: 'Mbour', status: 'annule', statusBefore: 'en_cours', cancelled: true, cancelledAt: now - 2 * D, cancelledBy: 'Mamadou Sarr (PDG)', cancelReason: 'Saisie de test', departAt: now - 2 * D, price: 90000, updatedAt: now };
-  F[C + 'bons'] = { b1: { status: 'demande', byName: 'Ibou Fall', stationName: 'Total Kaolack', truckPlate: 'DK-1234-AB', createdAt: now - 30 * 60000, updatedAt: now } };
-  F[C + 'staff'] = {}; F[C + 'payroll'] = { y1: { kind: 'salaire', amount: 90000, date: now - 2 * D } }; F[C + 'deposits'] = {};
+  var IMG = window.FAUX_IMG || '';
+  F[C + 'expenses'].e1.hasPhoto = true; F[C + 'expenses'].e1.truckPlate = 'DK-1234-AB';
+  F[C + 'expenses'].e6 = { category: 'Carburant', amount: 180000, date: now - 2 * H, truckId: 't1', truckPlate: 'DK-1234-AB', tripId: 'v1', liters: 238.4, unitPrice: 755, odometer: 121650, byRole: 'chauffeur', byName: 'Ibou Fall', byUid: 'u3', driverId: 'd1', verified: false,
+    stationId: 's1', stationName: 'Total Kaolack', paidWith: 'station', bonCode: '482103', bonAt: now - 3 * H, bonId: 'b3', distM: 1450, noReceipt: true, hasPump: true, hasPhoto: false, checkFlags: ['Plein fait à 1,5 km de la station', 'Reçu non donné par la station'], note: 'La pompe était en panne, servi à côté', createdAt: now - 2 * H, updatedAt: now };
+  F[C + 'expenses'].e7 = { category: 'Carburant', amount: 95000, date: now - 12 * D, truckId: 't2', truckPlate: 'DK-5678-CD', liters: 125.8, byRole: 'chauffeur', byName: 'Modou Ndiaye', verified: true, verifiedBy: 'Awa Diop', verifiedAt: now - 11 * D, stationId: 's1', stationName: 'Total Kaolack', paidWith: 'station', bonCode: '330911', createdAt: now - 12 * D, updatedAt: now };
+  F[C + 'expenses'].e8 = { category: 'Pneus', amount: 150000, date: now - 6 * D, truckId: 't2', truckPlate: 'DK-5678-CD', byRole: 'patron', byName: 'Mamadou Sarr', verified: true, cancelled: true, cancelledAt: now - 5 * D, cancelledBy: 'Mamadou Sarr (PDG)', cancelReason: 'Doublon (saisi deux fois)', createdAt: now - 6 * D, updatedAt: now };
+  F[C + 'receipts'] = { e1: { img: IMG }, e6_p: { img: IMG }, dp1: { img: IMG } };
+  F[C + 'deposits'] = {
+    dp1: { stationId: 's1', stationName: 'Total Kaolack', amount: 500000, method: 'Wave', date: now - 15 * D, note: 'reçu n° 1452', byUid: 'u1', byName: 'Mamadou Sarr', createdAt: now - 15 * D, updatedAt: now, cancelled: false, hasPhoto: true },
+    dp2: { stationId: 's1', stationName: 'Total Kaolack', amount: 100000, method: 'Espèces', date: now - 40 * D, note: '', byName: 'Awa Diop', createdAt: now - 40 * D, updatedAt: now, cancelled: false, hasPhoto: false },
+    dp3: { stationId: 's1', stationName: 'Total Kaolack', amount: 200000, method: 'Virement', date: now - 9 * D, byName: 'Awa Diop', createdAt: now - 9 * D, updatedAt: now, cancelled: true, cancelledAt: now - 8 * D, cancelledBy: 'Mamadou Sarr (PDG)', cancelReason: 'Erreur de montant', hasPhoto: false },
+    dp4: { stationId: 's2', stationName: 'Shell Tamba', amount: 50000, method: 'Espèces', date: now - 3 * D, byName: 'Mamadou Sarr', createdAt: now - 3 * D, updatedAt: now, cancelled: false, hasPhoto: false } };
+  F[C + 'bons'] = {
+    b1: { status: 'demande', byName: 'Ibou Fall', byUid: 'u3', stationId: 's1', stationName: 'Total Kaolack', truckPlate: 'DK-1234-AB', tripId: 'v1', route: 'Dakar – Tambacounda', km: 121700, maxL: 161.6, createdAt: now - 30 * 60000, updatedAt: now },
+    b2: { status: 'urgence', byName: 'Modou Ndiaye', stationId: '', stationName: 'Station hors compte', truckPlate: 'DK-5678-CD', tripId: 'v4', route: 'Dakar – Ziguinchor', urgentAt: now - 10 * 60000, createdAt: now - 40 * 60000, updatedAt: now },
+    b3: { status: 'utilise', byName: 'Ibou Fall', stationId: 's1', stationName: 'Total Kaolack', truckPlate: 'DK-1234-AB', code: '482103', amount: 180000, price: 755, payMode: 'station', decidedByName: 'Awa Diop', decidedAt: now - 3 * H, usedAt: now - 2 * H, expenseId: 'e6', createdAt: now - 3 * H, updatedAt: now - 2 * H },
+    b4: { status: 'approuve', byName: 'Modou Ndiaye', stationId: 's1', stationName: 'Total Kaolack', truckPlate: 'DK-5678-CD', code: '771240', amount: 120000, price: 755, payMode: 'station', decidedByName: 'Mamadou Sarr', decidedAt: now - 20 * 60000, createdAt: now - 25 * 60000, updatedAt: now - 20 * 60000 },
+    b5: { status: 'refuse', byName: 'Ibou Fall', stationId: 's1', stationName: 'Total Kaolack', reason: 'plein déjà fait ce matin', decidedByName: 'Awa Diop', decidedAt: now - 2 * D, createdAt: now - 2 * D, updatedAt: now - 2 * D },
+    b6: { status: 'annule', byName: 'Ibou Fall', stationName: 'Shell Tamba', createdAt: now - 4 * D, updatedAt: now - 4 * D } };
+  F[C + 'staff'] = {}; F[C + 'payroll'] = { y1: { kind: 'salaire', amount: 90000, date: now - 2 * D } };
   F['invites'] = {}; F['logins'] = {}; F['resets'] = {};
   window.FAUX = F;
 })();
