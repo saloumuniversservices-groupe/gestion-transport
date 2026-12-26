@@ -131,15 +131,15 @@
       var k = a.getAttribute('data-arg'), L = [];
       if (k === 'p') {
         S.payments.filter(function (p) { return str(p.clientId) === id && p.cancelled !== true; }).sort(function (x, y) { return num(y.date) - num(x.date); })
-          .forEach(function (p) { var t = find(S.trips, str(p.tripId)); L.push([U.date(num(p.date)) + ' · ' + dash(str(p.method)) + (t ? ' · ' + C.route(t) : ''), '+' + cash(num(p.amount)), GREEN]); });
+          .forEach(function (p) { var t = find(S.trips, str(p.tripId)); L.push([U.date(num(p.date)) + ' · ' + dash(str(p.method)) + (t ? ' · ' + C.route(t) : ''), '+' + cash(num(p.amount)), GREEN, t ? 'trip/' + str(t.id) : '']); });
         ui.detail('Payé', cash(bal[1]), GREEN, L, 'Chaque paiement reçu de ce client, le plus récent en haut.');
         return;
       }
       C.sortedTrips().forEach(function (t) {
         if (str(t.clientId) !== id) return;
         var price = num(t.price), rest = price - C.paidForTrip(str(t.id));
-        if (k === 'r') { if (rest > 0) L.push([U.date(num(t.departAt)) + ' · ' + (str(t.invoiceNo) === '' ? '' : str(t.invoiceNo) + ' · ') + C.route(t), cash(rest), RED]); }
-        else L.push([U.date(num(t.departAt)) + ' · ' + (str(t.invoiceNo) === '' ? '' : str(t.invoiceNo) + ' · ') + C.route(t), cash(price)]);
+        if (k === 'r') { if (rest > 0) L.push([U.date(num(t.departAt)) + ' · ' + (str(t.invoiceNo) === '' ? '' : str(t.invoiceNo) + ' · ') + C.route(t), cash(rest), RED, 'trip/' + str(t.id)]); }
+        else L.push([U.date(num(t.departAt)) + ' · ' + (str(t.invoiceNo) === '' ? '' : str(t.invoiceNo) + ' · ') + C.route(t), cash(price), '', 'trip/' + str(t.id)]);
       });
       if (k === 'r') ui.detail('Reste', cash(Math.max(0, bal[2])), bal[2] > 0 ? RED : GREEN, L, 'Ce qui reste à payer, voyage par voyage.');
       else ui.detail('Facturé', cash(bal[0]), '', L, 'Le prix de chaque voyage de ce client.');

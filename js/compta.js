@@ -25,10 +25,10 @@
   function list(rows) { return '<div class="list plat">' + rows.join('') + '</div>'; }
 
   /* Case de chiffre clé (keyStat) et ligne du résumé (sumRow) */
-  function keyStat(label, value, color) { return '<div class="stat"><small>' + esc(label + ' · ' + cur()) + '</small><b style="color:' + color + '">' + esc(value) + '</b></div>'; }
+  function keyStat(label, value, color, arg) { return ui.stat(label + ' · ' + cur(), value, color, arg); }
   function keyStats(fg) {
     var ben = fg[0] - fg[2];
-    return '<div class="cles">' + keyStat('Recettes', U.money(fg[0]), GREEN) + keyStat('Dépenses', U.money(fg[2]), RED) + keyStat('Bénéfice', U.money(ben), ben >= 0 ? GREEN : RED) + keyStat('Encaissé', U.money(fg[1]), BLUE) + '</div>';
+    return '<div class="cles">' + keyStat('Recettes', U.money(fg[0]), GREEN, 'rec') + keyStat('Dépenses', U.money(fg[2]), RED, 'dep') + keyStat('Bénéfice', U.money(ben), ben >= 0 ? GREEN : RED, 'ben') + keyStat('Encaissé', U.money(fg[1]), BLUE, 'enc') + '</div>';
   }
   function sumRow(icon, color, title, sub, value, valCls, to) {
     var o = { icon: icon, color: color, title: title, sub: sub, val: value === '' ? null : value, valCls: valCls || '' };
@@ -200,6 +200,25 @@
       G.go('compta/5');
     });
     ctx.on('report', function () { runReport(false, ms, me, label); });
+    ctx.on('stat', function (a) {
+      var k = a.getAttribute('data-arg'), L = [], bc = {}, sal = 0;
+      function inM(x) { return x >= ms && x < me; }
+      if (k === 'rec') {
+        C.sortedTrips().forEach(function (t) { if (inM(num(t.departAt)) && num(t.price) > 0) L.push([U.date(num(t.departAt)) + ' · ' + C.route(t), U.money(num(t.price)), GREEN, 'trip/' + str(t.id)]); });
+        ui.detail('Recettes', U.money(fg[0]) + ' ' + cur(), GREEN, L, 'Le prix de chaque voyage du mois, le plus récent en haut.');
+      } else if (k === 'enc') {
+        S.payments.filter(function (p) { return inM(num(p.date)) && p.cancelled !== true; }).sort(function (x, y) { return num(y.date) - num(x.date); }).forEach(function (p) {
+          var t = find(S.trips, str(p.tripId)); L.push([U.date(num(p.date)) + ' · ' + (str(p.method) || '—') + (t ? ' · ' + C.route(t) : ''), '+' + U.money(num(p.amount)), BLUE, t ? 'trip/' + str(t.id) : '']); });
+        ui.detail('Encaissé', U.money(fg[1]) + ' ' + cur(), BLUE, L, 'Chaque paiement reçu pendant le mois, le plus récent en haut.');
+      } else {
+        S.expenses.forEach(function (x) { if (inM(num(x.date)) && x.cancelled !== true) bc[str(x.category)] = (bc[str(x.category)] || 0) + num(x.amount); });
+        S.payroll.forEach(function (p) { var kd = str(p.kind); if ((kd === 'salaire' || kd === 'avance') && inM(num(p.date)) && p.cancelled !== true) sal += num(p.amount); });
+        Object.keys(bc).sort(function (x, y) { return bc[y] - bc[x]; }).forEach(function (c) { L.push([c, U.money(bc[c]), RED]); });
+        if (sal > 0) L.push(['Salaires et avances', U.money(sal), RED]);
+        if (k === 'dep') ui.detail('Dépenses', U.money(fg[2]) + ' ' + cur(), RED, L, 'Les dépenses du mois, par catégorie.');
+        else ui.detail('Bénéfice', U.money(fg[0] - fg[2]) + ' ' + cur(), fg[0] - fg[2] >= 0 ? GREEN : RED, [['Recettes', U.money(fg[0]), GREEN]].concat(L.map(function (l) { return [l[0], '− ' + l[1], RED]; })), 'Les recettes, moins les dépenses du mois.');
+      }
+    });
     ctx.on('csv', function () { runReport(true, ms, me, label); });
     var h = keyStats(fg) + noPayNote() + '<p class="small muted">Touchez une ligne pour voir le détail du mois.</p>' + card(list(rows)) +
       card('<b>Rapport et export du mois</b><div class="row2 sous"><button type="button" class="btn" data-act="report">Rapport PDF</button><button type="button" class="btn ghost vertt" data-act="csv">Export Excel</button></div>');

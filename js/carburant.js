@@ -33,7 +33,7 @@
     list.forEach(function (s) { total += C.stationBalance(str(s.id))[2]; });
     var h = '<div class="tete"><div class="stats">' + ui.kpi('Solde total · ' + cur(), U.money(total), total >= 0 ? '#86EFAC' : '#FCA5A5', 't') + '</div></div>' + bonsCard();
     ctx.on('stat', function () {
-      ui.detail('Solde total', U.money(total) + ' ' + cur(), total >= 0 ? GREEN : RED, list.map(function (s) { var b = C.stationBalance(str(s.id))[2]; return [str(s.name) + ' · ' + dash(str(s.city)), U.money(b) + ' ' + cur(), b >= 0 ? GREEN : RED]; }), 'Le solde de chaque station : ce qui est déposé, moins ce qui est servi.');
+      ui.detail('Solde total', U.money(total) + ' ' + cur(), total >= 0 ? GREEN : RED, list.map(function (s) { var b = C.stationBalance(str(s.id))[2]; return [str(s.name) + ' · ' + dash(str(s.city)), U.money(b) + ' ' + cur(), b >= 0 ? GREEN : RED, 'station/' + str(s.id)]; }), 'Le solde de chaque station : ce qui est déposé, moins ce qui est servi.');
     });
     var rows = list.map(function (s) {
       var sid = str(s.id), bal = C.stationBalance(sid), fills = C.stationFills(sid), chk = 0, sd = C.stationDeposits(sid);
@@ -85,7 +85,13 @@
       h += '<button type="button" class="dernier" data-go="deposit/' + esc(str(ld.id)) + '">' + (ld.hasPhoto === true ? '<img class="thumb" alt="" data-photo="' + esc(str(ld.id)) + '">' : ui.badge('money', GREEN, '#fff', 40)) +
         '<span class="grow"><small>Dernier dépôt</small><b>' + esc(U.date(num(ld.date))) + '</b><small>' + esc(str(ld.method)) + '</small></span><b class="pos">' + esc('+' + U.money(num(ld.amount))) + '</b>' + IC('chevron', 18, 'chev') + '</button>';
     }
-    h += '<div class="row2 sous">' + ui.stat('Déposé', U.money(bal[0]), INK) + ui.stat('Servi', U.money(bal[1]), RED) + '</div>';
+    h += '<div class="row2 sous">' + ui.stat('Déposé', U.money(bal[0]), INK, 'dep') + ui.stat('Servi', U.money(bal[1]), RED, 'srv') + '</div>';
+    ctx.on('stat', function (a) {
+      if (a.getAttribute('data-arg') === 'dep') ui.detail('Déposé', U.money(bal[0]) + ' ' + cur(), GREEN, C.stationDeposits(sid).filter(function (d) { return d.cancelled !== true; }).map(function (d) {
+        return [U.date(num(d.date)) + ' · ' + dash(str(d.method)), '+' + U.money(num(d.amount)), GREEN, 'deposit/' + str(d.id)]; }), "Chaque dépôt d'argent fait à cette station, le plus récent en haut.");
+      else ui.detail('Servi', U.money(bal[1]) + ' ' + cur(), RED, C.stationFills(sid).map(function (e) {
+        return [U.date(num(e.date)) + ' · ' + dash(str(e.byName)), U.money(num(e.amount)), RED, 'expense/' + str(e.id)]; }), 'Chaque plein servi par cette station, le plus récent en haut.');
+    });
     h += '<div class="row2 sous">' + (G.canDeposit() ? '<button type="button" class="btn vert" data-act="deposit">+ Dépôt</button>' : '') + '<button type="button" class="btn ghost" data-act="statement">Relevé WhatsApp</button></div></div>';
 
     var fills = C.stationFills(sid), chk = 0;

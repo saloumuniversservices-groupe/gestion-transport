@@ -408,7 +408,7 @@
 
     ctx.on('stat', function (a) {
       var k = a.getAttribute('data-arg'), L = [];
-      if (k === 'rec') { missions.forEach(function (t) { L.push([U.date(num(t.departAt)) + ' · ' + C.route(t), cash(num(t.price)), GREEN]); }); ui.detail('Recettes apportées', cash(rec), GREEN, L, 'Le prix de chaque mission, ' + lab + '.'); }
+      if (k === 'rec') { missions.forEach(function (t) { L.push([U.date(num(t.departAt)) + ' · ' + C.route(t), cash(num(t.price)), GREEN, 'trip/' + str(t.id)]); }); ui.detail('Recettes apportées', cash(rec), GREEN, L, 'Le prix de chaque mission, ' + lab + '.'); }
       else if (k === 'dep') { Object.keys(byCat).sort(function (x, y) { return byCat[y] - byCat[x]; }).forEach(function (c) { L.push([c, cash(byCat[c]), RED]); }); ui.detail('Dépenses', cash(spent), RED, L, 'Ses dépenses par catégorie, ' + lab + '.'); }
       else ui.detail('Bénéfice', cash(rec - spent), rec - spent >= 0 ? GREEN : RED, [['Recettes apportées', cash(rec), GREEN], ['Dépenses', '− ' + cash(spent), RED], ['Bénéfice', cash(rec - spent)]], 'Recettes − dépenses, ' + lab + '.');
     });

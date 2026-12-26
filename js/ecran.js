@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '10';
+  var APP_V = G.APP_V = '11';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -201,7 +201,10 @@
     return '<div class="tabs petits">' + labels.map(function (l, i) { return '<button type="button" class="tab' + (i === active ? ' on' : '') + '" data-act="' + esc(act) + '" data-arg="' + i + '">' + esc(l) + '</button>'; }).join('') + '</div>';
   };
   /* Petite case de chiffre (driverStat) */
-  ui.stat = function (label, value, color) { return '<div class="stat"><small>' + esc(label) + '</small><b' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</b></div>'; };
+  ui.stat = function (label, value, color, arg) {
+    if (arg) return '<button type="button" class="stat kpi" data-act="stat" data-arg="' + esc(arg) + '"><small>' + esc(label) + '</small><b' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</b><i>Voir le détail ›</i></button>';
+    return '<div class="stat"><small>' + esc(label) + '</small><b' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</b></div>';
+  };
 
   /* Case de chiffre qui se touche, comme dans Gestion SU : « Voir le détail › » ; la page répond avec ctx.on('stat', …) */
   ui.kpi = function (label, value, color, arg) {
@@ -211,8 +214,16 @@
   ui.detail = function (title, value, color, lines, note) {
     var h = '<div class="dt-v"' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</div>' + (note ? '<p class="small muted">' + esc(note) + '</p>' : '');
     if (typeof lines === 'string') h += lines;
-    else h += lines.length ? lines.map(function (l) { return ui.kv(l[0], l[1], { color: l[2] }); }).join('') : '<p class="muted">Rien à montrer pour l\'instant.</p>';
-    var sh = ui.sheet(title, h); sh.el.classList.add('side'); return sh;
+    else h += lines.length ? lines.map(function (l) {
+      return l[3] ? '<button type="button" class="kv dt-l" data-dgo="' + esc(l[3]) + '"><span>' + esc(l[0]) + '</span><b' + (l[2] ? ' style="color:' + l[2] + '"' : '') + '>' + esc(l[1]) + '</b></button>' : ui.kv(l[0], l[1], { color: l[2] });
+    }).join('') : '<p class="muted">Rien à montrer pour l\'instant.</p>';
+    var sh = ui.sheet(title, h); sh.el.classList.add('side');
+    /* une ligne touchée : la fenêtre se ferme d'abord (Retour), puis sa page s'ouvre ; le Retour de cette page ramène à la page d'avant */
+    sh.body.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-dgo]'); if (!b) return;
+      var to = b.getAttribute('data-dgo'); sh.after = function () { G.go(to); }; sh.close();
+    });
+    return sh;
   };
 
   /* Photo d'un reçu dans une fiche (addPhotoPicker) : réduite à 1280 px et à 380 Ko au plus, comme Photos.encode() de l'application. */

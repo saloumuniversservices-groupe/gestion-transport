@@ -390,3 +390,11 @@ a.link { display: block; text-decoration: none; }
   .sheet-bg.side .sheet { max-width: 480px; max-height: none; height: 100%; border-radius: 0; }
   [dir=rtl] .sheet-bg.side { justify-content: flex-start; }
 }
+button.stat.kpi { border: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; position: relative; overflow: hidden; }
+.cles button.stat.kpi { border: 1px solid var(--line); }
+button.stat.kpi i { color: var(--blue); }
+button.stat.kpi::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 3px; background: var(--amber); opacity: .8; }
+button.stat.kpi:hover { background: var(--blue-bg); }
+.row2 > button.stat.kpi { flex: 1; }
+button.kv.dt-l { width: 100%; background: none; border-inline: 0; border-bottom: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; }
+button.kv.dt-l:hover { background: #F9FAFB; }

@@ -2179,5 +2179,11 @@
  "Le prix de chaque voyage de ce client.": "El precio de cada viaje de este cliente.",
  "Le solde de chaque station : ce qui est déposé, moins ce qui est servi.": "El saldo de cada estación: lo depositado menos lo servido.",
  "Les dépenses de ce voyage, par catégorie.": "Los gastos de este viaje, por categoría.",
- "Le prix, moins les dépenses de ce voyage.": "El precio menos los gastos de este viaje."
+ "Le prix, moins les dépenses de ce voyage.": "El precio menos los gastos de este viaje.",
+ "Chaque dépôt d'argent fait à cette station, le plus récent en haut.": "Cada depósito hecho en esta estación, el más reciente arriba.",
+ "Chaque plein servi par cette station, le plus récent en haut.": "Cada repostaje servido por esta estación, el más reciente arriba.",
+ "Le prix de chaque voyage du mois, le plus récent en haut.": "El precio de cada viaje del mes, el más reciente arriba.",
+ "Chaque paiement reçu pendant le mois, le plus récent en haut.": "Cada pago recibido durante el mes, el más reciente arriba.",
+ "Les dépenses du mois, par catégorie.": "Los gastos del mes, por categoría.",
+ "Les recettes, moins les dépenses du mois.": "Los ingresos menos los gastos del mes."
 }

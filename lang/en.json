@@ -2179,5 +2179,11 @@
  "Le prix de chaque voyage de ce client.": "The price of each trip for this customer.",
  "Le solde de chaque station : ce qui est déposé, moins ce qui est servi.": "The balance of each station: what was deposited, minus what was served.",
  "Les dépenses de ce voyage, par catégorie.": "The expenses of this trip, by category.",
- "Le prix, moins les dépenses de ce voyage.": "The price, minus the expenses of this trip."
+ "Le prix, moins les dépenses de ce voyage.": "The price, minus the expenses of this trip.",
+ "Chaque dépôt d'argent fait à cette station, le plus récent en haut.": "Each deposit made at this station, most recent first.",
+ "Chaque plein servi par cette station, le plus récent en haut.": "Each fill-up served by this station, most recent first.",
+ "Le prix de chaque voyage du mois, le plus récent en haut.": "The price of each trip of the month, most recent first.",
+ "Chaque paiement reçu pendant le mois, le plus récent en haut.": "Each payment received during the month, most recent first.",
+ "Les dépenses du mois, par catégorie.": "The expenses of the month, by category.",
+ "Les recettes, moins les dépenses du mois.": "Revenue, minus the expenses of the month."
 }
