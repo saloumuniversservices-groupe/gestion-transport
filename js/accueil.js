@@ -110,7 +110,7 @@
     /* À faire */
     var al = C.alerts(), toVerify = C.toVerifyCount(), relance = (has('clients') || has('compta')) ? C.clientsToChase() : 0, tr = [];
     if (al.length) tr.push(ui.row({ icon: 'warning', color: '#B91C1C', title: al.length + ' à surveiller', sub: 'Documents, vidanges, carburant, contrôles', go: 'alerts' }));
-    if (has('inviter') && !is.viewer() && S.resets.length) tr.push(ui.row({ icon: 'key', color: '#B91C1C', title: S.resets.length + (S.resets.length > 1 ? ' codes oubliés' : ' code oublié'), sub: str(S.resets[0].driverName) + ' demande un nouveau code', go: 'drivers' }));
+    if (has('inviter') && !is.viewer() && S.resets.length) tr.push(ui.row({ icon: 'key', color: '#B91C1C', title: S.resets.length + (S.resets.length > 1 ? ' codes oubliés' : ' code oublié'), sub: str(S.resets[0].driverName) + ' demande un nouveau code', act: 'resets' }));
     var pb = C.pendingBons();
     if (G.canApproveBons() && pb.length) tr.push(ui.row({ icon: 'fuel', color: '#B91C1C', title: pb.length + (pb.length > 1 ? ' bons à approuver' : ' bon à approuver'), sub: str(pb[0].byName) + ' · ' + str(pb[0].stationName), act: 'bonsPending' }));
     if (toVerify > 0) tr.push(ui.row({ icon: 'receipt', color: '#92400E', title: toVerify + (toVerify > 1 ? ' reçus à vérifier' : ' reçu à vérifier'), sub: 'Saisies des chauffeurs', go: 'activity' }));

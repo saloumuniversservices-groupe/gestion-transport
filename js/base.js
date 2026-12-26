@@ -141,6 +141,7 @@
     window.addEventListener('online', function () { S.online = true; G.emit('sync'); });
     window.addEventListener('offline', function () { S.online = false; G.emit('sync'); });
     auth.onAuthStateChanged(function (u) {
+      if (holdProfile) return;   /* un compte est en train de se créer : sa fiche n'est pas encore écrite */
       if (u) { if (S.uid !== u.uid) loadProfile(u.uid); }
       else { clearSession(); G.emit('login'); }
     });
@@ -159,6 +160,55 @@
       .then(function (e) { return auth.signInWithEmailAndPassword(e, pw); });
   };
   G.resetPassword = function (email) { return auth.sendPasswordResetEmail(email); };
+
+  /* ---------- Créer une entreprise, ou entrer avec un code d'accès (showSignup, createCompany, showJoin, joinCompany de l'application) ---------- */
+  var holdProfile = false;
+  function keepLogin() { return auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function () { }); }
+  /* o : company, name, phone, email, pw, country. Le compte créé est le PDG ; 60 jours d'essai. */
+  G.signUp = function (o) {
+    holdProfile = true;
+    return keepLogin().then(function () { return auth.createUserWithEmailAndPassword(o.email, o.pw); }).then(function (r) {
+      var now = Date.now(), cRef = db.collection('companies').doc(), b = db.batch(), uid = r.user.uid;
+      b.set(cRef, { name: o.company, phone: o.phone, ownerUid: uid, createdAt: now, plan: 'essai', trialEnds: now + TRIAL_DAYS * U.DAY, country: o.country });
+      b.set(db.collection('users').doc(uid), { companyId: cRef.id, role: 'patron', name: o.name, email: o.email, phone: o.phone, driverId: '', inviteCode: '', createdAt: now });
+      return b.commit().then(function () { holdProfile = false; loadProfile(uid); }, function (err) {
+        holdProfile = false; auth.signOut();
+        throw { company: true, message: err && err.message || '' };
+      });
+    }, function (err) { holdProfile = false; throw err; });
+  };
+  /* Le code existe, n'a pas servi et n'a pas expiré : rend sa fiche, sinon null. */
+  G.inviteGet = function (code) {
+    return db.collection('invites').doc(code).get().then(function (d) {
+      if (!d || !d.exists || d.get('used') === true || num(d.get('expiresAt')) < Date.now()) return null;
+      return d.data() || {};
+    });
+  };
+  /* Un gestionnaire ou un observateur crée son accès avec le code reçu du PDG (les chauffeurs passent par l'application). */
+  G.joinWithCode = function (code, inv, name, email, pw) {
+    holdProfile = true;
+    function join(user, rejoin) {
+      var now = Date.now(), b = db.batch(), used = {}, k, cid = str(inv.companyId), role = str(inv.role);
+      for (k in inv) if (Object.prototype.hasOwnProperty.call(inv, k)) used[k] = inv[k];
+      used.used = true; used.usedBy = user.uid; used.usedAt = now; used.usedByName = name;
+      b.set(db.collection('users').doc(user.uid), { companyId: cid, role: role, driverId: str(inv.driverId), inviteCode: code, name: name, email: user.email, phone: email, createdAt: now });
+      b.set(db.collection('invites').doc(code), used);
+      b.set(db.collection('companies').doc(cid).collection('members').doc(user.uid), { name: name, role: role, driverId: str(inv.driverId), contact: user.email, joinedAt: now, revoked: false,
+        perms: role === 'gestionnaire' && U.mapOf(inv.perms) ? inv.perms : {} });
+      return b.commit().then(function () { holdProfile = false; loadProfile(user.uid); }, function (err) {
+        holdProfile = false;
+        if (!rejoin) { try { user.delete(); } catch (e) { } }
+        auth.signOut();
+        throw { refused: true, message: err && err.message || '' };
+      });
+    }
+    return keepLogin().then(function () { return auth.createUserWithEmailAndPassword(email, pw); }).then(function (r) { return join(r.user, false); }, function (err) {
+      var em = ((err && err.code || '') + ' ' + (err && err.message || '')).toLowerCase();
+      if (em.indexOf('already-in-use') < 0 && em.indexOf('already in use') < 0) { holdProfile = false; throw err; }
+      /* Compte déjà existant (accès retiré puis nouveau code) : on se reconnecte avec l'ancien mot de passe. */
+      return auth.signInWithEmailAndPassword(email, pw).then(function (r) { return join(r.user, true); }, function () { holdProfile = false; throw { exists: true }; });
+    });
+  };
   G.logout = function () { stopListeners(); clearSession(); return auth.signOut(); };
 
   function clearSession() {
@@ -378,7 +428,9 @@
      écrit au même moment). Une case retirée de la nouvelle fiche est effacée dans la base. */
   G.changes = function (old, now) {
     var up = {}, n = 0, k;
-    for (k in now) if (Object.prototype.hasOwnProperty.call(now, k) && k !== 'id' && JSON.stringify(now[k]) !== JSON.stringify(old[k])) { up[k] = now[k]; n++; }
+    /* Une case absente et une case vide (« », 0, non) se lisent pareil dans le logiciel et dans l'application : ce n'est pas un changement. */
+    function same(a, b) { return JSON.stringify(a) === JSON.stringify(b) || ((a === undefined || a === null) && (b === '' || b === 0 || b === false)); }
+    for (k in now) if (Object.prototype.hasOwnProperty.call(now, k) && k !== 'id' && !same(old[k], now[k])) { up[k] = now[k]; n++; }
     for (k in old) if (Object.prototype.hasOwnProperty.call(old, k) && k !== 'id' && !Object.prototype.hasOwnProperty.call(now, k)) { up[k] = firebase.firestore.FieldValue.delete(); n++; }
     return n ? up : null;
   };

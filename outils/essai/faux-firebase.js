@@ -32,6 +32,9 @@
   var auth = { get currentUser() { return user; }, onAuthStateChanged: function (cb) { cbs.push(cb); setTimeout(function () { cb(user); }, 30); return function () { }; },
     setPersistence: function () { return Promise.resolve(); },
     signInWithEmailAndPassword: function (e, p) { if (p !== 'bon') return Promise.reject({ code: 'auth/invalid-credential', message: 'invalid credential' }); user = { uid: 'u1', email: e }; cbs.forEach(function (cb) { cb(user); }); return Promise.resolve({ user: user }); },
+    createUserWithEmailAndPassword: function (e, p) {
+      if (e === 'pris@exemple.com') return Promise.reject({ code: 'auth/email-already-in-use', message: 'already in use' });
+      user = { uid: 'unew', email: e, delete: function () { WRITES.push(['compte effacé', e]); return Promise.resolve(); } }; cbs.forEach(function (cb) { cb(user); }); return Promise.resolve({ user: user }); },
     sendPasswordResetEmail: function () { return Promise.resolve(); },
     signOut: function () { user = null; cbs.forEach(function (cb) { cb(null); }); return Promise.resolve(); } };
   var fs = { runTransaction: function (f) { return Promise.resolve().then(function () { return f({ get: function (r) { return r.get(); }, update: function (r, v) { r.update(v); }, set: function (r, v) { r.set(v); } }); }); }, settings: function () { }, enablePersistence: function () { return Promise.resolve(); }, collection: function (n) { return new Query(n); }, batch: function () { var ops = []; return { set: function (r, v) { ops.push(function () { return r.set(v); }); }, update: function (r, v) { ops.push(function () { return r.update(v); }); }, delete: function (r) { ops.push(function () { return r.delete(); }); }, commit: function () { ops.forEach(function (o) { o(); }); return Promise.resolve(); } }; } };

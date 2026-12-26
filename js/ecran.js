@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '5';
+  var APP_V = G.APP_V = '6';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -307,12 +307,17 @@
       '<label class="check"><input type="checkbox" id="lKeep"' + (G.prefs.get('remember', '1') !== '0' ? ' checked' : '') + '><span>Se souvenir de moi</span></label>' +
       '<button type="submit" class="btn full">Se connecter</button>' +
       '<button type="button" class="link" data-act="forgot">Mot de passe oublié ?</button></form>' +
-      '<div class="small" style="color:#C7D2FE;text-align:center;padding:18px 0 0">Les chauffeurs utilisent l\'application Android Gestion Transport Pro.</div>' +
+      '<button type="button" class="btn amber full" data-act="signup">Essayer gratuitement ' + G.TRIAL_DAYS + ' jours</button>' +
+      '<div class="small" style="color:#C7D2FE;text-align:center;padding:8px 0 0">Sans carte bancaire · ' + P.AF.length + ' pays · ' + I.CODES.length + ' langues</div>' +
+      '<button type="button" class="link blanc" data-act="join">J\'ai un code d\'accès</button>' +
+      '<div class="small" style="color:#C7D2FE;text-align:center;padding:10px 0 0">Les chauffeurs utilisent l\'application Android Gestion Transport Pro.</div>' +
       '<div class="small" style="color:#C7D2FE;text-align:center;padding:6px 0 0">Version ' + esc(APP_V) + '</div>' +
       '</div></div>';
     acts = {
       lang: chooseLanguage,
       country: chooseLoginCountry,
+      signup: showSignup,
+      join: function () { showJoin(''); },
       forgot: function () {
         var raw = document.getElementById('lId').value.trim();
         if (!raw) { ui.toast("Écrivez d'abord votre e-mail."); return; }
@@ -328,6 +333,96 @@
       G.prefs.set('remember', keep ? '1' : '0');
       showBusy('Connexion…');
       G.signIn(raw, pw, keep).then(null, function (err) { showLogin(); document.getElementById('lId').value = raw; ui.alert('Connexion impossible', G.authError(err)); });
+    };
+  }
+  function authPage(inner) {
+    shellOn = false; closeSheets(); document.body.classList.remove('menu-on');
+    app.innerHTML = '<div class="auth"><div class="auth-in"><div class="auth-top"><img src="img/icon-192.png" alt=""><b>Gestion Transport Pro</b>' + langChip() + '</div>' + inner + '</div></div>';
+    window.scrollTo(0, 0);
+  }
+  function inp(id, type, hint, o) {
+    o = o || {};
+    return '<label class="field"><input class="input" id="' + id + '" type="' + type + '"' + (o.auto ? ' autocomplete="' + o.auto + '"' : ' autocomplete="off"') + (o.cap ? ' autocapitalize="' + o.cap + '"' : ' autocapitalize="none"') +
+      ' spellcheck="false" placeholder="' + esc(hint) + '" value="' + esc(o.value || '') + '"></label>';
+  }
+  function val(id) { var e = document.getElementById(id); return e ? e.value : ''; }
+  /* Créer mon entreprise (showSignup) : le pays d'abord, il fixe la monnaie et les exemples */
+  function showSignup(keep) {
+    keep = keep || {};
+    var c = P.byFrenchName(G.loginCountry()) || P.get('SN');
+    authPage('<form class="card" id="fSign" autocomplete="on"><h2>Créer mon entreprise</h2>' +
+      '<div class="small muted" style="padding:0 0 10px">Vous serez le PDG du compte : vous invitez votre équipe et gardez le contrôle. ' + G.TRIAL_DAYS + " jours d'essai gratuit.</div>" +
+      '<div class="field"><span>Pays de l\'entreprise</span><button type="button" class="choisir" data-act="signCountry" data-notr>' + P.flag(c[0]) + '  ' + esc(P.name(c)) + '</button></div>' +
+      inp('sCo', 'text', "Nom de l'entreprise", { cap: 'words', value: keep.company, auto: 'organization' }) + inp('sName', 'text', 'Votre nom complet', { cap: 'words', value: keep.name, auto: 'name' }) +
+      inp('sTel', 'tel', 'Téléphone', { value: keep.phone, auto: 'tel' }) + inp('sMail', 'email', 'Adresse e-mail', { value: keep.email, auto: 'username' }) +
+      inp('sPw', 'password', 'Mot de passe (8 caractères minimum)', { auto: 'new-password' }) +
+      '<button type="submit" class="btn full">Créer le compte</button></form>' +
+      '<button type="button" class="btn sombre full" data-act="login">J\'ai déjà un compte</button>');
+    function read() { return { company: val('sCo').trim(), name: val('sName').trim(), phone: val('sTel').trim(), email: val('sMail').trim() }; }
+    acts = { lang: chooseLanguage, login: showLogin,
+      signCountry: function () {
+        var k = read();
+        G.pickAfricaCountry("Pays de l'entreprise", G.loginCountry(), function (v) { G.prefs.set('login_country', v); showSignup(k); });
+      } };
+    document.getElementById('fSign').onsubmit = function (e) {
+      e.preventDefault();
+      var o = read(), pw = val('sPw');
+      if (o.company === '' || o.name === '' || o.email.indexOf('@') < 0) { ui.toast("Remplissez l'entreprise, le nom et l'e-mail."); return; }
+      if (pw.length < 8) { ui.toast('Le mot de passe doit avoir au moins 8 caractères.'); return; }
+      o.pw = pw; o.country = G.loginCountry();
+      showBusy('Création du compte…');
+      G.signUp(o).then(null, function (err) {
+        if (err && err.company) { showLogin(); ui.alert('Erreur', "Le compte a été créé mais l'entreprise n'a pas pu être enregistrée.\n\n" + err.message); return; }
+        showSignup(o); ui.alert('Inscription impossible', G.authError(err));
+      });
+    };
+  }
+  /* Entrer avec le code d'accès donné par le PDG (showJoin) */
+  function showJoin(code0) {
+    authPage('<form class="card" id="fJoin"><h2>Code d\'accès</h2><div class="small muted" style="padding:0 0 10px">Écrivez le code reçu de votre PDG (8 caractères).</div>' +
+      inp('jCode', 'text', 'Ex. K7PM-3XQA', { cap: 'characters', value: code0 }) +
+      '<button type="button" class="btn amber full" data-act="paste">Coller le code</button><button type="submit" class="btn full sous">Vérifier le code</button></form>' +
+      '<button type="button" class="btn sombre full" data-act="login">Retour</button>');
+    var box = document.getElementById('jCode');
+    /* On peut coller tout le message WhatsApp : seul le code est gardé. */
+    box.oninput = function () { if (box.value.length <= 12) return; var k = G.extractInviteCode(box.value); if (k) box.value = G.fmtCode(k); };
+    acts = { lang: chooseLanguage, login: showLogin,
+      paste: function () {
+        var none = function () { ui.alert('Aucun code trouvé', 'Dans WhatsApp, appuyez longuement sur le message du code, touchez Copier, puis revenez toucher « Coller le code ».'); };
+        if (!navigator.clipboard || !navigator.clipboard.readText) { none(); return; }
+        navigator.clipboard.readText().then(function (t) { var k = G.extractInviteCode(t); if (!k) { none(); return; } box.value = G.fmtCode(k); }, none);
+      } };
+    document.getElementById('fJoin').onsubmit = function (e) {
+      e.preventDefault();
+      var k0 = G.extractInviteCode(box.value), c = k0 || box.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (c.length !== 8) { ui.toast('Le code a 8 caractères.'); return; }
+      showBusy('Vérification du code…');
+      G.inviteGet(c).then(function (inv) {
+        if (!inv) { showJoin(G.fmtCode(c)); ui.alert('Code invalide', "Ce code n'existe pas, a déjà servi ou a expiré. Demandez un nouveau code à votre PDG."); return; }
+        if (str(inv.role) === 'chauffeur') { showLogin(); ui.alert('Code de chauffeur', "Ce code est celui d'un chauffeur : il s'utilise dans l'application Android Gestion Transport Pro, avec « J'ai un code d'accès »."); return; }
+        showJoinAccount(c, inv, {});
+      }, function (err) { showJoin(G.fmtCode(c)); ui.alert('Erreur', 'Vérifiez la connexion Internet.\n\n' + (err && err.message || '')); });
+    };
+  }
+  function showJoinAccount(code, inv, keep) {
+    authPage('<form class="card" id="fAcc" autocomplete="on"><h2 data-notr>' + esc(str(inv.companyName)) + '</h2><div class="small fort" style="color:#047857;padding:0 0 10px">' + esc('Accès ' + G.roleLabel(str(inv.role))) + '</div>' +
+      '<div class="field"><span>Nom</span></div>' + inp('aName', 'text', 'Votre nom complet', { cap: 'words', value: keep.name, auto: 'name' }) +
+      '<div class="field"><span>E-mail</span></div>' + inp('aMail', 'email', 'Votre adresse e-mail', { value: keep.email, auto: 'username' }) +
+      '<div class="field"><span>Mot de passe</span></div>' + inp('aPw', 'password', 'Mot de passe (8 caractères minimum)', { auto: 'new-password' }) +
+      '<button type="submit" class="btn full">Créer mon accès</button></form><button type="button" class="btn sombre full" data-act="login">Retour</button>');
+    acts = { lang: chooseLanguage, login: showLogin };
+    document.getElementById('fAcc').onsubmit = function (e) {
+      e.preventDefault();
+      var n = val('aName').trim(), email = val('aMail').trim(), pw = val('aPw');
+      if (n === '' || email.indexOf('@') < 0) { ui.toast('Remplissez tous les champs.'); return; }
+      if (pw.length < 8) { ui.toast('Le mot de passe doit avoir 8 caractères.'); return; }
+      showBusy("Création de l'accès…");
+      G.joinWithCode(code, inv, n, email, pw).then(null, function (err) {
+        if (err && err.refused) { showLogin(); ui.alert('Accès refusé', "Le code n'est plus valable. Demandez un nouveau code.\n\n" + err.message); return; }
+        showJoinAccount(code, inv, { name: n, email: email });
+        if (err && err.exists) ui.alert('Compte déjà existant', "Cette adresse a déjà un compte. Écrivez l'ancien mot de passe.");
+        else ui.alert('Impossible', G.authError(err));
+      });
     };
   }
   function chooseLoginCountry() {
@@ -441,6 +536,7 @@
       case 'trash': return 'Finances › Saisies annulées';
       case 'access': return 'Entreprise › ' + (G.is.owner() ? 'Équipe et accès' : 'Sécurité');
       case 'audit': return 'Entreprise › Historique des actions';
+      case 'settings': return "Entreprise › Infos de l'entreprise";
       default: return null;
     }
   }
@@ -545,7 +641,10 @@
         ui.row({ icon: 'send', title: S.email.indexOf(G.PHONE_DOMAIN) > 0 ? '+' + S.email.replace(G.PHONE_DOMAIN, '') : S.email, sub: 'Identifiant de connexion' }) +
         ui.row({ icon: 'truck', title: S.companyName || '—', sub: G.country() + ' · ' + G.cur() }) + '</div>' +
         (S.role === 'gestionnaire' ? '<p class="small muted">Vos tâches : ' + esc(G.permSummary(S.myMember.perms)) + '</p>' : '') +
-        '<div class="row2"><button type="button" class="btn ghost" data-x="lang">Langue</button><button type="button" class="btn" data-x="out">Se déconnecter</button></div>');
+        '<p class="small muted">Version ' + esc(APP_V) + '</p>' +
+        '<div class="row2"><button type="button" class="btn ghost" data-x="lang">Langue</button><button type="button" class="btn" data-x="out">Se déconnecter</button></div>' +
+        '<button type="button" class="link" data-x="reload">Tout recharger</button>');
+      sh.body.querySelector('[data-x=reload]').onclick = function () { location.reload(); };
       sh.body.querySelector('[data-x=lang]').onclick = function () { sh.close(); setTimeout(chooseLanguage, 50); };
       sh.body.querySelector('[data-x=out]').onclick = function () { sh.close(); setTimeout(function () { G.logout(); }, 50); };
     }

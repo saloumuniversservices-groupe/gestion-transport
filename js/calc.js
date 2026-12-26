@@ -303,6 +303,40 @@
   C.vtypeName = function (key) { for (var i = 0; i < C.VTYPES.length; i++) if (C.VTYPES[i][0] === key) return C.VTYPES[i][1]; return C.VTYPES[0][1]; };
   C.vtypeLabel = function (t) { return C.vtypeName(C.vtypeOf(t)); };
   /* Le chargement d'un minibus se saisit comme celui d'un bus (passagers). */
+  /* Activité de l'entreprise : elle fixe les types de véhicule proposés (ACTIVITIES, allowedVTypes) */
+  C.ACTIVITIES = [['les2', 'Marchandises et voyageurs'], ['marchandises', 'Marchandises'], ['voyageurs', 'Voyageurs']];
+  C.activity = function () { var a = str(S.company.activity); return a === '' ? 'les2' : a; };
+  C.passengersOnly = function () { return C.activity() === 'voyageurs'; };
+  C.allowedVTypes = function () {
+    var a = C.activity();
+    return C.VTYPES.filter(function (v) { return a === 'les2' || v[2] === 'B' || (a === 'marchandises' && v[2] === 'M') || (a === 'voyageurs' && v[2] === 'V'); });
+  };
+  C.plateKey = function (p) { return String(p == null ? '' : p).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  /* Premier problème à signaler pour un véhicule, sinon null (truckProblem) */
+  C.truckProblem = function (t) {
+    var ie = num(t.insuranceEnd), ve = num(t.inspectionEnd);
+    if (ie > 0 && U.daysUntil(ie) < 0) return 'Assurance expirée';
+    if (ve > 0 && U.daysUntil(ve) < 0) return 'Visite technique expirée';
+    var km = C.truckKm(t), last = C.lastOilKm(str(t.id)), ev = C.oilEvery(t);
+    if (ev > 0 && last > 0 && km > 0 && last + ev - km <= 0) return 'Vidange dépassée';
+    if (ie > 0 && U.daysUntil(ie) <= 7) return 'Assurance à renouveler';
+    if (ve > 0 && U.daysUntil(ve) <= 7) return 'Visite technique à refaire';
+    if (ev > 0 && last > 0 && km > 0 && last + ev - km <= 1000) return 'Vidange bientôt';
+    return null;
+  };
+  /* Mission en cours d'un chauffeur (currentTripOf) */
+  C.currentTripOf = function (driverId) {
+    var cur = null;
+    S.trips.forEach(function (t) {
+      if (str(t.driverId) === driverId && str(t.status) === 'en_cours' && !G.isCancelled(t) && (!cur || num(t.departAt) > num(cur.departAt))) cur = t;
+    });
+    return cur;
+  };
+  C.expenseOfDriver = function (e, driverId) {
+    if (str(e.driverId) === driverId) return true;
+    var t = U.find(S.trips, str(e.tripId));
+    return !!t && str(t.driverId) === driverId;
+  };
   C.loadKind = function (vt) { return vt === 'minibus' ? 'voyageurs' : vt; };
   C.vtypeIcon = function (key) { return key === 'voyageurs' || key === 'minibus' ? 'bus' : key === 'livraison' ? 'van' : 'truck'; };
   /* Résumé lisible du chargement (affiché partout : voyage, facture, bon de livraison). */

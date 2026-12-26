@@ -254,6 +254,27 @@ label.btn { display: inline-flex; align-items: center; justify-content: center; 
 .item .etat { display: block; margin-top: 6px; }
 .item .grow .etat .pill { display: inline-block; }
 .btn.orange { background: var(--orange); }
+/* Flotte et équipe */
+.btn.sombre { background: rgba(255, 255, 255, .12); color: #fff; margin-top: 10px; }
+.auth .btn.amber { margin-top: 14px; }
+.link.blanc { display: block; width: 100%; text-align: center; color: #fff; font-weight: 700; padding: 14px 0 4px; }
+.auth .field > span { font-size: 13px; color: var(--grey); }
+.gros-code { margin: 10px 0; padding: 14px 8px; border-radius: 14px; background: var(--blue-bg); color: var(--blue); font: 700 32px/1.2 ui-monospace, Menlo, Consolas, monospace; text-align: center; letter-spacing: 2px; overflow-wrap: anywhere; }
+.tete .tabs.petits { margin: 8px 0 10px; }
+.tete .tabs.petits .tab { flex: 1; background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .33); color: #E5E7EB; }
+.tete .tabs.petits .tab.on { background: var(--amber); border-color: var(--amber); color: var(--ink); }
+.tete .pale { color: #C7D2FE; }
+.tete .stats.deux { grid-template-columns: repeat(2, 1fr); }
+h4.titre { margin: 14px 4px 8px; font-size: 15px; }
+.list .jour { padding: 12px 0 2px; font-size: 13px; font-weight: 700; color: var(--grey); }
+.logo-co { display: block; max-height: 90px; max-width: 60%; margin: 0 0 8px; border-radius: 8px; }
+.qr-co, .img-prev { display: block; max-height: 140px; max-width: 100%; margin: 8px 0; border-radius: 8px; }
+.input.pm-v { margin: 0 0 8px; }
+.item .grow .neg.fort { color: var(--red); font-weight: 700; }
+.sec h3 .link { margin-inline-start: auto; }
+.card > .link, .sec > .link { display: block; }
+.item .grow span span, .item .grow b span, .item .nu span span, .item .nu b span { display: inline; }
+.item .grow b span, .item .nu b span { font: inherit; color: inherit; }
 .card > .kv:first-child { border-top: 0; }
 .item .nu span.neg { color: var(--red); font-weight: 700; }
 .item.annule b.barree { text-decoration: line-through; color: var(--grey); }

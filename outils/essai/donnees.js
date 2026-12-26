@@ -62,6 +62,28 @@
   F[C + 'payments'].p8 = { clientId: 'k3', clientName: 'Lagos Cement Ltd', tripId: 'v8', amount: 500000, method: 'Virement bancaire', note: 'TRX 88213', date: now - 5 * H, createdAt: now - 5 * H, byName: 'Mamadou Sarr', updatedAt: now };
   F[C + 'counters'] = { 'FAC-2026': { n: 8, updatedAt: now }, 'AV-2026': { n: 1, updatedAt: now } };
   F[C + 'staff'] = {}; F[C + 'payroll'] = { y1: { kind: 'salaire', amount: 90000, date: now - 2 * D } };
-  F['invites'] = {}; F['logins'] = {}; F['resets'] = {};
+  /* Partie 5 : équipe, accès des chauffeurs, codes en attente, code oublié, historique */
+  var M = F[C + 'members'];
+  M.u1.contact = 'sarr@exemple.com'; M.u1.joinedAt = now - 300 * D;
+  M.u2.contact = 'awa@exemple.com'; M.u2.joinedAt = now - 120 * D;
+  M.u3.contact = '771234567'; M.u3.joinedAt = now - 90 * D; M.u3.driverId = 'd1';
+  M.u4 = { name: 'Cheikh Ba', role: 'chauffeur', driverId: 'd3', contact: '765554433', joinedAt: now - 200 * D, revoked: true, revokedAt: now - 20 * D, revokedBy: 'Mamadou Sarr' };
+  M.u5 = { name: 'Fatou Sow', role: 'lecteur', contact: 'fatou@exemple.com', joinedAt: now - 30 * D, revoked: false, perms: {} };
+  F[C + 'drivers'].d2.accessState = 'code'; F[C + 'drivers'].d2.accessCode = 'K7PM3XQA';
+  F[C + 'drivers'].d3 = { name: 'Cheikh Ba', phone: '765554433', licenseNo: 'B-778812', licenseEnd: now - 3 * D, accessState: 'retire' };
+  F[C + 'drivers'].d4 = { name: 'Abdou Ndiaye', phone: '702223344', licenseEnd: 0 };
+  F['invites'] = {
+    K7PM3XQA: { companyId: cid, companyName: 'Transports Sarr & Frères', role: 'chauffeur', driverId: 'd2', driverName: 'Modou Ndiaye', driverPhone: '781112233', used: false, createdBy: 'u1', createdAt: now - 2 * D, expiresAt: now + 5 * D, perms: {} },
+    GEST2345: { companyId: cid, companyName: 'Transports Sarr & Frères', role: 'gestionnaire', driverId: '', driverName: '', driverPhone: '', used: false, createdBy: 'u1', createdAt: now - 1 * D, expiresAt: now + 6 * D, perms: { voyages: true, clients: true } },
+    VXUX9999: { companyId: cid, companyName: 'Transports Sarr & Frères', role: 'lecteur', driverId: '', used: true, createdBy: 'u1', createdAt: now - 40 * D, expiresAt: now - 33 * D, perms: {} } };
+  F['logins'] = {};
+  F['resets'] = { '221771234567': { phone: '221771234567', status: 'demande', createdAt: now - 2 * H } };
+  F[C + 'audit'] = {
+    a1: { at: now - 1 * H, byUid: 'u1', byName: 'Mamadou Sarr', role: 'patron', action: 'Paiement reçu', detail: '200 000 FCFA · Wave · Dakar – Tambacounda' },
+    a2: { at: now - 3 * H, byUid: 'u2', byName: 'Awa Diop', role: 'gestionnaire', action: 'Voyage créé', detail: 'Dakar – Tambacounda' },
+    a3: { at: now - 1 * D - 2 * H, byUid: 'u1', byName: 'Mamadou Sarr', role: 'patron', action: 'Dépense supprimée', detail: 'Péage · 3 000 FCFA · motif : Doublon (saisi deux fois)' },
+    a4: { at: now - 1 * D - 5 * H, byUid: 'u1', byName: 'Mamadou Sarr', role: 'patron', action: 'Accès retiré', detail: 'Cheikh Ba (Chauffeur)' },
+    a5: { at: now - 12 * D, byUid: 'u2', byName: 'Awa Diop', role: 'gestionnaire', action: 'Véhicule modifié', detail: 'DK-5678-CD' },
+    a6: { at: now - 45 * D, byUid: 'u1', byName: 'Mamadou Sarr', role: 'patron', action: 'Facture validée', detail: 'FAC-2026-0007 · Kaolack – Tambacounda' } };
   window.FAUX = F;
 })();

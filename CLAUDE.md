@@ -125,15 +125,37 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
     (son coin penché touchait la ligne du montant en lettres) ; dans le relevé, le titre « Reçus des dépôts » passe à la page suivante avec sa première photo ;
     l'en-tête d'un PDF garde l'entreprise à gauche et le titre à droite dans toutes les langues (`textAt` avec `'l'` / `'r'` : en arabe, les deux se croisaient).
     Le reste d'un PDF en arabe est comme l'application : chaque ligne arabe part de la droite de sa case, la page n'est pas retournée.
-- **Laissé pour les parties suivantes, avec leur branchement déjà prêt** : « + Dépense » de la Comptabilité (`GTP.common.expenseNew` : partie 6),
-  « + Vidange » de la fiche d'un véhicule (`GTP.editExpense(null, null, 'Vidange', id du véhicule)` : partie 5) ; « Configurer vos moyens de paiement »
-  de la page d'une facture (`GTP.editPayMethods(pays)` : partie 5, sinon la page Paramètres) ; fiches `truck`, `driverView` (partie 5) ; recherche du haut,
-  et les phrases propres au logiciel à ajouter aux 4 dictionnaires (partie 6).
+- **5) Flotte et équipe (v6)** :
+  - `js/flotte.js` : écrans `trucks` (filtres Tous / Disponibles / En route / Au garage, premier problème du véhicule : `calc.truckProblem`), `truck`
+    (état, papiers, vidange, « + Vidange », « + Pneus / réparation », bilan du mois, derniers voyages et entretiens), `drivers`, `driverView` (chiffres de
+    la période `GTP.tabs.period`, permis, accès, missions, saisies hors mission). `GTP.editTruck`, `GTP.editDriver` (« Supprimer » = `GTP.softDelete` :
+    `deleted`, rien n'est effacé). **Accès d'un chauffeur, un seul code à la fois** : `GTP.accessState(chauffeur)` (« actif », « code », « retire », « »),
+    `GTP.createInvite(rôle, chauffeur, tâches, durée)` (écrit `invites/{code}` et, pour un chauffeur, `accessState: 'code'`, `accessCode`, `accessAt` dans le
+    même lot ; **ces écritures-là n'ont pas `updatedAt`**, comme l'application : les règles n'acceptent que ces cases), `GTP.showCodeDialog`, retirer un accès
+    (`members.revoked` + `drivers.accessState: 'retire'`), `GTP.cancelCode` (le seul vrai effacement : `invites/{code}`), code secret oublié
+    (`GTP.openResets` : nouveau code de 24 heures, ou refus). Le code d'un chauffeur s'utilise dans l'application Android.
+  - `js/equipe.js` : écrans `access` (Équipe et accès : « + Gestionnaire » avec ses tâches, « + Chauffeur », « + Observateur », fiche d'un membre, retirer ou
+    rétablir un accès, changer les tâches, codes en attente), `audit` (les 300 dernières actions, relues au plus une fois par minute : le plan gratuit de
+    Firebase compte les lectures), `settings` (Infos de l'entreprise : une page, « Modifier » ouvre la fiche ; dans l'application c'est seulement une fenêtre),
+    `GTP.editSettings` (logo réduit à 400 px et 90 Ko), `GTP.editPayMethods(pays)` (QR réduit à 600 px et 120 Ko), `GTP.pickAfricaCountry`.
+    Ces deux fiches écrivent seulement les cases que les règles permettent au PDG.
+  - **Page de connexion** (`js/ecran.js`, `js/base.js`) : « Essayer gratuitement 60 jours » = créer une entreprise (`GTP.signUp` : compte, puis `companies`
+    et `users` dans un lot, `plan: 'essai'`) ; « J'ai un code d'accès » = un gestionnaire ou un observateur crée son accès (`GTP.inviteGet`,
+    `GTP.joinWithCode` : `users`, `invites` marqué `used`, `members`) ; un code de chauffeur est renvoyé vers l'application. Pendant qu'un compte se crée,
+    `holdProfile` empêche de charger une fiche pas encore écrite. Le message d'un code pour un gestionnaire ou un observateur a une ligne de plus : l'adresse du logiciel.
+  - `GTP.changes()` ne compte plus une case absente devenue vide (« », 0, non) comme un changement.
+  - **Pas repris, voulu** : le verrouillage par empreinte (un navigateur ne sait pas), `migrateDriverAccess()` et la remise à « retire » d'une demande de code
+    oublié d'un chauffeur déjà retiré (écritures faites toutes seules en ouvrant une page : laissées à l'application), « Supprimer mon compte » (dans l'application).
+    Le salaire du mois sur la fiche d'un chauffeur arrive avec la partie 6.
+  - **À corriger aussi dans l'application** : la pastille « Permis expirée » (le logiciel écrit « Permis expiré ») ; « Bonjour , » dans le message d'un code
+    sans chauffeur (le logiciel écrit « Bonjour, »).
+- **Laissé pour la partie 6, avec le branchement déjà prêt** : « + Dépense » de la Comptabilité (`GTP.common.expenseNew`) ; Comptabilité, salaires, clôture
+  du mois (`closedUntil`), Saisies annulées, Guide, À propos, recherche du haut, et les phrases propres au logiciel à ajouter aux 4 dictionnaires.
 - Une modification de voyage, de dépense, de client ou de paiement n'envoie que les cases changées (`GTP.changes(avant, après)`, pour ne pas écraser ce que
   le chauffeur envoie au même moment) ; une création écrit la fiche entière, comme `save()` de l'application.
 - Essais : `outils/essai/essai.js` : `file` choisit une photo (`outils/essai/recu.jpg`, un faux reçu), `wa: 1` lit le message préparé pour WhatsApp au lieu
   de l'ouvrir, `pdf: 'nom'` garde le PDF fabriqué dans `/tmp/gtp-vues/nom.pdf` (à regarder avec `pdftoppm -png`) ; la fausse base sait faire `runTransaction`.
-  Toute la suite prend environ 3 minutes.
+  Toute la suite (176 essais) prend environ 5 minutes.
 
 ## La base (Firestore), comme l'application l'utilise
 - `users/{uid}` : `companyId`, `role` (`patron` = PDG, `gestionnaire`, `lecteur` = observateur, `chauffeur`), `name`, `driverId`.
