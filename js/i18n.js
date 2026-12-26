@@ -112,6 +112,9 @@
     if (!known(l) || l === 'fr' || l === I.lang || others[l]) return Promise.resolve();
     return fetchDict(l).then(function (d) { others[l] = d; }, function () { });
   };
+  /* Vrai quand cette langue est déjà là : on peut traduire tout de suite, sans attendre (un message WhatsApp s'ouvre pendant le geste). */
+  I.ready = function (l) { return !known(l) || l === 'fr' || l === I.lang || !!others[l]; };
+  I.withLang = function (l, f) { if (I.ready(l)) f(); else I.need(l).then(f); };
   function applyDir() {
     var h = document.documentElement;
     h.lang = I.lang; h.dir = I.isRtl() ? 'rtl' : 'ltr';

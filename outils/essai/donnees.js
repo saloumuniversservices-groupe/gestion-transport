@@ -25,9 +25,9 @@
     e4: { category: 'Vidange', amount: 35000, date: now - 40 * D, truckId: 't1', odometer: 111500, byRole: 'patron', createdAt: now - 40 * D, updatedAt: now },
     e5: { category: 'Réparation', amount: 80000, date: now - 36 * D, truckId: 't2', byRole: 'patron', createdAt: now - 36 * D, updatedAt: now }
   };
-  F[C + 'payments'] = { p6: { clientId: 'k1', tripId: 'v6', amount: 380000, method: 'Virement bancaire', date: now - 8 * D, updatedAt: now }, p7: { clientId: 'k2', tripId: 'v7', amount: 150000, method: 'Espèces', date: now - 49 * D, updatedAt: now }, p1: { clientId: 'k2', tripId: 'v2', amount: 100000, date: now - 2 * D, updatedAt: now } };
+  F[C + 'payments'] = { p6: { clientId: 'k1', tripId: 'v6', amount: 380000, method: 'Virement bancaire', date: now - 8 * D, updatedAt: now }, p7: { clientId: 'k2', tripId: 'v7', amount: 150000, method: 'Espèces', date: now - 49 * D, updatedAt: now }, p1: { clientId: 'k2', clientName: 'SENICO', tripId: 'v2', amount: 100000, method: 'Wave', note: '', date: now - 2 * D, updatedAt: now } };
   F[C + 'trips/v1/track'] = { a: { at: 1, lat: 14.69, lng: -17.44 }, b: { at: 2, lat: 14.79, lng: -16.93 }, c: { at: 3, lat: 14.14, lng: -16.07 } };
-  F[C + 'trips'].v6 = { from: 'Kaolack', to: 'Tambacounda', status: 'termine', locked: true, lockedAt: now - 9 * D, lockedBy: 'Mamadou Sarr', arrivedAt: now - 9 * D, departAt: now - 10 * D, price: 380000, truckId: 't1', truckPlate: 'DK-1234-AB', driverId: 'd1', driverName: 'Ibou Fall', clientId: 'k1', client: 'Ciments du Sahel', invoiceNo: 'F-2026-0007', invoiceAt: now - 9 * D, updatedAt: now };
+  F[C + 'trips'].v6 = { from: 'Kaolack', to: 'Tambacounda', status: 'termine', locked: true, lockedAt: now - 9 * D, lockedBy: 'Mamadou Sarr', arrivedAt: now - 9 * D, departAt: now - 10 * D, price: 380000, truckId: 't1', truckPlate: 'DK-1234-AB', driverId: 'd1', driverName: 'Ibou Fall', clientId: 'k1', client: 'Ciments du Sahel', invoiceNo: 'FAC-2026-0007', invoiceAt: now - 9 * D, updatedAt: now };
   F[C + 'trips'].v7 = { from: 'Dakar', to: 'Louga', status: 'termine', archived: true, departAt: now - 50 * D, price: 150000, truckPlate: 'DK-5678-CD', driverName: 'Modou Ndiaye', client: 'SENICO', clientId: 'k2', updatedAt: now };
   F[C + 'trips'].v5 = { from: 'Dakar', to: 'Mbour', status: 'annule', statusBefore: 'en_cours', cancelled: true, cancelledAt: now - 2 * D, cancelledBy: 'Mamadou Sarr (PDG)', cancelReason: 'Saisie de test', departAt: now - 2 * D, price: 90000, updatedAt: now };
   var IMG = window.FAUX_IMG || '';
@@ -49,6 +49,18 @@
     b4: { status: 'approuve', byName: 'Modou Ndiaye', stationId: 's1', stationName: 'Total Kaolack', truckPlate: 'DK-5678-CD', code: '771240', amount: 120000, price: 755, payMode: 'station', decidedByName: 'Mamadou Sarr', decidedAt: now - 20 * 60000, createdAt: now - 25 * 60000, updatedAt: now - 20 * 60000 },
     b5: { status: 'refuse', byName: 'Ibou Fall', stationId: 's1', stationName: 'Total Kaolack', reason: 'plein déjà fait ce matin', decidedByName: 'Awa Diop', decidedAt: now - 2 * D, createdAt: now - 2 * D, updatedAt: now - 2 * D },
     b6: { status: 'annule', byName: 'Ibou Fall', stationName: 'Shell Tamba', createdAt: now - 4 * D, updatedAt: now - 4 * D } };
+  /* Partie 4 : coordonnées de l'entreprise, moyens de paiement, client de l'étranger, facture pas encore fermée, avoir, compteur */
+  var co = F['companies'].c1;
+  co.address = 'Km 4, route de Rufisque, Dakar'; co.phone = '33 800 11 22'; co.email = 'contact@sarr-transport.sn'; co.ninea = '004512345 2G3'; co.rccm = 'SN DKR 2019 B 1234'; co.logo = window.FAUX_LOGO || '';
+  co.payMethods = [{ name: 'Wave', value: '77 123 45 67', on: true }, { name: 'Orange Money', value: '77 123 45 67', on: true }, { name: 'Virement bancaire', value: '', on: false }];
+  F[C + 'clients'].k1.address = 'Zone industrielle, Rufisque'; F[C + 'clients'].k1.ninea = '0012345 2B1';
+  F[C + 'clients'].k3 = { name: 'Lagos Cement Ltd', phone: '+2348031234567', address: 'Apapa, Lagos', country: 'NG', lang: 'en', langManual: false, updatedAt: now };
+  if (window.FAUX_LANGUE) { F[C + 'clients'].k3.lang = window.FAUX_LANGUE; F[C + 'clients'].k3.langManual = true; }
+  F[C + 'trips'].v2.invoiceNo = 'FAC-2026-0008'; F[C + 'trips'].v2.invoiceAt = now - 2 * D;
+  F[C + 'trips'].v3.avoirs = [{ invoiceNo: 'FAC-2026-0003', invoiceAt: now - 34 * D, avoirNo: 'AV-2026-0001', amount: 300000, reason: 'Erreur de montant', at: now - 30 * D, by: 'Mamadou Sarr' }];
+  F[C + 'trips'].v8 = { from: 'Dakar', to: 'Lagos', status: 'en_cours', departAt: now - 6 * H, price: 1850000, truckId: 't2', truckPlate: 'DK-5678-CD', driverId: 'd2', driverName: 'Modou Ndiaye', clientId: 'k3', client: 'Lagos Cement Ltd', cargo: 'Ciment · 40 t', loadType: 'porteur', updatedAt: now };
+  F[C + 'payments'].p8 = { clientId: 'k3', clientName: 'Lagos Cement Ltd', tripId: 'v8', amount: 500000, method: 'Virement bancaire', note: 'TRX 88213', date: now - 5 * H, createdAt: now - 5 * H, byName: 'Mamadou Sarr', updatedAt: now };
+  F[C + 'counters'] = { 'FAC-2026': { n: 8, updatedAt: now }, 'AV-2026': { n: 1, updatedAt: now } };
   F[C + 'staff'] = {}; F[C + 'payroll'] = { y1: { kind: 'salaire', amount: 90000, date: now - 2 * D } };
   F['invites'] = {}; F['logins'] = {}; F['resets'] = {};
   window.FAUX = F;

@@ -129,6 +129,18 @@
     if (pid === '') { G.waText(phone, fillText(e, false)); mark(); return; }
     G.sharePhoto(pid, 'Plein-' + str(e.bonCode).replace(/[^0-9A-Za-z]/g, '') + '-' + id.substring(0, 5) + '.jpg', fillText(e, true), fillText(e, false), phone).then(function (ok) { if (ok) mark(); });
   }
+  /* Le même contrôle en PDF, avec la photo du reçu et celle de la pompe côte à côte (sendFillPdf) */
+  function sendFillPdf(e) {
+    var st = find(S.stations, str(e.stationId));
+    ui.toast('Préparation du PDF…');
+    G.docs.fillPdf(e).then(function (r) {
+      G.pdfLast = r;
+      G.sharePdf(r.blob, r.name, fillText(e, true), "Vérification d'un plein", st ? str(st.phone) : '', function () {
+        G.col('expenses').doc(str(e.id)).update({ stationSentAt: Date.now(), updatedAt: Date.now() }).catch(function () { });
+        G.audit('Plein envoyé à la station', str(e.stationName) + ' · bon ' + str(e.bonCode) + ' · ' + U.money(num(e.amount)) + ' ' + cur());
+      });
+    }, function (err) { ui.alert('PDF impossible', String(err && err.message || err)); });
+  }
   /* Points à vérifier, photo de la pompe, compte station (addStationDetails) */
   function stationDetails(e) {
     var sid = str(e.stationId), flags = flagsOf(e), h = '';
@@ -187,7 +199,9 @@
     ctx.on('unverify', function () { verify(e, false); });
     ctx.on('edit', function () { editExpense(e, str(e.tripId), cat); });
     ctx.on('cancel', function () { cancelExpense(e); });
-    ctx.on('sendFill', function () { sendFill(e); });
+    ctx.on('sendFill', function () {
+      ui.choose('Envoyer à la station', [{ label: 'Photo + message (WhatsApp)', value: 0 }, { label: 'PDF avec les photos', value: 1 }], function (w) { if (w === 0) sendFill(e); else sendFillPdf(e); });
+    });
     return h;
   };
 

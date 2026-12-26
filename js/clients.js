@@ -1,0 +1,436 @@
+/* Gestion Transport Pro — Clients, créances, paiements et factures.
+   Repris de MainActivity.java (renderClients, renderInvoices, renderClient, renderInvoice, editClient, editPayment, attachClient,
+   remindClient, requestPayment, validateInvoice, avoirInvoice, shareInvoice…), avec les mêmes mots et les mêmes cases.
+   Une facture validée reçoit son numéro dans counters/FAC-<année> (lu et écrit d'un seul geste) ; elle ne s'efface pas : elle s'annule par un avoir. */
+(function () {
+  'use strict';
+  var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, C = G.calc, ui = G.ui, PAYS = window.GTP_PAYS, D = G.docs;
+  var esc = U.esc, str = U.str, num = U.num, find = U.find, dash = U.dash;
+  var BLUE = '#1E3A8A', BLUE_BG = '#EFF6FF', GREEN = '#047857', GREEN_BG = '#ECFDF5', RED = '#B91C1C', RED_BG = '#FEE2E2', ORANGE = '#92400E', GREY = '#4B5563', INK = '#111827', DGREEN = '#065F46';
+  function cur() { return G.cur(); }
+  function cash(v) { return U.money(v) + ' ' + cur(); }
+  function plain(s) { return String(s).replace(/\u00a0/g, ' '); }
+  function copyOf(m) { var o = {}, k; for (k in m) if (Object.prototype.hasOwnProperty.call(m, k) && k !== 'id') o[k] = m[k]; return o; }
+  function canWrite() { return G.has('clients') && !G.is.viewer(); }
+  function needOnline(what) {
+    if (navigator.onLine !== false) return true;
+    ui.alert('Pas de réseau', what + " a besoin d'Internet. Réessayez quand le réseau revient.");
+    return false;
+  }
+  function canCancelPayment(p) { return !G.is.viewer() && !C.isClosed(num(p.date)) && G.has('clients') && G.has('supprimer'); }
+  function periodStart(period) {
+    var k = new Date(U.startOfDay(Date.now()));
+    if (period === 1) { while (k.getDay() !== 1) k.setDate(k.getDate() - 1); }
+    else if (period === 2) k.setDate(1);
+    else if (period === 3) { k.setMonth(0); k.setDate(1); }
+    return k.getTime();
+  }
+
+  /* ---------- Clients : Liste, Créances, Factures ---------- */
+  var invPeriod = 1, invStatus = 0;
+  function invoicesBody(q) {
+    var h = ui.chips(["Aujourd'hui", 'Semaine', 'Mois', 'Année', 'Tout'], invPeriod, 'invPeriod') + ui.chips(['Toutes', 'Payées', 'Partielles', 'Impayées'], invStatus, 'invStatus');
+    var from = invPeriod === 4 ? 0 : periodStart(invPeriod), l = [], billed = 0, cashed = 0, rows = [];
+    S.trips.forEach(function (t) {
+      if (str(t.invoiceNo) === '' || D.invoiceDate(t) < from) return;
+      var price = num(t.price), paid = Math.min(price, C.paidForTrip(str(t.id))), st = paid >= price && price > 0 ? 1 : paid > 0 ? 2 : 3;
+      if (invStatus !== 0 && invStatus !== st) return;
+      l.push(t); billed += price; cashed += paid;
+    });
+    l.sort(function (a, b) { return str(a.invoiceNo) < str(b.invoiceNo) ? 1 : str(a.invoiceNo) > str(b.invoiceNo) ? -1 : 0; });
+    h += '<div class="card">' + ui.kv(l.length + ' facture' + (l.length > 1 ? 's' : '') + ' · facturé', cash(billed), { bold: true }) + ui.kv('Encaissé', cash(cashed), { color: GREEN }) +
+      ui.kv('Reste à encaisser', cash(billed - cashed), { color: billed - cashed > 0 ? RED : GREEN, bold: true }) + '</div>';
+    l.forEach(function (t) {
+      var price = num(t.price), paid = C.paidForTrip(str(t.id));
+      if (!U.found(q, str(t.invoiceNo) + ' ' + str(t.client) + ' ' + C.route(t) + ' ' + U.date(D.invoiceDate(t)))) return;
+      rows.push('<button type="button" class="item" data-go="invoice/' + esc(str(t.id)) + '"><span class="grow"><b>' + esc(str(t.invoiceNo) + ' · ' + U.money(price)) + '</b><span>' +
+        esc(dash(str(t.client)) + ' · ' + C.route(t) + ' · ' + U.date(D.invoiceDate(t)) + (C.isArchived(t) ? ' · archivé' : '')) + '</span></span>' + G.payPill(price, paid) + IC('chevron', 18, 'chev') + '</button>');
+    });
+    if (invStatus === 0) S.trips.forEach(function (t) {
+      D.avoirsOf(t).forEach(function (a) {
+        var ia = num(a.invoiceAt) > 0 ? num(a.invoiceAt) : num(a.at);
+        if (ia < from || !U.found(q, str(a.invoiceNo) + ' ' + str(a.avoirNo) + ' ' + str(t.client) + ' ' + C.route(t))) return;
+        rows.push('<button type="button" class="item annule" data-go="trip/' + esc(str(t.id)) + '"><span class="grow"><b class="barree">' + esc(str(a.invoiceNo) + ' · ' + U.money(num(a.amount))) + '</b><span class="neg">' +
+          esc("Annulée par l'avoir " + str(a.avoirNo) + ' le ' + U.date(num(a.at)) + ' · ' + str(a.reason)) + '</span></span></button>');
+      });
+    });
+    return h + '<div class="card">' + (rows.length ? '<div class="list plat">' + rows.join('') + '</div>'
+      : '<p class="muted">' + (q.trim() === '' ? 'Aucune facture pour ces filtres. Une facture se valide depuis un voyage, avec « Valider la facture ».' : 'Aucune facture ne correspond à la recherche.') + '</p>') + '</div>';
+  }
+
+  G.views.clients = function (ctx) {
+    var tab = parseInt(ctx.arg, 10) || 0; if (tab < 0 || tab > 2) tab = 0;
+    G.tabs.clients = tab;
+    ctx.head({ title: 'Clients', sub: S.clients.length + ' client' + (S.clients.length > 1 ? 's' : '') + ' · ' + cash(C.receivables()) + ' à encaisser', action: G.has('clients') ? { label: '+ Client', act: 'clientNew' } : null });
+    ctx.on('clientNew', function () { editClient(null, null); });
+    ctx.on('attach', function (a) { var t = find(S.trips, a.getAttribute('data-arg')); if (t) attachClient(t); });
+    ctx.on('invPeriod', function (a) { invPeriod = +a.getAttribute('data-arg'); ui.areaRefresh('inv'); });
+    ctx.on('invStatus', function (a) { invStatus = +a.getAttribute('data-arg'); ui.areaRefresh('inv'); });
+    var h = ui.tabs(['Liste', 'Créances', 'Factures'], tab, 'clients');
+    if (tab === 2) return h + ui.searchArea('inv', 'Chercher une facture (numéro, client, ville)', invoicesBody);
+    var orphan = C.unlinkedTrips();
+    if (orphan.length && tab === 1) {
+      var sum = 0, oc = '';
+      orphan.forEach(function (t) { sum += num(t.price) - C.paidForTrip(str(t.id)); });
+      oc += '<p class="small muted">' + esc(cash(sum) + ' à encaisser sur des voyages rattachés à aucun client.') + '</p><div class="list plat">';
+      orphan.forEach(function (t) {
+        var rest = num(t.price) - C.paidForTrip(str(t.id));
+        oc += '<div class="item"><button type="button" class="grow nu" data-go="trip/' + esc(str(t.id)) + '"><b>' + esc(C.route(t)) + '</b><span class="neg fort">' + esc(U.date(num(t.departAt)) + ' · reste ' + U.money(rest)) + '</span></button>' +
+          (C.canEditTrip(t) ? ui.link('Rattacher', 'attach', str(t.id)) : '') + '</div>';
+      });
+      h += ui.section('Voyages sans client', 'warning', ORANGE, oc + '</div>');
+    }
+    if (orphan.length && tab === 0) h += '<div class="card orange"><button type="button" class="link fort" style="color:' + ORANGE + '" data-go="clients/1">' + esc(orphan.length + " voyage(s) sans client · voir l'onglet Créances") + '</button></div>';
+    if (!S.clients.length) return h + '<div class="card"><p class="muted">Ajoutez vos clients pour suivre ce qu\'ils vous doivent et leur envoyer des factures.</p></div>';
+    var l = S.clients.slice(), bals = {};
+    l.forEach(function (c) { bals[str(c.id)] = C.clientBalance(str(c.id)); });
+    if (tab === 0) l.sort(function (a, b) { return str(a.name).localeCompare(str(b.name), undefined, { sensitivity: 'base' }); });
+    else l.sort(function (a, b) { return bals[str(b.id)][2] - bals[str(a.id)][2]; });
+    if (tab === 1) { var due = C.receivables(); h += '<div class="card">' + ui.kv('Total à encaisser', cash(due), { color: due > 0 ? RED : GREEN, bold: true }) + '</div>'; }
+    var rows = [];
+    l.forEach(function (cl) {
+      var id = str(cl.id), bal = bals[id], nt = 0;
+      if (tab === 1 && bal[2] <= 0) return;
+      S.trips.forEach(function (t) { if (str(t.clientId) === id) nt++; });
+      rows.push('<button type="button" class="item" data-go="client/' + esc(id) + '" data-k="' + esc(str(cl.name) + ' ' + str(cl.phone) + ' ' + str(cl.address)) + '">' + ui.badge('box', BLUE, BLUE_BG, 36) +
+        '<span class="grow"><b>' + esc(str(cl.name)) + '</b><span>' + esc(nt + ' voyage' + (nt > 1 ? 's' : '') + ' · ' + dash(str(cl.phone))) + '</span></span>' +
+        (bal[2] > 0 ? ui.pill('Doit ' + U.money(bal[2]), RED_BG, '#991B1B') : ui.pill('À jour', GREEN_BG, DGREEN)) + IC('chevron', 18, 'chev') + '</button>');
+    });
+    if (rows.length) h += ui.search('Chercher un client (nom, téléphone)', rows.length) + '<div class="card"><div class="list plat">' + rows.join('') + '</div></div>';
+    if (tab === 1 && !rows.length && !orphan.length) h += '<div class="card"><p class="note fort pos">Aucune créance : tous les clients sont à jour.</p></div>';
+    return h;
+  };
+
+  /* ---------- La fiche d'un client ---------- */
+  G.views.client = function (ctx) {
+    var cl = find(S.clients, ctx.arg);
+    if (!cl) { ctx.head({ title: 'Client', back: true }); return '<div class="card"><p class="muted">Ce client est introuvable.</p></div>'; }
+    var id = str(cl.id), bal = C.clientBalance(id), cc = D.clientCountry(cl);
+    I.need(D.clientLang(cl));   /* sa langue est prête avant qu'on touche « Relancer » */
+    ctx.head({ title: str(cl.name), sub: (str(cl.phone) === '' ? '' : str(cl.phone) + ' · ') + PAYS.flag(cc ? cc[0] : '') + ' ' + I.nameOf(D.clientLang(cl)), back: true, action: G.has('clients') ? { label: 'Modifier', act: 'edit' } : null });
+    ctx.on('edit', function () { editClient(cl, null); });
+    ctx.on('remind', function () { remindClient(cl); });
+    ctx.on('pay', function () { editPayment(null, '', id); });
+    var h = '<div class="tete"><div class="stats"><div><small>' + esc('Facturé · ' + cur()) + '</small><b>' + esc(U.money(bal[0])) + '</b></div><div><small>' + esc('Payé · ' + cur()) + '</small><b style="color:#86EFAC">' + esc(U.money(bal[1])) +
+      '</b></div><div><small>' + esc('Reste · ' + cur()) + '</small><b style="color:' + (bal[2] > 0 ? '#FCA5A5' : '#86EFAC') + '">' + esc(U.money(Math.max(0, bal[2]))) + '</b></div></div></div>';
+    var acts = '';
+    if (str(cl.phone) !== '') {
+      acts += '<a class="btn ghost" href="tel:' + esc(str(cl.phone).replace(/[^0-9+]/g, '')) + '">Appeler</a>';
+      if (bal[2] > 0) acts += '<button type="button" class="btn orange" data-act="remind">Relancer</button>';
+    }
+    if (G.has('clients')) acts += bal[2] > 0 ? (G.is.viewer() ? '' : '<button type="button" class="btn vert" data-act="pay">+ Paiement</button>') : '<span class="fait">✓ Tout est payé</span>';
+    if (acts) h += '<div class="row2 sous">' + acts + '</div>';
+    var tr = '', n = 0;
+    C.sortedTrips().forEach(function (t) {
+      if (str(t.clientId) !== id) return;
+      n++;
+      var price = num(t.price), paid = C.paidForTrip(str(t.id));
+      tr += '<button type="button" class="item" data-go="trip/' + esc(str(t.id)) + '"><span class="grow"><b>' + esc(C.route(t)) + '</b><span>' + esc(U.date(num(t.departAt)) + (str(t.invoiceNo) === '' ? '' : ' · ' + str(t.invoiceNo)) + ' · ' + U.money(price)) +
+        '</span></span>' + G.payPill(price, paid) + '</button>';
+    });
+    h += ui.section('Voyages', 'route', BLUE, n ? '<div class="list plat">' + tr + '</div>' : '<p class="muted">Aucun voyage pour ce client.</p>');
+    var ps = S.payments.filter(function (p) { return str(p.clientId) === id; }).sort(function (x, y) { return num(y.date) - num(x.date); });
+    h += ui.section('Paiements reçus', 'money', GREEN, ps.length ? '<div class="list plat">' + ps.map(G.paymentRow).join('') + '</div>' : '<p class="muted">Aucun paiement enregistré.</p>');
+    return h;
+  };
+
+  /* ---------- Messages au client ---------- */
+  /* Relance : tout ce que le client doit, voyage par voyage, dans sa langue (remindClient) */
+  function remindClient(cl) {
+    var id = str(cl.id), lg = D.clientLang(cl);
+    var sb = 'Bonjour ' + str(cl.name) + ',\n\nSauf erreur de notre part, les transports suivants restent à régler :\n';
+    C.sortedTrips().forEach(function (t) {
+      if (str(t.clientId) !== id) return;
+      var rest = num(t.price) - C.paidForTrip(str(t.id));
+      if (rest <= 0) return;
+      sb += '• ' + C.route(t) + ', ' + U.date(num(t.departAt)) + (str(t.invoiceNo) === '' ? '' : ' (' + str(t.invoiceNo) + ')') + ' : ' + U.money(rest) + ' ' + cur() + '\n';
+    });
+    sb += '\n*Total : ' + U.money(Math.max(0, C.clientBalance(id)[2])) + ' ' + cur() + '*\n\n' + D.howToPayText() + 'Merci.\n';
+    I.withLang(lg, function () { G.waText(str(cl.phone), plain(I.tr(sb, lg) + S.companyName)); });
+    G.audit('Relance client', str(cl.name));
+  }
+  G.remindClient = remindClient;
+  /* Demande de paiement d'une facture (requestPayment) */
+  function requestPayment(t, cl, rest) {
+    var no = str(t.invoiceNo), lg = cl ? D.clientLang(cl) : I.lang;
+    var sb = 'Bonjour' + (cl ? ' ' + str(cl.name) : '') + ',\n\nFacture ' + (no === '' ? '' : no + ' ') + '· ' + C.route(t) + ', ' + U.date(num(t.departAt)) + '\n*Reste à payer : ' + U.money(rest) + ' ' + cur() + '*\n\n' +
+      D.howToPayText() + '\nMotif à indiquer : facture ' + (no === '' ? C.route(t) : no) + '.\nMerci.\n';
+    I.withLang(lg, function () { G.waText(cl ? str(cl.phone) : '', plain(I.tr(sb, lg) + S.companyName)); });
+    G.audit('Demande de paiement envoyée', (no === '' ? C.route(t) : no) + ' · ' + cash(rest));
+  }
+
+  /* ---------- Paiements ---------- */
+  function cancelPayment(p) {
+    ui.askReason('Annuler ce paiement ?', cash(num(p.amount)) + ' · ' + str(p.method), function (reason) {
+      G.update('payments', str(p.id), G.cancelFields(reason, ''), 'Annulation refusée');
+      G.audit('Paiement annulé', cash(num(p.amount)) + ' · motif : ' + reason);
+      ui.toast('Paiement annulé');
+    });
+  }
+  function editPayment(p, tid, clientId) {
+    var isNew = !p, t = find(S.trips, tid);
+    if (C.isLocked(t) && !isNew) { ui.alert('Voyage terminé', 'Les paiements déjà enregistrés sur un voyage terminé ne se modifient plus.'); return; }
+    if (C.isLocked(t) && num(t.price) - C.paidForTrip(tid) <= 0) { ui.alert('Facture soldée', 'Ce voyage est terminé et entièrement payé : la facture est fermée.'); return; }
+    if (!clientId && t) clientId = str(t.clientId);
+    var cid = clientId || '', suggested = t ? Math.max(0, num(t.price) - C.paidForTrip(tid)) : 0, date0 = p ? num(p.date) : Date.now(), overOk = false;
+    var methods = C.payMethods(), m0 = p ? str(p.method) : methods[0];
+    if (methods.indexOf(m0) < 0) methods = methods.concat([m0]);
+    var h = ui.moneyField('Montant reçu (' + cur() + ')', 'amount', p ? num(p.amount) : suggested, C.exMoney(400000)) + ui.select('Mode de paiement', 'method', methods.map(function (x) { return [x, x]; }), m0) +
+      ui.field('Référence de la transaction ou note (facultatif)', 'note', p ? str(p.note) : '', C.ex(C.X.REF)) + ui.field('Date', 'date', G.dayValue(date0), '', { type: 'date' }) +
+      (isNew || !canCancelPayment(p) ? '' : '<button type="button" class="btn rougep full sous" data-extra>Annuler ce paiement</button>');
+    var sh = ui.form(isNew ? 'Paiement reçu' : 'Modifier le paiement', h, 'Enregistrer', function (sh) {
+      var a = U.parseMoney(sh.val('amount')), date = G.dayPicked(sh.val('date'), date0), method = sh.val('method');
+      if (a <= 0) { ui.toast('Indiquez le montant.'); return false; }
+      if (C.isClosed(date)) { ui.toast('Ce mois est clôturé : choisissez une autre date.'); return false; }
+      /* Un client ne paie pas plus que ce qu'il doit (sauf confirmation) */
+      var old = isNew ? 0 : num(p.amount), rem = t ? num(t.price) - C.paidForTrip(tid) + old : cid !== '' ? C.clientBalance(cid)[2] + old : Infinity;
+      if (a > rem && !overOk) {
+        overOk = true;
+        ui.alert('Montant trop élevé', (rem <= 0 ? "Ce client n'a plus rien à payer." : 'Il reste seulement ' + cash(rem) + ' à payer.') + "\n\nVérifiez le montant. Pour l'enregistrer quand même, touchez encore « Enregistrer ».");
+        return false;
+      }
+      var m = p ? copyOf(p) : {}, cl = find(S.clients, cid);
+      m.amount = a; m.method = method; m.note = sh.val('note'); m.date = date; m.tripId = tid || ''; m.clientId = cid;
+      m.clientName = cl ? str(cl.name) : t ? str(t.client) : '';
+      if (isNew) { m.createdAt = Date.now(); m.byName = S.userName; G.save('payments', null, m); }
+      else { var up = G.changes(p, m); if (up) G.update('payments', str(p.id), up, 'Enregistrement refusé'); }
+      G.audit(isNew ? 'Paiement reçu' : 'Paiement modifié', cash(a) + ' · ' + method + (t ? ' · ' + C.route(t) : '') + (!isNew && num(p.amount) !== a ? ' (avant : ' + cash(num(p.amount)) + ')' : ''));
+      ui.toast('Paiement enregistré');
+    });
+    if (!sh) return;
+    sh.form.elements.amount.addEventListener('input', function () { overOk = false; });
+    var x = sh.body.querySelector('[data-extra]');
+    if (x) x.onclick = function () { sh.after = function () { cancelPayment(p); }; sh.close(); };
+  }
+  G.editPayment = editPayment;
+
+  /* ---------- Fiche d'un client ---------- */
+  function editClient(c, after) {
+    var isNew = !c, c0 = D.clientCountry(c), ctry = c0 ? c0[0] : '', ctryManual = !!c && c.countryManual === true, lang = D.clientLang(c), langManual = D.isLangManual(c);
+    var h = ui.field('Nom du client ou de la société', 'name', c ? str(c.name) : '', str(S.company.activity) === 'voyageurs' ? 'Ex. Agence de voyage, association' : 'Ex. Société de ciment, grossiste de riz', { cap: 'words' }) +
+      ui.field('Téléphone (WhatsApp)', 'phone', c ? str(c.phone) : '', C.ex(C.X.PHONE), { type: 'tel' }) + ui.field('Adresse', 'address', c ? str(c.address) : '', C.ex(C.X.ZONE), { cap: 'sentences' }) +
+      ui.field('NINEA (facultatif)', 'ninea', c ? str(c.ninea) : '', '', { cap: 'characters' }) +
+      '<div class="field"><span>Pays du client</span><button type="button" class="choisir" data-pays></button></div>' +
+      '<div class="field"><span>Langue du client (factures et messages WhatsApp)</span><button type="button" class="choisir" data-langue></button></div>' +
+      (isNew || !G.has('supprimer') || G.is.viewer() ? '' : '<button type="button" class="btn rougep full sous" data-extra>Supprimer ce client</button>');
+    var sh = ui.form(isNew ? 'Nouveau client' : 'Modifier le client', h, 'Enregistrer', function (sh) {
+      var n = sh.val('name');
+      if (n === '') { ui.toast('Indiquez le nom du client.'); return false; }
+      var m = c ? copyOf(c) : {}, id;
+      m.name = n; m.phone = sh.val('phone'); m.address = sh.val('address'); m.ninea = sh.val('ninea'); m.lang = lang; m.langManual = langManual;
+      if (ctry !== '') m.country = ctry;
+      m.countryManual = ctryManual;
+      if (isNew) { m.createdAt = Date.now(); var ref = G.save('clients', null, m); if (!ref) return; id = ref.id; }
+      else { id = str(c.id); var up = G.changes(c, m); if (up) G.update('clients', id, up, 'Enregistrement refusé'); }
+      G.audit(isNew ? 'Client ajouté' : 'Client modifié', n);
+      if (after) return function () { after(id, n); };
+    });
+    if (!sh) return;
+    var cbox = sh.body.querySelector('[data-pays]'), lbox = sh.body.querySelector('[data-langue]'), E = sh.form.elements;
+    function paint() {
+      var cc = PAYS.get(ctry);
+      cbox.textContent = cc ? PAYS.flag(cc[0]) + '  ' + PAYS.name(cc) + (ctryManual ? '' : '   · ' + I.t('détecté')) : '—';
+      lbox.textContent = '🌐  ' + I.nameOf(lang) + '   · ' + I.t(langManual ? 'choisi' : 'automatique');
+    }
+    cbox.setAttribute('data-notr', ''); lbox.setAttribute('data-notr', '');
+    E.phone.addEventListener('input', function () {
+      if (ctryManual) return;
+      var cc = PAYS.fromPhone(E.phone.value, G.country());
+      if (!cc) return;
+      ctry = cc[0]; if (!langManual) lang = cc[2];
+      paint();
+    });
+    cbox.onclick = function () {
+      var home = PAYS.byFrenchName(G.country()), all = PAYS.ALL.slice().sort(function (x, y) {
+        if (home && x === home) return -1;
+        if (home && y === home) return 1;
+        return U.norm(PAYS.name(x)) < U.norm(PAYS.name(y)) ? -1 : 1;
+      });
+      var ch = ui.choose('Pays du client', all.map(function (cc) { return { label: PAYS.flag(cc[0]) + '  ' + PAYS.name(cc), sub: '+' + cc[1] + ' · ' + I.nameOf(cc[2]), value: cc[0], on: cc[0] === ctry, find: PAYS.searchText(cc) }; }), function (v) {
+        var cc = PAYS.get(v); if (!cc) return;
+        ctry = cc[0]; ctryManual = true; if (!langManual) lang = cc[2];
+        paint();
+      }, true);
+      ch.el.setAttribute('data-notr', '');
+    };
+    lbox.onclick = function () {
+      var hello = { fr: 'Bonjour', en: 'Hello', es: 'Hola', pt: 'Olá', ar: 'مرحبا' };
+      var ch = ui.choose('Langue', I.CODES.map(function (code) { return { label: I.nameOf(code), sub: hello[code], value: code, on: code === lang }; }), function (code) { lang = code; langManual = true; paint(); });
+      ch.el.setAttribute('data-notr', '');
+    };
+    paint();
+    var x = sh.body.querySelector('[data-extra]');
+    if (x) x.onclick = function () {
+      sh.after = function () {
+        ui.confirm('Supprimer ' + str(c.name) + ' ?', 'Ses voyages et paiements restent enregistrés.', 'OK', function () {
+          G.update('clients', str(c.id), { deleted: true, deletedAt: Date.now(), deletedBy: S.userName }, 'Suppression refusée');
+          G.audit('Client supprimé', str(c.name));
+          G.back();
+        }, true);
+      };
+      sh.close();
+    };
+  }
+  G.editClient = editClient;
+
+  /* Choisir un client pour un voyage qui n'en a pas (attachClient, setTripClient) */
+  function setTripClient(t, clientId) {
+    var cl = find(S.clients, clientId), name = cl ? str(cl.name) : '', tid = str(t.id);
+    G.update('trips', tid, { clientId: clientId, client: name }, 'Enregistrement refusé');
+    S.payments.forEach(function (p) {
+      if (str(p.tripId) !== tid || str(p.clientId) === clientId) return;
+      G.col('payments').doc(str(p.id)).update({ clientId: clientId, clientName: name, updatedAt: Date.now() }).catch(function () { });
+    });
+    G.audit('Voyage rattaché à un client', C.route(t) + ' vers ' + name);
+    ui.toast('Voyage rattaché à ' + name);
+  }
+  function attachClient(t) {
+    var cl = S.clients.slice().sort(function (x, y) { return str(x.name).localeCompare(str(y.name), undefined, { sensitivity: 'base' }); });
+    ui.choose('Rattacher « ' + C.route(t) + ' » à', [{ label: '+ Nouveau client', value: '+' }].concat(cl.map(function (c) { return { label: str(c.name), sub: str(c.phone), value: str(c.id) }; })), function (v) {
+      if (v === '+') editClient(null, function (id) { setTimeout(function () { setTripClient(t, id); }, 300); });
+      else setTripClient(t, v);
+    }, cl.length > 8);
+  }
+
+  /* ---------- Factures ---------- */
+  /* Plus grand numéro déjà utilisé sur cet appareil (sécurité si le compteur n'existe pas encore) : maxNo */
+  function maxNo(prefix, avoir) {
+    var max = 0;
+    S.trips.concat(S.cTrips).forEach(function (t) {
+      var ns = avoir ? [] : [str(t.invoiceNo)];
+      D.avoirsOf(t).forEach(function (a) { ns.push(str(avoir ? a.avoirNo : a.invoiceNo)); });
+      ns.forEach(function (n) { if (n.indexOf(prefix) !== 0) return; var v = parseInt(n.substring(prefix.length), 10); if (!isNaN(v)) max = Math.max(max, v); });
+    });
+    return max;
+  }
+  function pad4(n) { return n < 10000 ? ('0000' + n).slice(-4) : String(n); }
+  /* Fabrique le PDF puis ouvre la fenêtre d'envoi (shareInvoice) */
+  function shareInvoice(t, no, at) {
+    ui.toast(no === D.DRAFT ? 'Préparation du brouillon…' : 'Préparation de la facture…');
+    D.buildInvoice(t, no, at).then(function (r) {
+      var cl = find(S.clients, str(t.clientId)), phone = cl ? str(cl.phone) : '';
+      G.pdfLast = r;
+      G.sharePdf(r.blob, r.name, D.invoiceMessage(t, no, at, r.lang), no === D.DRAFT ? 'Brouillon de facture' : 'Facture ' + no, phone, function () { G.audit('Facture envoyée', no + ' · ' + (cl ? str(cl.name) : '')); });
+    }, function (err) { ui.alert('Facture impossible', String(err && err.message || err)); });
+  }
+  function makeInvoice(t) {
+    var no = str(t.invoiceNo) || D.DRAFT;
+    shareInvoice(t, no, no === D.DRAFT ? Date.now() : num(t.invoiceAt));
+  }
+  G.makeInvoice = makeInvoice;
+  /* Valide la facture : elle reçoit son numéro et le voyage ne peut plus changer (prix, client, trajet, chargement). */
+  function validateInvoice(t) {
+    if (!G.has('clients')) { ui.alert('Facture', "Vous n'avez pas la tâche Clients et factures."); return; }
+    if (G.is.locked()) { G.lockedAlert(); return; }
+    if (num(t.price) <= 0) { ui.alert('Prix manquant', "Indiquez d'abord le prix du transport (Modifier le voyage)."); return; }
+    ui.confirm('Valider la facture ?', "Elle reçoit son numéro définitif. Ensuite, le prix, le client, le trajet et le chargement de ce voyage ne pourront plus être modifiés. Pour corriger une erreur, il faudra l'annuler par un avoir.", 'OK', function () {
+      if (!needOnline("La validation d'une facture")) return;
+      var at = Date.now(), year = new Date().getFullYear(), prefix = 'FAC-' + year + '-', localMax = maxNo(prefix, false);
+      var cref = G.col('counters').doc('FAC-' + year), tref = G.col('trips').doc(str(t.id));
+      ui.toast('Validation de la facture…');
+      G.tx(function (tx) {
+        return tx.get(tref).then(function (ts) {
+          if (str(ts.get('invoiceNo')) !== '') throw new Error('Ce voyage a déjà la facture ' + str(ts.get('invoiceNo')) + '.');
+          return tx.get(cref).then(function (cs) {
+            var n = Math.max(cs.exists ? num(cs.get('n')) : 0, localMax) + 1, no = prefix + pad4(n);
+            tx.set(cref, { n: n, updatedAt: at });
+            tx.update(tref, { invoiceNo: no, invoiceAt: at, updatedAt: at });
+            return no;
+          });
+        });
+      }).then(function (no) {
+        G.audit('Facture validée', no + ' · ' + C.route(t));
+        t.invoiceNo = no; t.invoiceAt = at;   /* la page de la facture s'ouvre tout de suite, sans attendre le retour de la base */
+        G.go('invoice/' + str(t.id));
+        shareInvoice(t, no, at);
+      }, function (err) { G.refresh(); ui.alert('Validation refusée', String(err && err.message || err)); });
+    });
+  }
+  /* Annule une facture validée par un avoir (motif obligatoire) ; le voyage redevient modifiable. */
+  function avoirInvoice(t) {
+    var no = str(t.invoiceNo);
+    ui.askReason('Annuler la facture ' + no + ' par un avoir ?', 'La facture reste dans l\'historique avec la mention « Annulée par avoir ». Le voyage redevient modifiable et pourra recevoir une nouvelle facture.', function (reason) {
+      if (!needOnline("L'avoir")) return;
+      var now = Date.now(), year = new Date().getFullYear(), prefix = 'AV-' + year + '-', localMax = maxNo(prefix, true);
+      var cref = G.col('counters').doc('AV-' + year), tref = G.col('trips').doc(str(t.id));
+      ui.toast("Préparation de l'avoir…");
+      G.tx(function (tx) {
+        return tx.get(tref).then(function (ts) {
+          if (str(ts.get('invoiceNo')) !== no) throw new Error('Cette facture a déjà été modifiée.');
+          return tx.get(cref).then(function (cs) {
+            var n = Math.max(cs.exists ? num(cs.get('n')) : 0, localMax) + 1, av = prefix + pad4(n), old = ts.get('avoirs'), list = Array.isArray(old) ? old.slice() : [];
+            tx.set(cref, { n: n, updatedAt: now });
+            list.push({ invoiceNo: no, invoiceAt: num(ts.get('invoiceAt')), avoirNo: av, amount: num(ts.get('price')), reason: reason, at: now, by: S.userName });
+            tx.update(tref, { invoiceNo: '', invoiceAt: 0, avoirs: list, updatedAt: now });
+            return av;
+          });
+        });
+      }).then(function (av) {
+        G.audit('Facture annulée par avoir', no + ' › ' + av + ' · motif : ' + reason);
+        ui.toast('Facture ' + no + " annulée par l'avoir " + av);
+        G.refresh(); G.back();
+      }, function (err) { G.refresh(); ui.alert('Avoir refusé', String(err && err.message || err)); });
+    }, "Annuler par un avoir");
+  }
+
+  /* La page d'une facture (renderInvoice) */
+  G.views.invoice = function (ctx) {
+    var t = find(S.trips, ctx.arg);
+    if (!t || str(t.invoiceNo) === '') { ctx.head({ title: 'Facture', sub: 'annulée ou introuvable', back: true }); return '<div class="card"><p class="muted">Cette facture est annulée ou introuvable.</p></div>'; }
+    var tid = str(t.id), no = str(t.invoiceNo), price = num(t.price), paid = C.paidForTrip(tid), rest = price - paid, locked = C.isLocked(t), cl = find(S.clients, str(t.clientId));
+    if (cl) I.need(D.clientLang(cl));
+    ctx.head({ title: no, sub: 'du ' + U.date(D.invoiceDate(t)), back: true });
+    var h = '<div class="card"><div class="ligne"><b class="gros grow">' + esc(cash(price)) + '</b>' + G.payPill(price, paid) + '</div>' +
+      ui.note(locked ? (rest <= 0 ? 'Validée · soldée · fermée' : 'Validée · voyage terminé · reste à encaisser') : 'Validée · non modifiable', locked && rest <= 0 ? GREEN : GREY, locked) +
+      ui.kv('Client', dash(cl ? str(cl.name) : str(t.client)), { bold: true }) + ui.kv('Trajet', C.route(t)) + ui.kv('Date du voyage', U.date(num(t.departAt)));
+    if (str(t.cargo) !== '') h += ui.kv('Chargement', str(t.cargo));
+    if (str(t.truckPlate) !== '') h += ui.kv('Véhicule', str(t.truckPlate));
+    if (str(t.driverName) !== '') h += ui.kv('Chauffeur', str(t.driverName));
+    h += '</div>';
+    var ps = S.payments.filter(function (p) { return str(p.tripId) === tid; }).sort(function (a, b) { return num(a.date) - num(b.date); });
+    h += ui.section('Paiements', 'money', GREEN, (ps.length ? '<div class="list plat">' + ps.map(G.paymentRow).join('') + '</div>' : '<p class="small muted">Aucun paiement reçu pour l\'instant.</p>') +
+      ui.kv('Déjà payé', cash(paid), { color: GREEN }) + ui.kv(rest >= 0 ? 'Reste à payer' : 'Trop-perçu', cash(Math.abs(rest)), { color: rest > 0 ? RED : GREEN, bold: true }));
+    h += '<div class="row2 sous"><button type="button" class="btn" data-act="pdf">Partager le PDF</button>' + (canWrite() && rest > 0 ? '<button type="button" class="btn ghost vertt" data-act="pay">+ Encaisser</button>' : '') + '</div>';
+    h += ui.link('Voir le voyage  ›', 'trip');
+    if (rest > 0 && canWrite()) {
+      h += '<button type="button" class="btn full vert sous" data-act="ask">Demander le paiement (WhatsApp)</button>';
+      if (!C.enabledPayMethods().length && G.is.owner()) h += ui.link('Configurer vos moyens de paiement (Wave, Orange Money, PI-SPI…)', 'payConf');
+    }
+    if (cl && rest > 0 && str(cl.phone) !== '') h += ui.link('Relancer le client (toutes ses factures)', 'remind');
+    if (G.has('clients') && G.has('supprimer') && !G.is.viewer() && !C.isClosed(D.invoiceDate(t)) && !locked) h += ui.link('Annuler par un avoir…', 'avoir');
+    else if (locked && C.canReopen()) h += '<p class="small muted">Facture fermée avec son voyage. Pour la corriger, rouvrez d\'abord le voyage.</p>';
+    ctx.on('pdf', function () { makeInvoice(t); });
+    ctx.on('pay', function () { editPayment(null, tid, str(t.clientId)); });
+    ctx.on('trip', function () { G.go('trip/' + tid); });
+    ctx.on('ask', function () { requestPayment(t, cl, rest); });
+    ctx.on('remind', function () { if (cl) remindClient(cl); });
+    ctx.on('avoir', function () { avoirInvoice(t); });
+    ctx.on('payConf', function () { if (G.editPayMethods) G.editPayMethods(G.country()); else G.go('settings'); });
+    return h;
+  };
+
+  /* ---------- Dans la fiche d'un voyage : les touches de la carte « Paiement du client » (addPaymentCard) ---------- */
+  G.tripPayActions = function (t, rest, cl) {
+    var tid = str(t.id), acts = '', h = '';
+    if (cl) I.need(D.clientLang(cl));
+    if (str(t.invoiceNo) !== '') acts += '<button type="button" class="btn" data-go="invoice/' + esc(tid) + '">Voir la facture</button>';
+    else {
+      acts += '<button type="button" class="btn ghost" data-act="invPreview" data-arg="' + esc(tid) + '">Aperçu facture</button>';
+      if (canWrite() && str(t.loadType) !== 'voyageurs') acts += '<button type="button" class="btn" data-act="invValidate" data-arg="' + esc(tid) + '">Valider la facture</button>';
+    }
+    if (canWrite() && !(C.isLocked(t) && rest <= 0)) acts += '<button type="button" class="btn ghost vertt" data-act="payAdd" data-arg="' + esc(tid) + '">+ Paiement</button>';
+    h += '<div class="row2 sous serre">' + acts + '</div>';
+    if (rest > 0 && cl && str(cl.phone) !== '') h += ui.link('Relancer le client par WhatsApp', 'clientRemind', str(cl.id));
+    return h;
+  };
+  G.common.invPreview = function (a) { var t = find(S.trips, a.getAttribute('data-arg')); if (t) makeInvoice(t); };
+  G.common.invValidate = function (a) { var t = find(S.trips, a.getAttribute('data-arg')); if (t) validateInvoice(t); };
+  G.common.payAdd = function (a) { var t = find(S.trips, a.getAttribute('data-arg')); if (t) editPayment(null, str(t.id), str(t.clientId)); };
+  G.common.clientRemind = function (a) { var cl = find(S.clients, a.getAttribute('data-arg')); if (cl) remindClient(cl); };
+  /* Toucher un paiement : le modifier (paymentRow) */
+  G.common.payEdit = function (a) {
+    var p = find(S.payments, a.getAttribute('data-arg')); if (!p) return;
+    if (C.isClosed(num(p.date))) { ui.alert('Mois clôturé', 'Ce paiement ne peut plus être modifié.'); return; }
+    editPayment(p, str(p.tripId), str(p.clientId));
+  };
+})();

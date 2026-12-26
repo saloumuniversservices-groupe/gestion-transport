@@ -94,8 +94,10 @@
   G.payPill = payPill;
   function paymentRow(p) {
     var t = find(S.trips, str(p.tripId));
-    return '<div class="item">' + ui.badge('money', GREEN, GREEN_BG, 34) + '<span class="grow"><b>' + esc(str(p.method) + (str(p.note) === '' ? '' : ' · ' + str(p.note))) + '</b><span>' +
-      esc(U.date(num(p.date)) + (t ? ' · ' + C.route(t) : '')) + '</span></span><span class="val pos">' + esc('+' + U.money(num(p.amount))) + '</span></div>';
+    /* On touche un paiement pour le modifier (tâche Clients, voyage pas encore verrouillé) */
+    var can = G.has('clients') && !G.is.viewer() && !C.isLocked(t), tag = can ? 'button type="button" data-act="payEdit" data-arg="' + esc(str(p.id)) + '"' : 'div';
+    return '<' + tag + ' class="item">' + ui.badge('money', GREEN, GREEN_BG, 34) + '<span class="grow"><b>' + esc(str(p.method) + (str(p.note) === '' ? '' : ' · ' + str(p.note))) + '</b><span>' +
+      esc(U.date(num(p.date)) + (t ? ' · ' + C.route(t) : '')) + '</span></span><span class="val pos">' + esc('+' + U.money(num(p.amount))) + '</span></' + (can ? 'button' : 'div') + '>';
   }
   G.paymentRow = paymentRow;
 
@@ -606,9 +608,9 @@
     E.client.onchange = function () {
       if (E.client.value !== '+' || !G.editClient) return;
       E.client.value = '';
-      G.editClient(null, function (id) {
+      G.editClient(null, function (id, name) {
         var c = find(S.clients, id), o = document.createElement('option');
-        o.value = id; o.textContent = c ? str(c.name) : '…'; E.client.appendChild(o); E.client.value = id;
+        o.value = id; o.textContent = name || (c ? str(c.name) : '…'); E.client.appendChild(o); E.client.value = id;
       });
     };
     build();

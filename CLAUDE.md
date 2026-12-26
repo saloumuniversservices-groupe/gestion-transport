@@ -89,26 +89,51 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
   à partir de 1000 px le menu reste ouvert à gauche et l'accueil passe sur deux colonnes.
 
 ## Où en est le travail (26/12/2026)
-- **Fait et en ligne** : 1) la base (connexion, menu, accueil), vérifiée avec le vrai compte du PDG ; 3) Carburant et reçus (v4) :
-  `js/depenses.js` (« Reçus et saisies » : une carte par mission, « Tout valider » ; la page d'une dépense : photo du reçu, points à vérifier,
-  photo de la pompe, compte station, valider, modifier, annuler avec un motif, « Envoyer à la station » ; `GTP.pickCategory`, `GTP.editExpense`),
-  `js/carburant.js` (« Comptes station » : liste, page d'une station, « + Station », « + Dépôt » avec la photo du reçu, page d'un dépôt, annuler un
-  dépôt, relevé pour la station ; « Bons de carburant » : filtres, approuver avec le prix du litre, le montant et « Payé avec », refuser avec un
-  motif, « Prévenir la station » ; une seule décision par bon, lue et écrite d'un seul geste : `GTP.tx()`). 2) Voyages et suivi (v3) :
-  `js/voyages.js` (liste à 4 onglets avec recherche, fiche d'un voyage, « Nouveau voyage » et « Modifier », terminer et verrouiller, rouvrir avec
-  un motif, archiver, annuler avec un motif et rétablir pendant 30 jours, « Tout valider », régler les frais de voyage du chauffeur),
-  `js/carte.js` (Leaflet, tuiles Esri), `js/suivi.js` (« Suivi en direct », « À surveiller »).
-- **Pas encore comme l'application, à faire avec les PDF de la partie 4** : le relevé d'une station part en message écrit (l'application l'envoie
-  en PDF avec les photos des reçus) ; « Envoyer en PDF » d'un dépôt et « PDF avec les photos » d'un plein ne sont pas encore là.
-  Une station prend sa position par celle de l'appareil (`navigator.geolocation`).
+- **Fait et en ligne** : 1) la base (connexion, menu, accueil), vérifiée avec le vrai compte du PDG ; 2) Voyages et suivi (v3) : `js/voyages.js`
+  (liste à 4 onglets avec recherche, fiche d'un voyage, « Nouveau voyage » et « Modifier », terminer et verrouiller, rouvrir avec un motif, archiver,
+  annuler avec un motif et rétablir pendant 30 jours, « Tout valider », régler les frais de voyage du chauffeur), `js/carte.js` (Leaflet, tuiles Esri),
+  `js/suivi.js` (« Suivi en direct », « À surveiller ») ; 3) Carburant et reçus (v4) : `js/depenses.js` (« Reçus et saisies » : une carte par mission,
+  « Tout valider » ; la page d'une dépense : photo du reçu, points à vérifier, photo de la pompe, compte station, valider, modifier, annuler avec un motif,
+  « Envoyer à la station » ; `GTP.pickCategory`, `GTP.editExpense`), `js/carburant.js` (« Comptes station » : liste, page d'une station, « + Station »,
+  « + Dépôt » avec la photo du reçu, page d'un dépôt, annuler un dépôt, relevé pour la station ; « Bons de carburant » : filtres, approuver avec le prix du
+  litre, le montant et « Payé avec », refuser avec un motif, « Prévenir la station » ; une seule décision par bon, lue et écrite d'un seul geste : `GTP.tx()`).
+- **4) Clients, créances, factures et PDF (v5)** :
+  - `js/clients.js` : écran `clients` (onglets Liste, Créances, Factures : `clients/0`, `/1`, `/2` ; « Voyages sans client » et « Rattacher » ; les factures
+    avec leurs filtres de période et d'état, les factures annulées par un avoir restent visibles, barrées), écran `client` (facturé, payé, reste, Appeler,
+    Relancer, « + Paiement », ses voyages, ses paiements), écran `invoice` (la page d'une facture). `GTP.editClient(client, suite)` (pays deviné d'après le
+    numéro, langue du client ; `suite(id, nom)` après l'enregistrement ; « Supprimer ce client » = `deleted`), `GTP.editPayment(paiement, voyage, client)`
+    (jamais plus que le reste sans une 2e touche ; « Annuler ce paiement » avec un motif), `GTP.remindClient(client)`, `GTP.makeInvoice(voyage)`,
+    `GTP.tripPayActions(voyage, reste, client)` (les touches de la carte « Paiement du client » d'un voyage) ; touches connues de toutes les pages :
+    `GTP.common.invPreview`, `invValidate`, `payAdd`, `payEdit`, `clientRemind`.
+  - **Valider une facture** : un seul geste lu et écrit ensemble (`GTP.tx`) : le voyage est relu (pas déjà facturé), `counters/FAC-<année>.n` monte de 1,
+    le voyage reçoit `invoiceNo` (`FAC-<année>-0001`) et `invoiceAt` ; il faut Internet. **Annuler par un avoir** : `counters/AV-<année>`, la facture va dans
+    `avoirs` du voyage (`invoiceNo, invoiceAt, avoirNo, amount, reason, at, by`), `invoiceNo` redevient vide. Comme l'application.
+  - `js/mots.js` (`GTP_MOTS.of(n, langue)`) : un montant en toutes lettres en français, anglais, espagnol, portugais, arabe (`Words.java` ; comparé à
+    l'application sur 15 180 nombres : aucune différence).
+  - `js/pdf.js` (`GTP.Pdf`) : les PDF sans aucune bibliothèque. Chaque page A4 (595 × 842 points, marge 40) est dessinée sur un `canvas` (le navigateur écrit
+    toutes les langues, l'arabe aussi), gardée en image JPEG dans un fichier PDF écrit à la main. Mêmes briques que `Pdf.java` : `need`, `text`, `textAt`,
+    `section`, `row`, `total`, `kpis`, `image`, `save()` (rend un `Blob`), `Pdf.img(photo en base64)`. Le texte d'un PDF ne se sélectionne donc pas : c'est voulu.
+    `GTP.sharePdf(fichier, nom, message, titre, numéro, après)` : la fenêtre « … est prêt » avec « Envoyer au client », « Autre », « Ouvrir », « Télécharger » ;
+    le PDF part par le partage de l'appareil quand il sait joindre un fichier (le message est copié, à coller en légende) ; sinon le PDF est téléchargé et
+    WhatsApp s'ouvre avec le message.
+  - `js/documents.js` (`GTP.docs`) : `buildInvoice(voyage, numéro, date)` (facture ou « BROUILLON », dans la langue du client, tampon « PAYÉE », « Comment
+    payer » avec le QR `payQr`, « Paiements reçus »), `invoiceMessage`, `statementPdf` (relevé d'une station, avec les photos des reçus de dépôt),
+    `depositPdf`, `fillPdf` (plein : reçu et pompe côte à côte), `howToPayText`, `clientLang`, `clientCountry`, `invoiceDate`, `avoirsOf`.
+    Branchés : relevé pour la station en PDF, « Envoyer en PDF » d'un dépôt, « Envoyer à la station » d'un plein (« Photo + message » ou « PDF avec les photos »).
+  - Un message à un client part dans sa langue : `I.withLang(langue, f)` (la langue est chargée à l'ouverture de la page, pour que WhatsApp s'ouvre pendant le geste).
+  - **Trois petites différences voulues avec l'application, à reprendre dans `Pdf.java` / `MainActivity.java`** : le tampon « PAYÉE » est 10 points plus bas
+    (son coin penché touchait la ligne du montant en lettres) ; dans le relevé, le titre « Reçus des dépôts » passe à la page suivante avec sa première photo ;
+    l'en-tête d'un PDF garde l'entreprise à gauche et le titre à droite dans toutes les langues (`textAt` avec `'l'` / `'r'` : en arabe, les deux se croisaient).
+    Le reste d'un PDF en arabe est comme l'application : chaque ligne arabe part de la droite de sa case, la page n'est pas retournée.
 - **Laissé pour les parties suivantes, avec leur branchement déjà prêt** : « + Dépense » de la Comptabilité (`GTP.common.expenseNew` : partie 6),
-  « + Vidange » de la fiche d'un véhicule (`GTP.editExpense(null, null, 'Vidange', id du véhicule)` : partie 5) ; « + Paiement », « Aperçu facture », « Valider la facture », « Relancer
-  par WhatsApp » (`G.tripPayActions(t, reste, client)` : partie 4) ; « + Nouveau client » dans la fiche d'un voyage (`G.editClient(null, suite)` :
-  partie 4) ; fiches `client`, `truck`, `driverView` (parties 4 et 5). Les phrases propres au logiciel sont à ajouter aux 4 dictionnaires (partie 6).
-- Une modification de voyage ou de dépense n'envoie que les cases changées (`GTP.changes(avant, après)`, pour ne pas écraser ce que le chauffeur
-  envoie au même moment) ; une création écrit la fiche entière, comme `save()` de l'application.
-- Essais : `outils/essai/essai.js` a maintenant les pages de la partie 3 ; `file` choisit une photo (`outils/essai/recu.jpg`, un faux reçu),
-  `wa: 1` lit le message préparé pour WhatsApp au lieu de l'ouvrir ; la fausse base sait faire `runTransaction`.
+  « + Vidange » de la fiche d'un véhicule (`GTP.editExpense(null, null, 'Vidange', id du véhicule)` : partie 5) ; « Configurer vos moyens de paiement »
+  de la page d'une facture (`GTP.editPayMethods(pays)` : partie 5, sinon la page Paramètres) ; fiches `truck`, `driverView` (partie 5) ; recherche du haut,
+  et les phrases propres au logiciel à ajouter aux 4 dictionnaires (partie 6).
+- Une modification de voyage, de dépense, de client ou de paiement n'envoie que les cases changées (`GTP.changes(avant, après)`, pour ne pas écraser ce que
+  le chauffeur envoie au même moment) ; une création écrit la fiche entière, comme `save()` de l'application.
+- Essais : `outils/essai/essai.js` : `file` choisit une photo (`outils/essai/recu.jpg`, un faux reçu), `wa: 1` lit le message préparé pour WhatsApp au lieu
+  de l'ouvrir, `pdf: 'nom'` garde le PDF fabriqué dans `/tmp/gtp-vues/nom.pdf` (à regarder avec `pdftoppm -png`) ; la fausse base sait faire `runTransaction`.
+  Toute la suite prend environ 3 minutes.
 
 ## La base (Firestore), comme l'application l'utilise
 - `users/{uid}` : `companyId`, `role` (`patron` = PDG, `gestionnaire`, `lecteur` = observateur, `chauffeur`), `name`, `driverId`.

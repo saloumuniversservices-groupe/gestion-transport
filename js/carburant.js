@@ -199,9 +199,18 @@
     h += ui.section('Détails', 'money', GREEN, det);
     if (!gone) {
       h += '<button type="button" class="btn full vert sous" data-act="send">Envoyer à la station (WhatsApp)</button>';
+      h += '<button type="button" class="btn full ghost sous" data-act="pdf">Envoyer en PDF</button>';
       if (G.canDeposit() && G.has('supprimer') && !C.isClosed(num(d.date))) h += '<button type="button" class="btn full rougep sous" data-act="cancel">Annuler le dépôt</button>';
     }
     ctx.on('send', function () { sendDeposit(d); });
+    ctx.on('pdf', function () {
+      ui.toast('Préparation du PDF…');
+      G.docs.depositPdf(d).then(function (r) {
+        G.pdfLast = r;
+        G.sharePdf(r.blob, r.name, depositText(d, true), 'Reçu de dépôt', s ? str(s.phone) : '', function () { if (G.canDeposit()) G.col('deposits').doc(id).update({ sentAt: Date.now(), updatedAt: Date.now() }).catch(function () { }); });
+        G.audit('Reçu de dépôt PDF', str(d.stationName) + ' · ' + U.money(num(d.amount)) + ' ' + cur());
+      }, function (err) { ui.alert('PDF impossible', String(err && err.message || err)); });
+    });
     ctx.on('cancel', function () {
       ui.askReason('Annuler ce dépôt ?', U.money(num(d.amount)) + ' ' + cur() + ' · ' + str(d.stationName), function (reason) {
         G.update('deposits', id, G.cancelFields(reason, ''));
@@ -212,7 +221,7 @@
     return h;
   };
 
-  /* ---------- Relevé pour la station : par message (l'application l'envoie en PDF ; ici le détail est écrit dans le message) ---------- */
+  /* ---------- Relevé pour la station ---------- */
   function statementDialog(s) {
     var opts = ['Ce mois-ci', 'Le mois dernier', 'Depuis le début'];
     ui.choose('Relevé pour la station', opts.map(function (o, i) { return { label: o, value: i }; }), function (w) {
@@ -222,7 +231,23 @@
       sendStatement(s, start, end, opts[w]);
     });
   }
+  /* Relevé pour la station, en PDF avec les photos des reçus de dépôt (sendStationStatement) ; le message est copié pour la légende. */
   function sendStatement(s, start, end, label) {
+    var sid = str(s.id), opening = 0, dep = 0, served = 0, deps = [], fills = [];
+    C.stationDeposits(sid).forEach(function (d) { var t = num(d.date); if (t < start) opening += num(d.amount); else if (t < end) { deps.push(d); dep += num(d.amount); } });
+    C.stationFills(sid).forEach(function (e) { var t = num(e.date); if (t < start) opening -= num(e.amount); else if (t < end) { fills.push(e); served += num(e.amount); } });
+    deps.reverse(); fills.reverse();
+    ui.toast('Préparation du relevé…');
+    G.audit('Relevé station envoyé', str(s.name) + ' · ' + label);
+    G.docs.statementPdf(s, deps, fills, opening, start, label).then(function (r) {
+      var msg = G.companyHeader() + tr('Bonjour,') + '\n\n' + tr('Veuillez trouver ci-joint le relevé de notre compte carburant.') + '\n\n' + tr('Station') + ' : ' + str(s.name) + '\n' + tr('Période') + ' : ' + tr(label) + '\n' +
+        tr('Solde') + ' : *' + U.money(opening + dep - served) + ' ' + cur() + '*\n\n' + tr('Merci de le comparer avec votre cahier et de nous signaler tout code inconnu.') + '\n\n' + tr('Cordialement,') + '\n' + S.companyName;
+      G.pdfLast = r;
+      G.sharePdf(r.blob, r.name, plain(msg), 'Relevé pour la station', str(s.phone));
+    }, function (err) { ui.alert('Relevé impossible', String(err && err.message || err)); });
+  }
+  /* Le même relevé écrit en message, sans fichier (pas utilisé pour l'instant : gardé pour un appareil qui ne saurait pas joindre un PDF) */
+  function statementText(s, start, end, label) {
     var sid = str(s.id), opening = 0, dep = 0, served = 0, deps = [], fills = [];
     C.stationDeposits(sid).forEach(function (d) { var t = num(d.date); if (t < start) opening += num(d.amount); else if (t < end) { deps.push(d); dep += num(d.amount); } });
     C.stationFills(sid).forEach(function (e) { var t = num(e.date); if (t < start) opening -= num(e.amount); else if (t < end) { fills.push(e); served += num(e.amount); } });
@@ -239,9 +264,9 @@
       if (fills.length > max) sb += '… ' + (fills.length - max) + ' ' + tr('autres') + '\n';
     }
     sb += '\n' + tr('Merci de le comparer avec votre cahier et de nous signaler tout code inconnu.') + '\n\n' + tr('Cordialement,') + '\n' + S.companyName;
-    G.audit('Relevé station envoyé', str(s.name) + ' · ' + label);
-    G.waText(str(s.phone), plain(sb));
+    return plain(sb);
   }
+  G.statementText = statementText;
 
   /* ---------- Bons de carburant (30 derniers jours) ---------- */
   var bonFilter = 0, bonStation = 0, bonDriver = 0, bonLastQ = '';
