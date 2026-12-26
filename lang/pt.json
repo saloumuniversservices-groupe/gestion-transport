@@ -2212,5 +2212,10 @@
  "Pour toute question, appelez-nous": "Para qualquer questão, ligue-nos",
  "Aucun client à relancer n'a de numéro de téléphone.": "Nenhum cliente a lembrar tem número de telefone.",
  "{n} sur {n} relancé(s) aujourd'hui": "{n} de {n} lembrado(s) hoje",
- "{n} client(s) sans numéro de téléphone : pas dans la liste.": "{n} cliente(s) sem número de telefone: fora da lista."
+ "{n} client(s) sans numéro de téléphone : pas dans la liste.": "{n} cliente(s) sem número de telefone: fora da lista.",
+ "Logo de l'entreprise": "Logótipo da empresa",
+ "Il est sur les factures, les rapports et en décor du logiciel.": "Está nas faturas, nos relatórios e como decoração do software.",
+ "Pas encore de logo. Il sera sur les factures, les rapports et en décor du logiciel.": "Ainda sem logótipo. Estará nas faturas, nos relatórios e como decoração do software.",
+ "2e numéro (facultatif)": "2.º número (opcional)",
+ "3e numéro (facultatif)": "3.º número (opcional)"
 }

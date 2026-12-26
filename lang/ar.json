@@ -2212,5 +2212,10 @@
  "Pour toute question, appelez-nous": "لأي استفسار، اتصل بنا",
  "Aucun client à relancer n'a de numéro de téléphone.": "لا يوجد رقم هاتف لأي عميل يجب تذكيره.",
  "{n} sur {n} relancé(s) aujourd'hui": "تم تذكير {n} من {n} اليوم",
- "{n} client(s) sans numéro de téléphone : pas dans la liste.": "{n} عميل بدون رقم هاتف: غير موجودين في القائمة."
+ "{n} client(s) sans numéro de téléphone : pas dans la liste.": "{n} عميل بدون رقم هاتف: غير موجودين في القائمة.",
+ "Logo de l'entreprise": "شعار الشركة",
+ "Il est sur les factures, les rapports et en décor du logiciel.": "يظهر على الفواتير والتقارير وكخلفية في البرنامج.",
+ "Pas encore de logo. Il sera sur les factures, les rapports et en décor du logiciel.": "لا يوجد شعار بعد. سيظهر على الفواتير والتقارير وكخلفية في البرنامج.",
+ "2e numéro (facultatif)": "الرقم الثاني (اختياري)",
+ "3e numéro (facultatif)": "الرقم الثالث (اختياري)"
 }

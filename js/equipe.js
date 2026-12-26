@@ -156,11 +156,15 @@
     if (!owner) return '<div class="card"><p class="muted">Seul le PDG voit et modifie les infos de l\'entreprise.</p></div>';
     function v(x) { return '<span data-notr>' + esc(dash(str(x))) + '</span>'; }
     function kv(label, html) { return '<div class="kv"><span>' + esc(label) + '</span><b>' + html + '</b></div>'; }
-    var h = '<div class="card">' + (str(co.logo) !== '' ? '<img class="logo-co" alt="" src="data:image/jpeg;base64,' + esc(str(co.logo)) + '">' : '') +
+    /* Le logo a sa carte tout en haut, avec sa touche (le propriétaire, 26/12/2026 : « je ne vois pas où mettre le logo ») */
+    var lg = '<div class="card logo-carte">' + (str(co.logo) !== '' ? '<img class="logo-co" alt="" src="data:image/jpeg;base64,' + esc(str(co.logo)) + '">' : ui.badge('image', '#1E3A8A', '#EFF6FF', 52)) +
+      '<div class="grow"><b>' + esc("Logo de l'entreprise") + '</b><p class="small muted">' + esc(str(co.logo) !== '' ? 'Il est sur les factures, les rapports et en décor du logiciel.' : 'Pas encore de logo. Il sera sur les factures, les rapports et en décor du logiciel.') + '</p>' +
+      (G.is.viewer() ? '' : '<button type="button" class="btn orange" data-act="edit">' + esc(str(co.logo) !== '' ? 'Changer le logo' : 'Choisir le logo') + '</button>') + '</div></div>';
+    var h = lg + '<div class="card">' +
       kv("Nom de l'entreprise", v(S.companyName)) + kv('Téléphone', v(co.phone)) + kv('E-mail', v(co.email)) + kv('Adresse', v(co.address)) + kv('NINEA', v(co.ninea)) + kv('RCCM', v(co.rccm)) +
       kv('Mention en bas des factures', v(co.invoiceNote)) + kv('Pays (fixe la monnaie des montants)', '<span data-notr>' + esc(countryLine(G.country())) + '</span>') +
       kv("Activité de l'entreprise", esc(actName(C.activity()))) + kv('Prix officiel du litre de gasoil (' + G.cur() + ')', esc(C.coFuelPrice() > 0 ? C.fmtPrice(C.coFuelPrice()) : '—')) +
-      (str(co.logo) === '' ? '<p class="small muted">Aucun logo : ajoutez-le avec « Modifier », il sera sur les factures et les rapports.</p>' : '') + '</div>';
+      '</div>';
     var en = C.enabledPayMethods(), pm = en.length ? en.map(function (m) { return kv(m[0], v(m[1])); }).join('') : '<p class="small muted">Aucun moyen de paiement coché pour l\'instant.</p>';
     if (str(co.payQr) !== '') pm += '<img class="qr-co" alt="" src="data:image/jpeg;base64,' + esc(str(co.payQr)) + '">';
     if (!G.is.viewer()) pm += '<button type="button" class="btn ghost vertt full sous" data-act="pay">Moyens de paiement des clients…</button>';
@@ -183,17 +187,20 @@
   }
   function editSettings() {
     var co = S.company, ctry = G.country(), exFuel = U.parseDouble(C.exVal(C.X.FUEL));
-    var h = ui.field("Nom de l'entreprise", 'name', S.companyName, '', { cap: 'words' }) + ui.field('Téléphone', 'phone', str(co.phone), '', { type: 'tel' }) + ui.field('E-mail', 'email', str(co.email), '', { type: 'email' }) +
+    /* Jusqu'à trois numéros, gardés dans la même case « phone » séparés par « / » (les règles de la base n'acceptent pas de nouvelle case) */
+    var tel = str(co.phone).split('/').map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; });
+    var h = imageField('Logo (sur les factures et rapports)', 'logo', str(co.logo), str(co.logo) !== '' ? 'Changer le logo' : 'Choisir le logo') +
+      ui.field("Nom de l'entreprise", 'name', S.companyName, '', { cap: 'words' }) + ui.field('Téléphone', 'phone', tel[0] || '', '', { type: 'tel' }) +
+      ui.field('2e numéro (facultatif)', 'phone2', tel[1] || '', '', { type: 'tel' }) + ui.field('3e numéro (facultatif)', 'phone3', tel.slice(2).join(' / '), '', { type: 'tel' }) + ui.field('E-mail', 'email', str(co.email), '', { type: 'email' }) +
       ui.field('Adresse', 'address', str(co.address), C.ex(C.X.ADDR), { cap: 'sentences' }) + ui.field('NINEA', 'ninea', str(co.ninea), '', { cap: 'characters' }) + ui.field('RCCM', 'rccm', str(co.rccm), C.ex(C.X.RCCM), { cap: 'characters' }) +
       ui.field('Mention en bas des factures', 'note', str(co.invoiceNote), C.ex(C.X.INVNOTE), { cap: 'sentences' }) +
       '<div class="field"><span>Pays (fixe la monnaie des montants)</span><button type="button" class="choisir" data-pays data-notr></button></div>' +
       ui.select("Activité de l'entreprise", 'activity', C.ACTIVITIES, C.activity()) +
-      ui.field('Prix officiel du litre de gasoil (' + G.cur() + ')', 'fuel', C.coFuelPrice() > 0 ? C.fmtPrice(C.coFuelPrice()).replace(/\u00a0/g, ' ') : '', exFuel > 0 ? 'Ex. ' + C.fmtPrice(exFuel) : '', { mode: 'decimal' }) +
-      imageField('Logo (sur les factures et rapports)', 'logo', str(co.logo), str(co.logo) !== '' ? 'Changer le logo' : 'Choisir le logo');
+      ui.field('Prix officiel du litre de gasoil (' + G.cur() + ')', 'fuel', C.coFuelPrice() > 0 ? C.fmtPrice(C.coFuelPrice()).replace(/\u00a0/g, ' ') : '', exFuel > 0 ? 'Ex. ' + C.fmtPrice(exFuel) : '', { mode: 'decimal' });
     var sh = ui.form("Paramètres de l'entreprise", h, 'Enregistrer', function (sh) {
       var n = sh.val('name');
       if (n === '') { ui.toast("Indiquez le nom de l'entreprise."); return false; }
-      var up = { name: n, phone: sh.val('phone'), email: sh.val('email'), address: sh.val('address'), ninea: sh.val('ninea'), rccm: sh.val('rccm'), invoiceNote: sh.val('note'), country: ctry,
+      var up = { name: n, phone: [sh.val('phone'), sh.val('phone2'), sh.val('phone3')].filter(function (x) { return x !== ''; }).join(' / '), email: sh.val('email'), address: sh.val('address'), ninea: sh.val('ninea'), rccm: sh.val('rccm'), invoiceNote: sh.val('note'), country: ctry,
         activity: sh.val('activity'), fuelPrice: C.priceValue(Math.max(0, U.parsePrice(sh.val('fuel')))) };
       if (sh.logo) up.logo = sh.logo;
       up.updatedAt = Date.now();

@@ -2212,5 +2212,10 @@
  "Pour toute question, appelez-nous": "For any question, call us",
  "Aucun client à relancer n'a de numéro de téléphone.": "No customer to remind has a phone number.",
  "{n} sur {n} relancé(s) aujourd'hui": "{n} of {n} reminded today",
- "{n} client(s) sans numéro de téléphone : pas dans la liste.": "{n} customer(s) without a phone number: not in the list."
+ "{n} client(s) sans numéro de téléphone : pas dans la liste.": "{n} customer(s) without a phone number: not in the list.",
+ "Logo de l'entreprise": "Company logo",
+ "Il est sur les factures, les rapports et en décor du logiciel.": "It is on invoices, reports and as decoration in the software.",
+ "Pas encore de logo. Il sera sur les factures, les rapports et en décor du logiciel.": "No logo yet. It will be on invoices, reports and as decoration in the software.",
+ "2e numéro (facultatif)": "2nd number (optional)",
+ "3e numéro (facultatif)": "3rd number (optional)"
 }

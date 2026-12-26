@@ -439,3 +439,8 @@ button.kv.dt-l:hover { background: #F9FAFB; }
 body.a-logo #main::after { content: ''; position: fixed; inset-block: 70px 0; inset-inline: 0; background-repeat: no-repeat; background-position: center; background-size: min(62vw, 440px) auto; opacity: .07; mix-blend-mode: multiply; pointer-events: none; z-index: 5; }
 @media (min-width: 1000px) { body.a-logo #main::after { inset-inline-start: var(--menu); background-size: 460px auto; } }
 @media print { body.a-logo #main::after { display: none; } }
+
+/* Infos de l'entreprise : la carte du logo, tout en haut (v18) */
+.logo-carte{display:flex;gap:14px;align-items:center}
+.logo-carte .logo-co{width:72px;height:72px;object-fit:contain;margin:0;border:1px solid #E5E7EB;border-radius:10px;background:#fff}
+.logo-carte .btn{margin-top:8px}
