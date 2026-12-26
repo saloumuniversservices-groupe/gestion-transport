@@ -2160,5 +2160,16 @@
  "a oublié son code secret": "نسي رمزه السري",
  "Code secret oublié": "رمز سري منسي",
  "aucun": "لا أحد",
- "litres": "لتر"
+ "litres": "لتر",
+ "Imprimer": "طباعة",
+ "Préparation du document…": "جارٍ تحضير المستند…",
+ "Document impossible": "تعذّر إنشاء المستند",
+ "Paiements et reçus": "المدفوعات والإيصالات",
+ "Aucune facture validée pour ce client.": "لا توجد فاتورة معتمدة لهذا العميل.",
+ "« Annuler » annule la facture par un avoir, avec un motif. Rien n'est effacé.": "« إلغاء » يلغي الفاتورة بإشعار دائن مع ذكر السبب. لا يُحذف شيء.",
+ "Dû {n}": "المستحق {n}",
+ "{n} factures": "{n} فواتير",
+ "{n} facture": "{n} فاتورة",
+ "{n} paiements": "{n} مدفوعات",
+ "{n} paiement": "{n} دفعة"
 }

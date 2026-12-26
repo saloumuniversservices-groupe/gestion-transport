@@ -26,6 +26,14 @@
     return k.getTime();
   }
 
+  /* Ligne d'une facture, comme dans Gestion SU : la date et le numéro, puis le client, le total, l'état et ce qui reste dû */
+  function invRow(t, noClient) {
+    var price = num(t.price), paid = Math.min(price, C.paidForTrip(str(t.id))), rest = price - paid;
+    return '<button type="button" class="item fac" data-go="invoice/' + esc(str(t.id)) + '">' + ui.badge('receipt', BLUE, BLUE_BG, 36) + '<span class="grow"><b><span class="f-d" data-notr>' + esc(U.date(D.invoiceDate(t))) + '</span> ' + esc(str(t.invoiceNo)) + '</b><span>' +
+      esc((noClient ? '' : dash(str(t.client)) + ' · ') + C.route(t) + (C.isArchived(t) ? ' · archivé' : '')) + '</span>' + (rest > 0 ? '<span class="neg fort">' + esc('Dû ' + U.money(rest)) + '</span>' : '') + '</span>' +
+      '<span class="val">' + esc(U.money(price)) + '</span>' + G.payPill(price, paid) + IC('chevron', 18, 'chev') + '</button>';
+  }
+  G.invRow = invRow;
   /* ---------- Clients : Liste, Créances, Factures ---------- */
   var invPeriod = 1, invStatus = 0;
   function invoicesBody(q) {
@@ -43,8 +51,7 @@
     l.forEach(function (t) {
       var price = num(t.price), paid = C.paidForTrip(str(t.id));
       if (!U.found(q, str(t.invoiceNo) + ' ' + str(t.client) + ' ' + C.route(t) + ' ' + U.date(D.invoiceDate(t)))) return;
-      rows.push('<button type="button" class="item" data-go="invoice/' + esc(str(t.id)) + '"><span class="grow"><b>' + esc(str(t.invoiceNo) + ' · ' + U.money(price)) + '</b><span>' +
-        esc(dash(str(t.client)) + ' · ' + C.route(t) + ' · ' + U.date(D.invoiceDate(t)) + (C.isArchived(t) ? ' · archivé' : '')) + '</span></span>' + G.payPill(price, paid) + IC('chevron', 18, 'chev') + '</button>');
+      rows.push(invRow(t));
     });
     if (invStatus === 0) S.trips.forEach(function (t) {
       D.avoirsOf(t).forEach(function (a) {
@@ -127,7 +134,9 @@
     }
     if (G.has('clients')) acts += bal[2] > 0 ? (G.is.viewer() ? '' : '<button type="button" class="btn vert" data-act="pay">+ Paiement</button>') : '<span class="fait">✓ Tout est payé</span>';
     if (acts) h += '<div class="row2 sous">' + acts + '</div>';
-    var tr = '', n = 0;
+    var tr = '', n = 0, fac = [];
+    S.trips.forEach(function (t) { if (str(t.clientId) === id && str(t.invoiceNo) !== '') fac.push(t); });
+    fac.sort(function (x, y) { return D.invoiceDate(y) - D.invoiceDate(x) || (str(x.invoiceNo) < str(y.invoiceNo) ? 1 : -1); });
     C.sortedTrips().forEach(function (t) {
       if (str(t.clientId) !== id) return;
       n++;
@@ -135,9 +144,13 @@
       tr += '<button type="button" class="item" data-go="trip/' + esc(str(t.id)) + '"><span class="grow"><b>' + esc(C.route(t)) + '</b><span>' + esc(U.date(num(t.departAt)) + (str(t.invoiceNo) === '' ? '' : ' · ' + str(t.invoiceNo)) + ' · ' + U.money(price)) +
         '</span></span>' + G.payPill(price, paid) + '</button>';
     });
+    var np = S.payments.filter(function (p) { return str(p.clientId) === id; }).length;
+    h += '<div class="puces">' + (str(cl.phone) === '' ? '' : '<span data-notr>' + esc(str(cl.phone)) + '</span>') + '<span>' + esc(n + ' voyage' + (n > 1 ? 's' : '')) + '</span><span>' + esc(fac.length + ' facture' + (fac.length > 1 ? 's' : '')) +
+      '</span><span>' + esc(np + ' paiement' + (np > 1 ? 's' : '')) + '</span>' + (str(cl.address) === '' ? '' : '<span data-notr>' + esc(str(cl.address)) + '</span>') + '</div>';
+    h += ui.section('Factures', 'receipt', BLUE, fac.length ? '<div class="list plat">' + fac.map(function (t) { return invRow(t, true); }).join('') + '</div>' : '<p class="muted">Aucune facture validée pour ce client.</p>');
     h += ui.section('Voyages', 'route', BLUE, n ? '<div class="list plat">' + tr + '</div>' : '<p class="muted">Aucun voyage pour ce client.</p>');
     var ps = S.payments.filter(function (p) { return str(p.clientId) === id; }).sort(function (x, y) { return num(y.date) - num(x.date); });
-    h += ui.section('Paiements reçus', 'money', GREEN, ps.length ? '<div class="list plat">' + ps.map(G.paymentRow).join('') + '</div>' : '<p class="muted">Aucun paiement enregistré.</p>');
+    h += ui.section('Paiements et reçus', 'money', GREEN, ps.length ? '<div class="list plat">' + ps.map(G.paymentRow).join('') + '</div>' : '<p class="muted">Aucun paiement enregistré.</p>');
     return h;
   };
 
@@ -397,16 +410,19 @@
     var ps = S.payments.filter(function (p) { return str(p.tripId) === tid; }).sort(function (a, b) { return num(a.date) - num(b.date); });
     h += ui.section('Paiements', 'money', GREEN, (ps.length ? '<div class="list plat">' + ps.map(G.paymentRow).join('') + '</div>' : '<p class="small muted">Aucun paiement reçu pour l\'instant.</p>') +
       ui.kv('Déjà payé', cash(paid), { color: GREEN }) + ui.kv(rest >= 0 ? 'Reste à payer' : 'Trop-perçu', cash(Math.abs(rest)), { color: rest > 0 ? RED : GREEN, bold: true }));
-    h += '<div class="row2 sous"><button type="button" class="btn" data-act="pdf">Partager le PDF</button>' + (canWrite() && rest > 0 ? '<button type="button" class="btn ghost vertt" data-act="pay">+ Encaisser</button>' : '') + '</div>';
+    var canX = G.has('clients') && G.has('supprimer') && !G.is.viewer() && !C.isClosed(D.invoiceDate(t)) && !locked;
+    h += ui.docBar({ cancel: canX ? 'avoir' : '' });
+    if (canWrite() && rest > 0) h += '<button type="button" class="btn full ghost vertt sous" data-act="pay">+ Encaisser</button>';
     h += ui.link('Voir le voyage  ›', 'trip');
     if (rest > 0 && canWrite()) {
       h += '<button type="button" class="btn full vert sous" data-act="ask">Demander le paiement (WhatsApp)</button>';
       if (!C.enabledPayMethods().length && G.is.owner()) h += ui.link('Configurer vos moyens de paiement (Wave, Orange Money, PI-SPI…)', 'payConf');
     }
     if (cl && rest > 0 && str(cl.phone) !== '') h += ui.link('Relancer le client (toutes ses factures)', 'remind');
-    if (G.has('clients') && G.has('supprimer') && !G.is.viewer() && !C.isClosed(D.invoiceDate(t)) && !locked) h += ui.link('Annuler par un avoir…', 'avoir');
+    if (canX) h += '<p class="small muted">« Annuler » annule la facture par un avoir, avec un motif. Rien n\'est effacé.</p>';
     else if (locked && C.canReopen()) h += '<p class="small muted">Facture fermée avec son voyage. Pour la corriger, rouvrez d\'abord le voyage.</p>';
     ctx.on('pdf', function () { makeInvoice(t); });
+    ctx.on('doc', function (a) { G.docDo(a.getAttribute('data-arg'), function () { return D.buildInvoice(t, no, num(t.invoiceAt)); }, function () { makeInvoice(t); }); });
     ctx.on('pay', function () { editPayment(null, tid, str(t.clientId)); });
     ctx.on('trip', function () { G.go('trip/' + tid); });
     ctx.on('ask', function () { requestPayment(t, cl, rest); });

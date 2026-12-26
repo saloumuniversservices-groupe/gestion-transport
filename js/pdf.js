@@ -226,5 +226,30 @@
     sh.body.querySelector('[data-dl]').onclick = function () { download(blob, name); sh.close(); };
     return sh;
   };
+  /* Les petites touches d'un document, comme dans Gestion SU : Voir, Imprimer, WhatsApp, Partager, et Annuler (rouge).
+     o : { cancel: nom de la touche d'annulation, share: nom de la touche Partager, wa: faux = pas de touche WhatsApp } */
+  G.ui.docBar = function (o) {
+    o = o || {};
+    function b(act, arg, ic, lb, cls) { return '<button type="button" class="doc-b' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' + (arg ? ' data-arg="' + arg + '"' : '') + '>' + GTP_IC(ic, 20) + '<span>' + U.esc(lb) + '</span></button>'; }
+    return '<div class="docbar">' + b('doc', 'voir', 'eye', 'Voir') + b('doc', 'imprimer', 'print', 'Imprimer') + (o.wa === false ? '' : b('doc', 'wa', 'send', 'WhatsApp', 'doc-w')) +
+      b(o.share || 'pdf', '', 'share', 'Partager') + (o.cancel ? b(o.cancel, '', 'close', 'Annuler', 'doc-x') : '') + '</div>';
+  };
+  /* Voir ou imprimer un document ; mk() rend une promesse { blob, name }. « wa » passe par la fenêtre de partage (send). */
+  G.docDo = function (kind, mk, send) {
+    if (kind === 'wa') { send(); return; }
+    var w = null;
+    if (kind === 'voir') { try { w = window.open('', '_blank'); } catch (e) { } }
+    ui.toast('Préparation du document…');
+    mk().then(function (r) {
+      G.pdfLast = r;
+      var u = URL.createObjectURL(r.blob);
+      setTimeout(function () { URL.revokeObjectURL(u); }, 300000);
+      if (kind === 'voir') { if (w) w.location.href = u; else window.open(u, '_blank'); return; }
+      var f = document.createElement('iframe');
+      f.style.cssText = 'position:fixed;width:0;height:0;border:0;inset-inline-start:-9999px';
+      f.onload = function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open(u, '_blank'); } setTimeout(function () { f.remove(); }, 120000); };
+      f.src = u; document.body.appendChild(f);
+    }, function (err) { if (w) { try { w.close(); } catch (e) { } } ui.alert('Document impossible', String(err && err.message || err)); });
+  };
   G.pdfLast = null;                     /* dernier PDF fabriqué (pour les essais) */
 })();

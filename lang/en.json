@@ -2160,5 +2160,16 @@
  "a oublié son code secret": "forgot his secret code",
  "Code secret oublié": "Forgotten secret code",
  "aucun": "none",
- "litres": "litres"
+ "litres": "litres",
+ "Imprimer": "Print",
+ "Préparation du document…": "Preparing the document…",
+ "Document impossible": "Document not possible",
+ "Paiements et reçus": "Payments and receipts",
+ "Aucune facture validée pour ce client.": "No validated invoice for this customer.",
+ "« Annuler » annule la facture par un avoir, avec un motif. Rien n'est effacé.": "\"Cancel\" cancels the invoice with a credit note, with a reason. Nothing is deleted.",
+ "Dû {n}": "Due {n}",
+ "{n} factures": "{n} invoices",
+ "{n} facture": "{n} invoice",
+ "{n} paiements": "{n} payments",
+ "{n} paiement": "{n} payment"
 }

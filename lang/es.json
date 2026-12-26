@@ -2160,5 +2160,16 @@
  "a oublié son code secret": "olvidó su código secreto",
  "Code secret oublié": "Código secreto olvidado",
  "aucun": "ninguno",
- "litres": "litros"
+ "litres": "litros",
+ "Imprimer": "Imprimir",
+ "Préparation du document…": "Preparando el documento…",
+ "Document impossible": "Documento imposible",
+ "Paiements et reçus": "Pagos y recibos",
+ "Aucune facture validée pour ce client.": "Ninguna factura validada para este cliente.",
+ "« Annuler » annule la facture par un avoir, avec un motif. Rien n'est effacé.": "« Anular » anula la factura con una nota de crédito, con un motivo. No se borra nada.",
+ "Dû {n}": "Debe {n}",
+ "{n} factures": "{n} facturas",
+ "{n} facture": "{n} factura",
+ "{n} paiements": "{n} pagos",
+ "{n} paiement": "{n} pago"
 }

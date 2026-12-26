@@ -366,3 +366,15 @@ a.link { display: block; text-decoration: none; }
   #content .list > .item:nth-child(even) { background: #FAFBFD; }
   #content .list > button.item:hover { background: #F1F5FF; }
 }
+/* Les petites touches d'un document (Voir, Imprimer, WhatsApp, Partager, Annuler) et les petits liens d'une fiche */
+.docbar { display: flex; gap: 6px; margin-top: 10px; }
+.doc-b { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 1px; background: #fff; border: 1px solid var(--line); border-radius: 12px; color: var(--blue); font-size: 12px; font-weight: 700; }
+.doc-b span { white-space: nowrap; letter-spacing: -.01em; }
+.doc-b:hover { background: var(--blue-bg); }
+.doc-b.doc-w { color: #15803D; }
+.doc-b.doc-x { color: var(--red); border-color: #FECACA; }
+.doc-b.doc-x:hover { background: #FEF2F2; }
+.puces { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.puces span { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px; font-size: 13px; font-weight: 600; color: var(--grey); }
+.item.fac .f-d { color: var(--grey); font-weight: 500; margin-inline-end: 6px; }
+@media (min-width: 1000px) { .docbar { max-width: 620px; } .doc-b { flex-direction: row; justify-content: center; gap: 8px; font-size: 13px; } }
