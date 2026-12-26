@@ -1,0 +1,95 @@
+# Gestion Transport Pro — le logiciel (PDG, gestionnaires, observateurs)
+
+Logiciel web de **Gestion Transport Pro** : il s'ouvre sur téléphone, iPhone et ordinateur, à l'adresse
+https://transport.saloumuniversservices-groupe.com (GitHub Pages, fichier `CNAME` ; chez Cloudflare : `transport` en CNAME vers
+`saloumuniversservices-groupe.github.io`, « DNS only », comme `gestion`).
+
+Décision du propriétaire (26/12/2026) : « le faire comme le logiciel Saloum Univers Services Groupe, un logiciel qui s'adapte à tous
+les types d'appareil, au lieu d'une application publiée seulement sur le Play Store » ; et « suivi durant tout le trajet ». Donc **les deux
+ensemble** :
+- **le logiciel** (ce dépôt) pour le PDG, les gestionnaires et les observateurs ;
+- **l'application Android** (dépôt privé `transport-manager-pro`, sources dans `transport_manager-X.Y.Z.zip`) reste pour les chauffeurs :
+  elle seule peut suivre le trajet même écran éteint. Un chauffeur qui se connecte au logiciel voit une page qui le renvoie à l'application.
+- **Même base, mêmes comptes** : projet Firebase `transport-manager-pro` (Auth e-mail + mot de passe, Firestore). Ce que le chauffeur fait
+  dans l'application se voit tout de suite dans le logiciel, et l'inverse.
+
+## Règles permanentes
+- **Montrer le plan avant de coder** une nouvelle partie (règle du propriétaire pour ce projet). Le 26/12/2026 il a choisi de tout faire
+  d'un trait, dans cet ordre : 1) la base (fait), 2) Voyages et suivi, 3) Carburant (bons, comptes station, reçus à vérifier),
+  4) Clients, créances, factures PDF, 5) Flotte et équipe (véhicules, chauffeurs et codes, équipe et accès, historique, infos de l'entreprise,
+  créer une entreprise), 6) Comptabilité, saisies annulées, guide, langues. Chaque partie est mise en ligne dès qu'elle est prête.
+- **Le logiciel et l'application disent toujours la même chose.** Chaque règle, calcul ou fiche est repris de `MainActivity.java`
+  (version 2.9.46 au départ), avec **les mêmes noms de fonctions** (`revenueSince`, `clientBalance`, `alerts`, `fuelChecks`…) et **les mêmes
+  cases dans les fiches** : une fiche écrite par le logiciel doit pouvoir être lue par l'application, et l'inverse. Toute règle changée d'un
+  côté se change de l'autre. Toute écriture pose `updatedAt` (millisecondes) : la synchronisation économe en dépend.
+- **Rien ne s'efface** : on annule avec une trace (`cancelled`, `cancelledAt`, motif), jamais de suppression, pour que les calculs restent justes.
+- **Toutes les listes en lignes courtes** ; on touche une ligne pour ouvrir sa fiche (état + petit bouton Modifier). **Toujours une recherche**
+  dans les listes. La date la plus récente en haut.
+- **Règle du Retour** : le Retour (flèche, « Fermer », touche du téléphone, Échap) ramène toujours là où l'on était, à la même hauteur.
+  Une fenêtre (`ui.sheet`) est un pas d'historique ; les pages passent par `GTP.go()` ; la hauteur de chaque page est gardée (`scrolls`).
+- **Aucun contenu religieux** dans le logiciel. Messages doux pour l'équipe (lundi, départ en mission).
+- **Langues** : le texte est écrit en français dans le code et traduit à l'affichage (`js/i18n.js`, mêmes dictionnaires que l'application :
+  `lang/en.json`, `es.json`, `pt.json`, `ar.json`, clé = phrase française exacte ; l'arabe s'affiche de droite à gauche). Reprendre **mot pour
+  mot les phrases de l'application** quand elles existent : elles sont déjà traduites. Une phrase nouvelle s'ajoute dans les 4 fichiers.
+- Exemples des cases selon le pays et l'activité de l'entreprise (`js/pays.js`, `exRow()`), monnaie de l'entreprise (`GTP.cur()`).
+- Répondre au propriétaire en français simple ; textes de l'interface, commentaires et messages de commit en français simple.
+
+## Pas de build, pas de dépendances
+HTML, CSS et JavaScript à la main (ES5 : `var`, `function`), sans framework ni npm. Ce qui est sur `main` est en ligne.
+Firebase (compat 10.12.2) est chargé depuis gstatic dans `index.html`. Tout texte venant des données passe par `esc()`.
+
+## Version : à changer à chaque modification publiée
+Le numéro (un entier) est à **trois** endroits, toujours identiques : `version.json` (`{"v":"N"}`), `js/ecran.js` (`APP_V = 'N'`),
+`index.html` (tous les `?v=N`). Le logiciel relit `version.json` et se recharge tout seul à un moment calme. `sw.js` garde les fichiers
+appelés avec `?v=`. Message de commit : `Zone : ce qui change, en mots simples — vN`.
+
+Avant chaque commit :
+```bash
+for f in js/*.js sw.js outils/essai/*.js; do node --check "$f" || exit 1; done
+node outils/essai/essai.js      # vrai navigateur, fausse base (rien de vrai n'est touché) : doit finir par « TOUT VA BIEN »
+```
+(`outils/essai/essai.js` cherche Playwright dans `/opt/npm-tools/node_modules/playwright` et Chrome dans `/usr/bin/google-chrome` ;
+les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donnees.js` est une fausse entreprise.)
+
+## Organisation du code
+- `js/config.js` : réglages Firebase de l'application « Web » du projet (clé publique par nature ; ce sont les règles de la base qui protègent).
+- `js/outils.js` (`GTP_U`) : montants, dates, « il y a 5 min », `esc()`… comme `Ui.java`.
+- `js/icones.js` (`GTP_IC(nom, taille)`) : les icônes de l'application (res/drawable/ic_*.xml) en SVG.
+- `js/i18n.js` (`GTP_I18N`) : traduction à l'affichage (`t()`, `tree()`, `watch()`), comme `I18n.java`.
+- `js/pays.js` (`GTP_PAYS`) : pays, indicatifs, monnaies, exemples (`Countries.java`, `Afrique.java`).
+- `js/base.js` (`GTP`) : Firebase, connexion, session (`GTP.S`), droits (`GTP.has('voyages')`, `GTP.is.owner()`…), listes en direct
+  (`listen`, `listenDelta`). Signaux : `GTP.on('refresh' | 'session' | 'login' | 'sync' | 'toast' | 'alert', f)`.
+- `js/calc.js` (`GTP.calc`) : tous les calculs partagés.
+- `js/ecran.js` : connexion, menu (même rangement que `buildDrawer()`), barre du haut, pages (`GTP.go('trips/1')`, adresse `#/trips/1`),
+  fenêtres et briques (`GTP.ui` : `row`, `list`, `listHeader`, `sheet`, `alert`, `confirm`, `choose`, `toast`, `pill`, `badge`).
+- Une page = un fichier (`js/accueil.js`…) qui pose `GTP.views.<écran> = function (ctx) { ctx.head({ title, sub, action }); ctx.on('nom', f); return html; }`.
+  Les touches : `data-go="écran/argument"` ouvre une page, `data-act="nom"` appelle `ctx.on('nom', …)`. Une page pas encore faite montre
+  « Cette page arrive bientôt » (`GTP.views._soon`). Les noms d'écran sont ceux de l'application (`home`, `trips`, `trip`, `clients`,
+  `client`, `activity`, `trucks`, `truck`, `drivers`, `driverView`, `live`, `alerts`, `stations`, `station`, `bons`, `compta`, `trash`,
+  `access`, `audit`, `settings`, `guide`, `about`, `search`).
+- `css/app.css` : un seul fichier ; bleu marine `#13213F`, bleu `#1E3A8A`, orange `#F59E0B` (couleurs de l'application). Téléphone d'abord ;
+  à partir de 1000 px le menu reste ouvert à gauche et l'accueil passe sur deux colonnes.
+
+## La base (Firestore), comme l'application l'utilise
+- `users/{uid}` : `companyId`, `role` (`patron` = PDG, `gestionnaire`, `lecteur` = observateur, `chauffeur`), `name`, `driverId`.
+- `companies/{cid}` : `name`, `country` (nom français), `plan` (`essai` ou payant), `createdAt`, `trialEnds`, `paidUntil`, `fuelPrice`, `logo`…
+  Essai gratuit : 60 jours ; terminé = lecture seule (`GTP.is.locked()`).
+- `companies/{cid}/members/{uid}` : `role`, `perms` { voyages, depenses, clients, flotte, inviter, compta, supprimer }, `revoked`.
+- Sous `companies/{cid}/` : `trucks`, `drivers`, `stations`, `trips` (+ `trips/{id}/track` : positions GPS), `expenses`, `clients`,
+  `payments`, `staff`, `payroll`, `deposits`, `bons`, `receipts`, `counters`, `audit`.
+- À la racine : `invites/{code}`, `logins/{numéro}` (e-mail du compte d'un chauffeur), `resets/{numéro}` (code oublié), `config/app`,
+  `deletionRequests/{uid}`.
+- Connexion : un e-mail, ou un numéro de téléphone changé en `<indicatif+numéro>@tel.transportmanager.app` (`GTP.toEmail()`).
+- Voyage : `from`, `to`, `status` (`en_cours`…), `departAt`, `price`, `truckId`, `truckPlate`, `driverId`, `driverName`, `clientId`,
+  `driverStartedAt`, `driverReturnedAt`, `lastAt`, `lastLat`, `lastLng`, `tracking`, `checklist`. Dépense : `category`, `amount`, `date`,
+  `truckId`, `tripId`, `liters`, `odometer`, `byRole`, `byName`, `byUid`, `verified`, `stationId`, `createdAt`.
+- **Les règles de sécurité** se modifient dans Google Cloud › Firestore › Security (jeu actif : 23/11/2026). Elles n'ont pas encore été lues
+  en entier depuis cette session : à faire avant d'écrire la première page qui enregistre.
+
+## Réglages faits le 26/12/2026 (compte Google du propriétaire)
+Dépôt public créé ; GitHub Pages sur `main` avec le domaine ; CNAME `transport` chez Cloudflare ; dans Firebase : application Web
+« Gestion Transport Pro (logiciel) » ajoutée au projet et domaine `transport.saloumuniversservices-groupe.com` autorisé (Authentication).
+
+## Sécurité
+Le dépôt est public : aucun mot de passe ni clé secrète ici. La clé de signature de l'application Android reste dans son dépôt privé :
+ne jamais la recopier. Le plan gratuit « Spark » de Firebase limite les lectures : garder la synchronisation économe (`listenDelta`).

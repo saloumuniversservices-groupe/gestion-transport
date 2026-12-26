@@ -1,0 +1,42 @@
+/* Faux Firebase pour les essais : rien de vrai n'est touché. Données dans window.FAUX (chemin → { id: fiche }). */
+(function () {
+  var DB = window.FAUX || {}, WRITES = window.FAUX_WRITES = [];
+  function snapDoc(path, id) { var c = DB[path] || {}, d = c[id]; return { id: id, exists: !!d, data: function () { return d ? JSON.parse(JSON.stringify(d)) : undefined; }, get: function (k) { return d ? d[k] : undefined; }, metadata: { hasPendingWrites: false, fromCache: false } }; }
+  function Query(path, filters) { this.path = path; this.filters = filters || []; }
+  Query.prototype.where = function (f, op, v) { return new Query(this.path, this.filters.concat([[f, op, v]])); };
+  Query.prototype.orderBy = function () { return this; };
+  Query.prototype.limit = function () { return this; };
+  Query.prototype._run = function () {
+    var c = DB[this.path] || {}, fs = this.filters, docs = [];
+    Object.keys(c).forEach(function (id) {
+      var d = c[id], ok = fs.every(function (f) { var x = d[f[0]]; return f[1] === '==' ? x === f[2] : f[1] === '>=' ? x >= f[2] : f[1] === '>' ? x > f[2] : f[1] === '<' ? x < f[2] : true; });
+      if (ok) docs.push(snapDoc(this.path, id));
+    }, this);
+    return { docs: docs, size: docs.length, empty: !docs.length, forEach: function (f) { docs.forEach(f); }, metadata: { fromCache: false, hasPendingWrites: false }, docChanges: function () { return []; } };
+  };
+  Query.prototype.get = function () { return Promise.resolve(this._run()); };
+  Query.prototype.onSnapshot = function (a, b, c) { var next = typeof a === 'function' ? a : b, self = this; setTimeout(function () { next(self._run()); }, 20); return function () { }; };
+  Query.prototype.doc = function (id) { var path = this.path; id = id || ('n' + Math.random().toString(36).slice(2, 10));
+    return { id: id, path: path + '/' + id,
+      get: function () { return Promise.resolve(snapDoc(path, id)); },
+      onSnapshot: function (a, b) { var next = typeof a === 'function' ? a : b; setTimeout(function () { next(snapDoc(path, id)); }, 20); return function () { }; },
+      set: function (v) { WRITES.push(['set', path + '/' + id, v]); (DB[path] = DB[path] || {})[id] = v; return Promise.resolve(); },
+      update: function (v) { WRITES.push(['update', path + '/' + id, v]); var d = (DB[path] = DB[path] || {})[id] || {}; Object.keys(v).forEach(function (k) { d[k] = v[k]; }); DB[path][id] = d; return Promise.resolve(); },
+      delete: function () { WRITES.push(['delete', path + '/' + id]); if (DB[path]) delete DB[path][id]; return Promise.resolve(); },
+      collection: function (n) { return new Query(path + '/' + id + '/' + n); } };
+  };
+  Query.prototype.add = function (v) { var d = this.doc(); return d.set(v).then(function () { return d; }); };
+  var user = window.FAUX_USER || null, cbs = [];
+  var auth = { get currentUser() { return user; }, onAuthStateChanged: function (cb) { cbs.push(cb); setTimeout(function () { cb(user); }, 30); return function () { }; },
+    setPersistence: function () { return Promise.resolve(); },
+    signInWithEmailAndPassword: function (e, p) { if (p !== 'bon') return Promise.reject({ code: 'auth/invalid-credential', message: 'invalid credential' }); user = { uid: 'u1', email: e }; cbs.forEach(function (cb) { cb(user); }); return Promise.resolve({ user: user }); },
+    sendPasswordResetEmail: function () { return Promise.resolve(); },
+    signOut: function () { user = null; cbs.forEach(function (cb) { cb(null); }); return Promise.resolve(); } };
+  var fs = { settings: function () { }, enablePersistence: function () { return Promise.resolve(); }, collection: function (n) { return new Query(n); }, batch: function () { var ops = []; return { set: function (r, v) { ops.push(function () { return r.set(v); }); }, update: function (r, v) { ops.push(function () { return r.update(v); }); }, delete: function (r) { ops.push(function () { return r.delete(); }); }, commit: function () { ops.forEach(function (o) { o(); }); return Promise.resolve(); } }; } };
+  var firestore = function () { return fs; };
+  firestore.CACHE_SIZE_UNLIMITED = -1;
+  firestore.FieldValue = { serverTimestamp: function () { return Date.now(); }, increment: function (n) { return n; }, delete: function () { return null; } };
+  var fauth = function () { return auth; };
+  fauth.Auth = { Persistence: { LOCAL: 'local', SESSION: 'session' } };
+  window.firebase = { initializeApp: function () { }, auth: fauth, firestore: firestore };
+})();

@@ -1,0 +1,424 @@
+/* Gestion Transport Pro — l'écran : connexion, menu, barre du haut, pages, fenêtres et petits messages.
+   Le menu et les mots sont ceux de l'application Android (MainActivity.java : buildDrawer, headerTitle…), pour que le PDG
+   et les gestionnaires retrouvent tout au même endroit. Une page = GTP.views.<nom> = function (ctx) { … return html; }.
+   Règle du Retour : le Retour (flèche, « Fermer », touche du téléphone, Échap) ramène toujours là où l'on était, à la même hauteur ;
+   une fenêtre est un pas d'historique, elle se ferme avant de changer de page. */
+(function () {
+  'use strict';
+  var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
+  var esc = U.esc, str = U.str;
+  var APP_V = G.APP_V = '1';
+  var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
+  var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
+  var groupsOpen = {}, groupsShut = {};
+  var ui = G.ui = {};
+
+  /* ---------- Petites briques ---------- */
+  ui.badge = function (icon, fg, bg, size) {
+    size = size || 34;
+    return '<span class="badge" style="width:' + size + 'px;height:' + size + 'px;background:' + bg + ';color:' + fg + '">' + IC(icon, Math.round(size * 0.56)) + '</span>';
+  };
+  ui.tint = function (hex, a) { /* couleur très claire à partir d'une couleur (fond des pastilles) */
+    var n = parseInt(hex.replace('#', ''), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    function m(c) { return Math.round(c + (255 - c) * a); }
+    return 'rgb(' + m(r) + ',' + m(g) + ',' + m(b) + ')';
+  };
+  /* Ligne d'une liste : { icon, color, title, sub, val, valCls, go, act, arg } */
+  ui.row = function (o) {
+    var tag = o.go || o.act ? 'button' : 'div';
+    var at = o.go ? ' data-go="' + esc(o.go) + '"' : o.act ? ' data-act="' + esc(o.act) + '"' + (o.arg != null ? ' data-arg="' + esc(o.arg) + '"' : '') : '';
+    return '<' + tag + ' class="item"' + (tag === 'button' ? ' type="button"' : '') + at + '>' +
+      (o.icon ? ui.badge(o.icon, o.color || '#1E3A8A', ui.tint(o.color || '#1E3A8A', 0.86), 36) : '') +
+      '<span class="grow"><b>' + esc(o.title) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</span>' +
+      (o.val != null ? '<span class="val ' + (o.valCls || '') + '">' + esc(o.val) + '</span>' : '') +
+      (o.pill || '') + (tag === 'button' ? IC('chevron', 18, 'chev') : '') + '</' + tag + '>';
+  };
+  ui.list = function (rows) { return '<div class="list">' + rows.join('') + '</div>'; };
+  ui.listHeader = function (title, linkLabel, go) {
+    return '<div class="lh"><b>' + esc(title) + '</b>' + (linkLabel ? '<button type="button" data-go="' + esc(go) + '">' + esc(linkLabel) + '</button>' : '') + '</div>';
+  };
+  ui.pill = function (text, bg, fg) { return '<span class="pill" style="background:' + bg + ';color:' + fg + '">' + esc(text) + '</span>'; };
+  ui.empty = function (icon, text) { return '<div class="empty">' + IC(icon, 44) + esc(text) + '</div>'; };
+
+  var toastT = 0;
+  ui.toast = function (msg) {
+    var t = document.getElementById('toast');
+    if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+    t.innerHTML = '<span>' + esc(msg) + '</span>';
+    clearTimeout(toastT); toastT = setTimeout(function () { t.innerHTML = ''; }, 3200);
+  };
+
+  /* Fenêtre : un pas d'historique ; le Retour la ferme. { onClose } */
+  ui.sheet = function (title, html, o) {
+    o = o || {};
+    var bg = document.createElement('div');
+    bg.className = 'sheet-bg';
+    bg.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-head"><b>' + esc(title) + '</b><button type="button" data-close>Fermer</button></div><div class="sheet-body">' + html + '</div></div>';
+    document.body.appendChild(bg);
+    var sh = { el: bg, body: bg.querySelector('.sheet-body'), closed: false, onClose: o.onClose };
+    sh.close = function () { if (sh.closed) return; if (sheets[sheets.length - 1] === sh) history.back(); else drop(sh); };
+    sheets.push(sh);
+    history.pushState({ n: navN, s: sheets.length }, '');
+    bg.addEventListener('click', function (e) { if (e.target === bg || (e.target.closest && e.target.closest('[data-close]'))) sh.close(); });
+    return sh;
+  };
+  function drop(sh) {
+    if (sh.closed) return; sh.closed = true;
+    var i = sheets.indexOf(sh); if (i >= 0) sheets.splice(i, 1);
+    if (sh.el.parentNode) sh.el.parentNode.removeChild(sh.el);
+    if (sh.onClose) try { sh.onClose(); } catch (e) { }
+    if (!sheets.length && pendingRefresh) { pendingRefresh = false; schedule(); }
+  }
+  ui.alert = function (title, text, onOk) {
+    var sh = ui.sheet(title, '<p>' + esc(text) + '</p><div class="row2"><button type="button" class="btn full" data-ok>OK</button></div>', { onClose: onOk });
+    sh.body.querySelector('[data-ok]').onclick = function () { sh.close(); };
+    return sh;
+  };
+  ui.confirm = function (title, text, okLabel, onOk, red) {
+    var done = false;
+    var sh = ui.sheet(title, '<p>' + esc(text) + '</p><div class="row2"><button type="button" class="btn ghost" data-close>Annuler</button><button type="button" class="btn' + (red ? ' red' : '') + '" data-ok>' + esc(okLabel) + '</button></div>',
+      { onClose: function () { if (done) onOk(); } });
+    sh.body.querySelector('[data-ok]').onclick = function () { done = true; sh.close(); };
+    return sh;
+  };
+  /* Choix dans une liste : options [{ label, sub, value, on }] */
+  ui.choose = function (title, options, cb, search) {
+    var picked = null;
+    function rows(q) {
+      q = U.norm(q || '');
+      return options.map(function (o, i) {
+        if (q && U.norm(o.label + ' ' + (o.sub || '') + ' ' + (o.find || '')).indexOf(q) < 0) return '';
+        return '<button type="button" class="opt' + (o.on ? ' on' : '') + '" data-i="' + i + '"><span class="grow">' + esc(o.label) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</span>' + (o.on ? IC('check', 20) : '') + '</button>';
+      }).join('') || '<p class="muted">Aucun résultat</p>';
+    }
+    var sh = ui.sheet(title, (search ? '<input class="input" type="search" placeholder="Rechercher…" data-q>' : '') + '<div data-l>' + rows('') + '</div>', { onClose: function () { if (picked) cb(picked.value, picked); } });
+    var l = sh.body.querySelector('[data-l]'), q = sh.body.querySelector('[data-q]');
+    if (q) q.oninput = function () { l.innerHTML = rows(q.value); };
+    l.onclick = function (e) { var b = e.target.closest('[data-i]'); if (!b) return; picked = options[+b.getAttribute('data-i')]; sh.close(); };
+    return sh;
+  };
+
+  /* ---------- Connexion ---------- */
+  function langChip() { return '<button type="button" class="auth-chip" data-act="lang">' + IC('language', 16) + '<span data-notr>' + esc(I.name()) + '</span></button>'; }
+  function showBusy(text) {
+    shellOn = false; closeSheets();
+    app.innerHTML = '<div class="auth-busy"><div class="spin"></div><div>' + esc(text || 'Chargement…') + '</div></div>';
+  }
+  function showLogin() {
+    shellOn = false; closeSheets(); document.body.classList.remove('menu-on');
+    var proofs = [['map', 'Chaque camion suivi en direct'], ['fuel', 'Carburant payé par bon, zéro fraude'], ['receipt', 'Factures PDF en 1 minute']];
+    var c = P.byFrenchName(G.loginCountry()) || P.get('SN');
+    app.innerHTML = '<div class="auth"><div class="auth-in">' +
+      '<div class="auth-top"><img src="img/icon-192.png" alt=""><b>Gestion Transport Pro</b>' +
+      '<button type="button" class="auth-chip" data-act="country"><span data-notr>' + P.flag(c[0]) + '</span> <span>' + esc(P.name(c)) + '</span></button>' + langChip() + '</div>' +
+      '<h1>Votre flotte, vos chauffeurs, votre argent. Sous contrôle.</h1>' +
+      proofs.map(function (p) { return '<div class="auth-pr">' + ui.badge(p[0], '#111827', '#F59E0B', 34) + '<span>' + esc(p[1]) + '</span></div>'; }).join('') +
+      '<form class="card" id="fLogin" autocomplete="on"><h2>J\'ai déjà un compte</h2>' +
+      '<div class="small muted" style="padding:0 0 8px">PDG ou gestionnaire : votre e-mail. Chauffeur : votre numéro de téléphone.</div>' +
+      '<label class="field"><input class="input" id="lId" name="username" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="E-mail ou téléphone"></label>' +
+      '<label class="field"><input class="input" id="lPw" name="password" type="password" autocomplete="current-password" placeholder="Mot de passe ou code"></label>' +
+      '<label class="check"><input type="checkbox" id="lKeep"' + (G.prefs.get('remember', '1') !== '0' ? ' checked' : '') + '><span>Se souvenir de moi</span></label>' +
+      '<button type="submit" class="btn full">Se connecter</button>' +
+      '<button type="button" class="link" data-act="forgot">Mot de passe oublié ?</button></form>' +
+      '<div class="small" style="color:#C7D2FE;text-align:center;padding:18px 0 0">Les chauffeurs utilisent l\'application Android Gestion Transport Pro.</div>' +
+      '<div class="small" style="color:#C7D2FE;text-align:center;padding:6px 0 0">Version ' + esc(APP_V) + '</div>' +
+      '</div></div>';
+    acts = {
+      lang: chooseLanguage,
+      country: chooseLoginCountry,
+      forgot: function () {
+        var raw = document.getElementById('lId').value.trim();
+        if (!raw) { ui.toast("Écrivez d'abord votre e-mail."); return; }
+        if (raw.indexOf('@') < 0) { ui.alert('Code secret oublié', "Les chauffeurs demandent un nouveau code depuis l'application Android, écran de connexion, « Mot de passe oublié ? »."); return; }
+        G.resetPassword(raw).then(function () { ui.alert('E-mail envoyé', 'Un lien pour changer le mot de passe a été envoyé à ' + raw + '.'); },
+          function (err) { ui.alert('Erreur', G.authError(err)); });
+      }
+    };
+    document.getElementById('fLogin').onsubmit = function (e) {
+      e.preventDefault();
+      var raw = document.getElementById('lId').value.trim(), pw = document.getElementById('lPw').value, keep = document.getElementById('lKeep').checked;
+      if (!G.toEmail(raw) || !pw) { ui.toast('Remplissez les deux champs.'); return; }
+      G.prefs.set('remember', keep ? '1' : '0');
+      showBusy('Connexion…');
+      G.signIn(raw, pw, keep).then(null, function (err) { showLogin(); document.getElementById('lId').value = raw; ui.alert('Connexion impossible', G.authError(err)); });
+    };
+  }
+  function chooseLoginCountry() {
+    var curC = G.loginCountry();
+    var opts = P.AF.slice().sort(function (a, b) { return P.name(P.get(a[1]) || [0, 0, 0, a[0]]).localeCompare(P.name(P.get(b[1]) || [0, 0, 0, b[0]])); }).map(function (c) {
+      var k = P.get(c[1]);
+      return { label: P.flag(c[1]) + '  ' + (k ? P.name(k) : c[0]), value: c[0], on: c[0] === curC, find: P.searchText(c) };
+    });
+    ui.choose('Votre pays', opts, function (v) { G.prefs.set('login_country', v); showLogin(); }, true);
+  }
+  function chooseLanguage() {
+    var hello = { fr: 'Bonjour', en: 'Hello', es: 'Hola', pt: 'Olá', ar: 'مرحبا' };
+    var opts = I.CODES.map(function (c, i) { return { label: I.NAMES[i], sub: hello[c], value: c, on: c === I.lang }; });
+    var sh = ui.choose('Langue', opts, function (v) { I.set(v).then(function () { if (shellOn) { buildShell(); render(); } else if (!S.uid) showLogin(); }); });
+    sh.el.setAttribute('data-notr', '');
+  }
+  G.chooseLanguage = chooseLanguage;
+  function showDriver() {
+    shellOn = false; closeSheets();
+    app.innerHTML = '<div class="auth"><div class="auth-in"><div class="auth-top"><img src="img/icon-192.png" alt=""><b>Gestion Transport Pro</b></div>' +
+      '<div class="card"><h2>Espace chauffeur</h2><p>Bonjour ' + esc(S.userName) + '. Vos missions, vos dépenses et vos bons de carburant sont dans l\'application Android Gestion Transport Pro : elle seule peut suivre le trajet du départ au retour.</p>' +
+      '<p class="muted small">Ce logiciel est réservé au PDG, aux gestionnaires et aux observateurs.</p><button type="button" class="btn full" data-act="out">Se déconnecter</button></div></div></div>';
+    acts = { out: function () { G.logout(); } };
+  }
+
+  /* ---------- Charpente ---------- */
+  function buildShell() {
+    shellOn = true;
+    app.innerHTML = '<div id="voile"></div><aside id="menu" aria-label="Menu"></aside><div id="main"><header id="top"></header><div id="sync" hidden></div><main id="content"></main></div>';
+    document.getElementById('voile').onclick = closeMenu;
+  }
+  function openMenu() { document.body.classList.add('menu-on'); }
+  function closeMenu() { document.body.classList.remove('menu-on'); }
+  function closeSheets() { while (sheets.length) drop(sheets[sheets.length - 1]); }
+
+  function mItem(icon, label, badge, on, go, extra) {
+    return '<button type="button" class="m-item' + (on ? ' on' : '') + '"' + (go ? ' data-go="' + esc(go) + '"' : '') + (extra || '') + '>' + IC(icon, 22) + '<span class="grow">' + esc(label) + '</span>' +
+      (badge ? '<span class="m-badge">' + esc(badge) + '</span>' : '') + '</button>';
+  }
+  function mGroup(key, icon, label, on, subs) {
+    var open = groupsOpen[key] || (on && !groupsShut[key]);
+    return '<button type="button" class="m-item' + (on ? ' on' : '') + '" data-grp="' + key + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + IC(icon, 22) + '<span class="grow">' + esc(label) + '</span>' + IC('chevron', 18, 'm-chev') + '</button>' +
+      (open ? subs.map(function (s) { return '<button type="button" class="m-item m-sub"' + (s[2] ? ' data-act="' + s[2] + '"' : ' data-go="' + esc(s[1]) + '"') + '>' + esc(s[0]) + '</button>'; }).join('') : '');
+  }
+  function buildMenu() {
+    var m = document.getElementById('menu'); if (!m) return;
+    var sc = cur.screen, has = G.has, is = G.is, h = '';
+    h += '<div class="m-top"><b data-notr>' + esc(S.companyName || 'Mon entreprise') + '</b><span>Gestion Transport Pro</span>' +
+      '<button type="button" class="m-search" data-go="search">' + IC('search', 18) + '<span>Rechercher : voyage, client, véhicule…</span></button></div><div class="m-list">';
+    h += mItem('home', 'Accueil', null, sc === 'home', 'home');
+    h += '<div class="m-title">Activité</div>';
+    if (has('voyages') || is.seesAll()) {
+      var s = [];
+      if (has('voyages') && !is.viewer()) s.push(['+ Nouveau voyage', 'trip-new']);
+      s.push(['En cours', 'trips/0'], ['Terminés', 'trips/1'], ['Annulés', 'trips/2'], ['Archivés', 'trips/3']);
+      h += mGroup('trips', 'route', 'Voyages', sc === 'trips' || sc === 'trip', s);
+    }
+    if (has('clients') || has('compta')) h += mGroup('clients', 'box', 'Clients', sc === 'clients' || sc === 'client', [['Liste', 'clients/0'], ['Créances', 'clients/1'], ['Factures', 'clients/2']]);
+    var tv = C.toVerifyCount();
+    h += mItem('receipt', 'Reçus à vérifier', tv > 0 ? String(tv) : null, sc === 'activity', 'activity');
+    h += '<div class="m-title">Flotte</div>';
+    h += mItem('truck', 'Véhicules', null, sc === 'trucks' || sc === 'truck', 'trucks');
+    h += mItem('person', 'Chauffeurs', null, sc === 'drivers' || sc === 'driverView', 'drivers');
+    h += mItem('map', 'Suivi en direct', null, sc === 'live', 'live');
+    var al = C.alerts().length;
+    h += mItem('warning', 'À surveiller', al > 0 ? String(al) : null, sc === 'alerts', 'alerts');
+    if (has('compta') || is.seesAll()) {
+      h += '<div class="m-title">Finances</div>';
+      if (G.seesStations()) {
+        h += mItem('fuel', 'Comptes station', null, sc === 'stations' || sc === 'station', 'stations');
+        var pb = G.canApproveBons() ? C.pendingBons().length : 0;
+        h += mItem('fuel', 'Bons de carburant', pb > 0 ? String(pb) : null, sc === 'bons', 'bons');
+      }
+      if (has('compta')) h += mGroup('compta', 'chart', 'Comptabilité', sc === 'compta', [['Performance', 'compta/0'], ['Factures', 'compta/1'], ['Par chauffeur', 'compta/2'], ['Par véhicule', 'compta/3'], ['Salaires', 'compta/5'], ['Carburant', 'compta/6']]);
+      h += mItem('delete', 'Saisies annulées', null, sc === 'trash', 'trash');
+    }
+    h += '<div class="m-title">Entreprise</div>';
+    h += mItem('shield', is.owner() ? 'Équipe et accès' : 'Sécurité', null, sc === 'access', 'access');
+    if (is.owner() || is.viewer()) h += mItem('history', 'Historique des actions', null, sc === 'audit', 'audit');
+    if (is.owner()) h += mItem('edit', "Infos de l'entreprise", null, sc === 'settings', 'settings');
+    h += mItem('person', 'Mon compte', null, false, null, ' data-act="account"');
+    h += '<button type="button" class="m-item" data-act="lang">' + IC('language', 22) + '<span class="grow">Langue · <span data-notr>' + esc(I.name()) + '</span></span></button>';
+    h += mItem('key', "Guide d'utilisation", null, sc === 'guide', 'guide');
+    h += mItem('flag', 'À propos', null, sc === 'about', 'about');
+    h += mItem('logout', 'Se déconnecter', null, false, null, ' data-act="logout"');
+    h += '<div class="m-ver">Version ' + esc(APP_V) + '</div></div>';
+    var l = m.querySelector('.m-list'), y = l ? l.scrollTop : 0;
+    m.innerHTML = h;
+    l = m.querySelector('.m-list'); if (l) l.scrollTop = y;
+  }
+
+  /* Fil d'Ariane affiché au-dessus du titre (comme crumbFor() de l'application) */
+  function crumbFor(s) {
+    switch (s) {
+      case 'trips': case 'trip': return 'Activité › Voyages';
+      case 'clients': case 'client': return 'Activité › Clients';
+      case 'activity': return 'Activité › Reçus à vérifier';
+      case 'expense': return 'Activité › Dépense';
+      case 'trucks': case 'truck': return 'Flotte › Véhicules';
+      case 'invoice': return 'Finances › Factures';
+      case 'salary': return 'Finances › Salaires';
+      case 'month': case 'sum': return 'Finances › Performance';
+      case 'drivers': case 'driverView': return 'Flotte › Chauffeurs';
+      case 'live': return 'Flotte › Suivi en direct';
+      case 'alerts': return 'Flotte › À surveiller';
+      case 'stations': case 'station': case 'deposit': return 'Finances › Comptes station';
+      case 'bons': return 'Finances › Bons de carburant';
+      case 'compta': return 'Finances › Comptabilité';
+      case 'trash': return 'Finances › Saisies annulées';
+      case 'access': return 'Entreprise › ' + (G.is.owner() ? 'Équipe et accès' : 'Sécurité');
+      case 'audit': return 'Entreprise › Historique des actions';
+      default: return null;
+    }
+  }
+  var menuBtn = '<button type="button" class="t-ico t-menu" data-act="menu" aria-label="Menu">' + IC('menu', 24) + '</button>';
+  /* Barre du haut d'une page : { title, sub, action: { label, act }, back } */
+  function setHead(o) {
+    var t = document.getElementById('top'); if (!t) return;
+    var crumb = crumbFor(cur.screen);
+    t.innerHTML = '<div class="t-row">' + (o.back ? '<button type="button" class="t-ico t-back" data-act="back" aria-label="Retour">' + IC('back', 24) + '</button>' : menuBtn) +
+      '<div class="t-tt">' + (crumb ? '<small>' + esc(crumb) + '</small>' : '') + '<b>' + esc(o.title) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</div>' +
+      (o.action && !G.is.viewer() ? '<button type="button" class="btn amber small" data-act="' + esc(o.action.act) + '">' + esc(o.action.label) + '</button>' : '') + '</div>';
+  }
+  function homeHead() {
+    var t = document.getElementById('top'); if (!t) return;
+    var unseen = C.toVerifyCount();
+    t.innerHTML = '<div class="t-row">' + menuBtn + '<div class="t-co" data-notr>' + esc(S.companyName || 'Mon entreprise') + '</div>' +
+      '<button type="button" class="t-ico" data-go="activity" aria-label="Reçus des chauffeurs">' + IC('bell', 24) + (unseen > 0 ? '<i>' + Math.min(unseen, 99) + '</i>' : '') + '</button>' +
+      '<button type="button" class="t-ico" data-act="account" aria-label="Mon compte">' + IC('person', 24) + '</button></div>';
+  }
+  G.homeHead = homeHead;
+
+  /* Bandeau sous la barre du haut : hors ligne, saisies en attente, puis « tout est envoyé » */
+  function updateSyncBar() {
+    var b = document.getElementById('sync'); if (!b) return;
+    var n = S.pending;
+    if (!S.online) { b.hidden = false; b.style.background = '#92400E'; b.textContent = 'Hors ligne' + (n > 0 ? ' · ' + n + ' saisie' + (n > 1 ? 's' : '') + " en attente d'envoi" : ' · vos saisies seront envoyées au retour du réseau'); }
+    else if (n > 0) { b.hidden = false; b.style.background = '#B45309'; b.textContent = 'Envoi en cours · ' + n + ' saisie' + (n > 1 ? 's' : '') + ' en attente'; }
+    else if (S.lastPendingShown > 0) { b.hidden = false; b.style.background = '#047857'; b.textContent = 'Tout est envoyé ✓'; setTimeout(function () { if (S.pending === 0 && S.online) b.hidden = true; }, 3000); }
+    else b.hidden = true;
+    S.lastPendingShown = n;
+  }
+
+  /* ---------- Pages ---------- */
+  function parse() {
+    var h = location.hash.replace(/^#\/?/, ''), i = h.indexOf('/');
+    var sc = i < 0 ? h : h.substring(0, i), arg = i < 0 ? '' : decodeURIComponent(h.substring(i + 1));
+    return { screen: sc || 'home', arg: arg };
+  }
+  /* Ouvre une page. Les onglets passent par l'adresse (« trips/1 »). */
+  G.go = function (to, replace) {
+    var h = '#/' + to;
+    closeMenu();
+    if (location.hash === h) { window.scrollTo(0, 0); return; }
+    scrolls[navN] = window.scrollY;
+    if (replace) history.replaceState({ n: navN, s: 0 }, '', h);
+    else { navN++; history.pushState({ n: navN, s: 0 }, '', h); }
+    cur = parse(); render(); window.scrollTo(0, 0);
+  };
+  G.back = function () { history.back(); };
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {}, s = st.s || 0;
+    if (sheets.length > s) { while (sheets.length > s) drop(sheets[sheets.length - 1]); if ((st.n || 0) === navN) return; }
+    if (!shellOn) return;
+    scrolls[navN] = window.scrollY;
+    navN = st.n || 0;
+    cur = parse(); render();
+    var y = scrolls[navN] || 0;
+    window.scrollTo(0, y); setTimeout(function () { window.scrollTo(0, y); }, 60);
+  });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (sheets.length) sheets[sheets.length - 1].close(); else closeMenu(); } });
+
+  function render() {
+    if (!shellOn) return;
+    var content = document.getElementById('content'); if (!content) return;
+    acts = {};
+    var view = G.views[cur.screen] || G.views._soon;
+    var ctx = { arg: cur.arg, screen: cur.screen, el: content, head: setHead, on: function (name, fn) { acts[name] = fn; } };
+    var html;
+    try { html = view(ctx); }
+    catch (err) { if (window.console) console.error(err); html = '<div class="card"><h3>Cette page ne s\'est pas ouverte</h3><p class="muted">' + esc(err && err.message || '') + '</p><button type="button" class="btn" data-act="reload">Recharger</button></div>'; setHead({ title: 'Petit souci' }); }
+    if (typeof html === 'string') content.innerHTML = html;
+    buildMenu(); updateSyncBar();
+  }
+  /* Les données ont changé : on redessine à la même hauteur, sauf pendant qu'une fenêtre est ouverte ou qu'on écrit. */
+  function schedule() {
+    if (!shellOn) return;
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      var a = document.activeElement;
+      if (sheets.length || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.nodeName) && a.closest && a.closest('#content'))) { pendingRefresh = true; return; }
+      var y = window.scrollY; render(); window.scrollTo(0, y);
+    }, 80);
+  }
+  G.refresh = schedule;
+  document.addEventListener('focusout', function () { if (pendingRefresh && !sheets.length) { pendingRefresh = false; schedule(); } });
+
+  /* Touches communes à toutes les pages */
+  var common = {
+    menu: openMenu,
+    back: function () { history.back(); },
+    reload: function () { location.reload(); },
+    lang: chooseLanguage,
+    logout: function () { ui.confirm('Se déconnecter', 'Voulez-vous vous déconnecter de ce logiciel ?', 'Se déconnecter', function () { G.logout(); }); },
+    account: function () {
+      var sh = ui.sheet('Mon compte', '<div class="list" style="box-shadow:none">' +
+        ui.row({ icon: 'person', title: S.userName || '—', sub: G.roleLabel(S.role) }) +
+        ui.row({ icon: 'send', title: S.email.indexOf(G.PHONE_DOMAIN) > 0 ? '+' + S.email.replace(G.PHONE_DOMAIN, '') : S.email, sub: 'Identifiant de connexion' }) +
+        ui.row({ icon: 'truck', title: S.companyName || '—', sub: G.country() + ' · ' + G.cur() }) + '</div>' +
+        (S.role === 'gestionnaire' ? '<p class="small muted">Vos tâches : ' + esc(G.permSummary(S.myMember.perms)) + '</p>' : '') +
+        '<div class="row2"><button type="button" class="btn ghost" data-x="lang">Langue</button><button type="button" class="btn" data-x="out">Se déconnecter</button></div>');
+      sh.body.querySelector('[data-x=lang]').onclick = function () { sh.close(); setTimeout(chooseLanguage, 50); };
+      sh.body.querySelector('[data-x=out]').onclick = function () { sh.close(); setTimeout(function () { G.logout(); }, 50); };
+    }
+  };
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    var g = e.target.closest('[data-grp]');
+    if (g) { var k = g.getAttribute('data-grp'), open = g.getAttribute('aria-expanded') === 'true'; groupsOpen[k] = !open; groupsShut[k] = open; buildMenu(); return; }
+    var a = e.target.closest('[data-act]');
+    if (a && !a.disabled) {
+      var name = a.getAttribute('data-act'), f = acts[name] || common[name];
+      if (f) { if (a.closest('#menu')) closeMenu(); f(a, e); }
+      return;
+    }
+    var go = e.target.closest('[data-go]');
+    if (go && shellOn) { e.preventDefault(); G.go(go.getAttribute('data-go')); }
+  });
+
+  /* Page pas encore faite dans le logiciel (elle existe dans l'application Android) */
+  G.views._soon = function (ctx) {
+    var names = { trips: 'Voyages', trip: 'Voyage', 'trip-new': 'Nouveau voyage', clients: 'Clients', client: 'Client', activity: 'Reçus à vérifier', trucks: 'Véhicules', drivers: 'Chauffeurs', live: 'Suivi en direct',
+      alerts: 'À surveiller', stations: 'Comptes station', bons: 'Bons de carburant', compta: 'Comptabilité', trash: 'Saisies annulées', access: 'Équipe et accès', audit: 'Historique des actions',
+      settings: "Infos de l'entreprise", guide: "Guide d'utilisation", about: 'À propos', search: 'Recherche' };
+    ctx.head({ title: names[ctx.screen] || 'Page' });
+    return '<div class="card"><h3>Cette page arrive bientôt</h3><p class="muted">Elle est en cours de construction dans le logiciel. En attendant, elle est déjà dans l\'application Android Gestion Transport Pro.</p>' +
+      '<button type="button" class="btn" data-go="home">Retour à l\'accueil</button></div>';
+  };
+
+  /* ---------- Démarrage ---------- */
+  G.on('login', showLogin);
+  G.on('busy', showBusy);
+  G.on('session', function () {
+    if (G.is.driver()) { showDriver(); return; }
+    buildShell();
+    navN = (history.state && history.state.n) || 0;
+    if (!history.state) history.replaceState({ n: navN, s: 0 }, '', location.hash || '#/home');
+    cur = parse(); render();
+  });
+  G.on('refresh', schedule);
+  G.on('sync', updateSyncBar);
+  G.on('toast', ui.toast);
+  G.on('alert', function (t, m) { if (!S.uid) showLogin(); ui.alert(t, m); });
+  G.on('failed', function (t, m, retry) {
+    shellOn = false;
+    app.innerHTML = '<div class="auth-busy"><b>' + esc(t) + '</b><div style="white-space:pre-line">' + esc(m) + '</div><button type="button" class="btn amber" data-act="retry">Réessayer</button></div>';
+    acts = { retry: retry };
+  });
+
+  /* Nouvelle version : le logiciel se recharge tout seul à un moment calme. */
+  var lastCheck = 0;
+  function checkUpdate() {
+    if (Date.now() - lastCheck < 60000) return; lastCheck = Date.now();
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.v || String(j.v) === APP_V) return;
+      var a = document.activeElement;
+      if (sheets.length || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.nodeName))) { lastCheck = 0; return; }
+      location.reload();
+    }, function () { });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    app = document.getElementById('app');
+    showBusy('Chargement…');
+    I.watch(document.body);
+    I.init(APP_V).then(function () { G.start(); });
+    setInterval(checkUpdate, 5 * 60000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpdate(); });
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { });
+  });
+})();

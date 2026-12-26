@@ -1,0 +1,359 @@
+/* Gestion Transport Pro — la base : connexion à Firebase, compte, droits et listes en direct.
+   Même base et mêmes comptes que l'application Android (MainActivity.java) : chaque règle d'ici est reprise de là-bas,
+   avec les mêmes noms, pour que les deux restent d'accord. Ce fichier ne dessine rien : voir js/ecran.js. */
+(function () {
+  'use strict';
+  var U = window.GTP_U, P = window.GTP_PAYS;
+  var str = U.str, num = U.num;
+  var PHONE_DOMAIN = '@tel.transportmanager.app';
+  var TRIAL_DAYS = 60;
+  /* Marge pour les horloges mal réglées : on relit les 2 derniers jours de changements ; relecture complète une fois par semaine. */
+  var SYNC_MARGIN = 2 * U.DAY, FULL_EVERY = 7 * U.DAY;
+
+  var S = {
+    uid: null, companyId: null, role: '', userName: '', myDriverId: '', email: '',
+    company: {}, companyName: '', myMember: {}, cfg: {},
+    trucks: [], drivers: [], stations: [], trips: [], expenses: [], invites: [], clients: [], payments: [], members: [],
+    staff: [], payroll: [], deposits: [], bons: [], resets: [],
+    dTrucks: [], dDrivers: [], dStations: [], cTrips: [], cExpenses: [], dClients: [], cPayments: [], cPayroll: [], cDeposits: [],
+    pendingIds: {}, fullHistory: false, online: navigator.onLine !== false, pending: 0, lastPendingShown: 0, ready: false
+  };
+  var G = window.GTP = window.GTP || {};
+  G.S = S; G.views = {}; G.PHONE_DOMAIN = PHONE_DOMAIN; G.TRIAL_DAYS = TRIAL_DAYS;
+  G.PERM_KEYS = ['voyages', 'depenses', 'clients', 'flotte', 'inviter', 'compta', 'supprimer'];
+  G.PERM_LABELS = ['Voyages : créer, modifier, clôturer', 'Dépenses : saisir et valider les reçus', 'Clients, paiements et factures', 'Véhicules et chauffeurs',
+    'Inviter des chauffeurs', 'Voir la comptabilité, les bénéfices et les rapports', 'Annuler des saisies (avec motif, jamais effacées)'];
+  G.PERM_SHORT = ['Voyages', 'Dépenses', 'Clients', 'Flotte', 'Invitations', 'Comptabilité', 'Annulation'];
+
+  var auth = null, db = null, regs = [], pendingBy = [], payListening = false, depListening = false, bonErrShown = false;
+
+  /* ---------- Réglages gardés sur l'appareil (comme les « prefs » de l'application) ---------- */
+  var prefs = {
+    get: function (k, d) { try { var v = localStorage.getItem('gtp_' + k); return v == null ? d : v; } catch (e) { return d; } },
+    num: function (k, d) { var v = parseInt(prefs.get(k, ''), 10); return isNaN(v) ? d : v; },
+    set: function (k, v) { try { localStorage.setItem('gtp_' + k, String(v)); } catch (e) { } },
+    del: function (k) { try { localStorage.removeItem('gtp_' + k); } catch (e) { } },
+    has: function (k) { try { return localStorage.getItem('gtp_' + k) != null; } catch (e) { return false; } }
+  };
+  G.prefs = prefs;
+
+  /* ---------- Droits (mêmes règles que l'application) ---------- */
+  function onTrial() { var plan = str(S.company.plan); return plan === '' || plan === 'essai'; }
+  function accessUntil() {
+    var c = S.company;
+    if (!c || !Object.keys(c).length) return Infinity;
+    var plan = str(c.plan);
+    if (plan !== '' && plan !== 'essai') { var paid = num(c.paidUntil); return paid > 0 ? paid : Infinity; }
+    var created = num(c.createdAt);
+    if (created <= 0) return Infinity;
+    return Math.max(created + TRIAL_DAYS * U.DAY, num(c.trialEnds));
+  }
+  function locked() { return Date.now() > accessUntil(); }
+  function isStaff() { return S.role === 'patron' || S.role === 'gestionnaire'; }
+  function isDriver() { return S.role === 'chauffeur'; }
+  /* Observateur en lecture seule : voit tout, ne modifie rien (aussi quand l'essai ou l'abonnement est terminé). */
+  function isViewer() { return S.role === 'lecteur' || locked(); }
+  function seesAll() { return isStaff() || isViewer(); }
+  function isOwner() { return S.role === 'patron'; }
+  function myPerms() {
+    var m = U.mapOf(S.myMember.perms) || {}, on = {};
+    Object.keys(m).forEach(function (k) { if (m[k] === true) on[k] = true; });
+    return on;
+  }
+  /* Droit sur une tâche : le PDG a tout, le gestionnaire ce que le PDG lui a confié, l'observateur voit la comptabilité. */
+  function has(perm) {
+    if (isOwner()) return true;
+    if (S.role === 'gestionnaire') return myPerms()[perm] === true;
+    if (isViewer()) return perm === 'compta';
+    return false;
+  }
+  function canEdit() { return isOwner() || (S.role === 'gestionnaire' && Object.keys(myPerms()).length > 0); }
+  function canPay() { return isOwner() || (S.role === 'gestionnaire' && has('compta')); }
+  function canApproveBons() { return !isViewer() && has('depenses'); }
+  function seesStations() { return has('depenses') || has('compta'); }
+  function canDeposit() { return !isViewer() && (isOwner() || has('compta')); }
+  function canEditStations() { return !isViewer() && (has('flotte') || has('depenses') || has('compta')); }
+  function roleLabel(r) {
+    switch (r || '') {
+      case 'patron': return 'PDG';
+      case 'gestionnaire': return 'Gestionnaire';
+      case 'lecteur': return 'Observateur (lecture seule)';
+      case 'chauffeur': return 'Chauffeur';
+      default: return r || '';
+    }
+  }
+  function permSummary(perms) {
+    var m = U.mapOf(perms); if (!m) return 'Aucune tâche';
+    var out = [];
+    G.PERM_KEYS.forEach(function (k, i) { if (m[k] === true) out.push(G.PERM_SHORT[i]); });
+    return out.length ? out.join(', ') : 'Aucune tâche';
+  }
+  function country() { var c = str(S.company.country); return c === '' ? 'Sénégal' : c; }
+  /* Monnaie de l'entreprise (FCFA au Sénégal) */
+  function cur() { var c = P.af(country()); return c ? c[P.F.CUR] : 'FCFA'; }
+  function cash(v) { return U.money(v) + ' ' + cur(); }
+  function loginCountry() { return prefs.get('login_country', 'Sénégal'); }
+  G.is = { staff: isStaff, driver: isDriver, viewer: isViewer, owner: isOwner, locked: locked, trial: onTrial, seesAll: seesAll };
+  G.has = has; G.canEdit = canEdit; G.canPay = canPay; G.canApproveBons = canApproveBons; G.seesStations = seesStations;
+  G.canDeposit = canDeposit; G.canEditStations = canEditStations; G.myPerms = myPerms; G.accessUntil = accessUntil;
+  G.roleLabel = roleLabel; G.permSummary = permSummary; G.country = country; G.cur = cur; G.cash = cash; G.loginCountry = loginCountry;
+
+  /* ---------- Identifiant de connexion ---------- */
+  /* Un numéro de téléphone devient un identifiant de connexion (le chauffeur n'a pas besoin d'e-mail). */
+  function toEmail(raw) {
+    var s = raw == null ? '' : String(raw).trim();
+    if (s === '' || s.indexOf('@') >= 0) return s;
+    var d = P.intl(s, S.companyId ? country() : loginCountry());
+    return d === '' ? '' : d + PHONE_DOMAIN;
+  }
+  function phoneKey(raw) {
+    var e = toEmail(raw), n = PHONE_DOMAIN.length;
+    return e.slice(-n) === PHONE_DOMAIN ? e.substring(0, e.length - n) : '';
+  }
+  /* Un chauffeur qui a récupéré son accès a un nouveau compte ; logins/{numéro} donne le bon. */
+  function resolveLogin(raw) {
+    var e = toEmail(raw);
+    if (String(raw).indexOf('@') >= 0) return Promise.resolve(e);
+    return db.collection('logins').doc(phoneKey(raw)).get().then(function (d) {
+      return d && d.exists && str(d.get('email')) !== '' ? str(d.get('email')) : e;
+    }, function () { return e; });
+  }
+  function authError(e) {
+    var m = ((e && (e.code || '')) + ' ' + (e && e.message || '')).toLowerCase();
+    if (m.indexOf('network') >= 0) return 'Pas de connexion Internet. Réessayez quand le réseau revient.';
+    if (m.indexOf('already-in-use') >= 0 || m.indexOf('already in use') >= 0) return 'Ce compte existe déjà. Utilisez « Se connecter ».';
+    if (m.indexOf('badly formatted') >= 0 || m.indexOf('invalid-email') >= 0) return "L'identifiant n'est pas valide.";
+    if (m.indexOf('weak') >= 0) return 'Le mot de passe est trop court.';
+    if (m.indexOf('credential') >= 0 || m.indexOf('password') >= 0 || m.indexOf('user-not-found') >= 0 || m.indexOf('no user') >= 0) return 'Identifiant ou mot de passe incorrect.';
+    if (m.indexOf('blocked') >= 0 || m.indexOf('too-many') >= 0 || m.indexOf('too many') >= 0) return "Trop d'essais. Attendez quelques minutes.";
+    return e && e.message ? e.message : 'Erreur inconnue.';
+  }
+  G.toEmail = toEmail; G.phoneKey = phoneKey; G.authError = authError;
+
+  /* ---------- Firebase ---------- */
+  G.start = function () {
+    firebase.initializeApp(window.GTP_FB);
+    auth = firebase.auth(); db = firebase.firestore();
+    try { db.settings({ cacheSizeBytes: firebase.firestore.CACHE_SIZE_UNLIMITED, merge: true }); } catch (e) { }
+    /* Mémoire hors ligne : le logiciel garde les fiches dans l'appareil, comme l'application. */
+    db.enablePersistence({ synchronizeTabs: true }).catch(function () { });
+    G.auth = auth; G.db = db;
+    window.addEventListener('online', function () { S.online = true; G.emit('sync'); });
+    window.addEventListener('offline', function () { S.online = false; G.emit('sync'); });
+    auth.onAuthStateChanged(function (u) {
+      if (u) { if (S.uid !== u.uid) loadProfile(u.uid); }
+      else { clearSession(); G.emit('login'); }
+    });
+  };
+
+  /* Petits signaux entre la base et l'écran : 'login', 'busy', 'session', 'refresh', 'sync', 'alert', 'toast' */
+  var subs = {};
+  G.on = function (ev, f) { (subs[ev] = subs[ev] || []).push(f); };
+  G.emit = function (ev, a, b, c) { (subs[ev] || []).forEach(function (f) { try { f(a, b, c); } catch (e) { if (window.console) console.error(e); } }); };
+  function refresh() { G.emit('refresh'); }
+
+  G.signIn = function (raw, pw, keep) {
+    var P0 = firebase.auth.Auth.Persistence;
+    return auth.setPersistence(keep ? P0.LOCAL : P0.SESSION).catch(function () { })
+      .then(function () { return resolveLogin(raw); })
+      .then(function (e) { return auth.signInWithEmailAndPassword(e, pw); });
+  };
+  G.resetPassword = function (email) { return auth.sendPasswordResetEmail(email); };
+  G.logout = function () { stopListeners(); clearSession(); return auth.signOut(); };
+
+  function clearSession() {
+    stopListeners();
+    ['trucks', 'drivers', 'stations', 'trips', 'expenses', 'invites', 'clients', 'payments', 'members', 'staff', 'payroll', 'deposits', 'bons', 'resets',
+      'dTrucks', 'dDrivers', 'dStations', 'cTrips', 'cExpenses', 'dClients', 'cPayments', 'cPayroll', 'cDeposits'].forEach(function (k) { S[k].length = 0; });
+    S.pendingIds = {}; S.company = {}; S.companyName = ''; S.myMember = {}; S.uid = null; S.companyId = null; S.role = ''; S.userName = ''; S.myDriverId = ''; S.email = ''; S.ready = false;
+  }
+
+  function loadProfile(userId) {
+    G.emit('busy', 'Chargement…');
+    db.collection('users').doc(userId).get().then(function (d) {
+      if (!d || !d.exists) {
+        auth.signOut();
+        G.emit('alert', 'Compte non lié', "Ce compte n'est rattaché à aucune entreprise.");
+        return;
+      }
+      S.uid = userId;
+      S.companyId = d.get('companyId');
+      S.role = str(d.get('role'));
+      S.userName = str(d.get('name'));
+      S.myDriverId = str(d.get('driverId'));
+      S.email = (auth.currentUser && auth.currentUser.email) || '';
+      S.ready = true;
+      db.collection('companies').doc(S.companyId).get().then(function (cd) { if (cd && cd.exists) { S.companyName = str(cd.get('name')); refresh(); } }, function () { });
+      if (!isDriver()) startListeners();
+      G.emit('session');
+    }, function (err) {
+      G.emit('failed', 'Impossible de charger le compte', (err && err.message || '') + '\n\nVérifiez la connexion Internet.', function () { loadProfile(userId); });
+    });
+  }
+
+  /* ---------- Données en direct ---------- */
+  function col(name) { return db.collection('companies').doc(S.companyId).collection(name); }
+  G.col = col;
+  function stopListeners() { regs.forEach(function (u) { try { u(); } catch (e) { } }); regs = []; pendingBy = []; payListening = false; depListening = false; }
+  function isCancelled(m) { return !!m && (m.cancelled === true || m.deleted === true); }
+  G.isCancelled = isCancelled;
+  function historyCutoff() { var k = new Date(); k.setMonth(k.getMonth() - 12); k.setDate(1); return U.startOfDay(k.getTime()); }
+  function docMap(d) { var m = d.data() || {}; m.id = d.id; return m; }
+  function fill(target, list) { target.length = 0; Array.prototype.push.apply(target, list); }
+  function setPending(target, n) {
+    var i; for (i = 0; i < pendingBy.length; i++) if (pendingBy[i][0] === target) { pendingBy[i][1] = n; break; }
+    if (i === pendingBy.length) pendingBy.push([target, n]);
+    var t = 0; pendingBy.forEach(function (p) { t += p[1]; });
+    S.pending = t; G.emit('sync');
+  }
+
+  function listen(q, target, cancelled, isExpenses) {
+    regs.push(q.onSnapshot({ includeMetadataChanges: true }, function (qs) {
+      var keep = [], gone = [], pend = 0;
+      if (isExpenses) S.pendingIds = {};
+      qs.forEach(function (d) {
+        var p = d.metadata.hasPendingWrites; if (p) pend++;
+        var m = docMap(d);
+        if (cancelled && isCancelled(m)) { gone.push(m); return; }
+        keep.push(m);
+        if (isExpenses && p) S.pendingIds[d.id] = true;
+      });
+      fill(target, keep); if (cancelled) fill(cancelled, gone);
+      setPending(target, pend);
+      refresh();
+    }, function (e) { G.emit('toast', 'Synchronisation : ' + (e && e.message || '')); }));
+  }
+  function syncKey(name) { return 'sync_' + S.companyId + '_' + S.uid + '_' + name; }
+
+  /* L'appareil garde tout dans sa mémoire hors ligne ; on ne demande à Firebase que les fiches modifiées depuis la dernière
+     synchronisation (champ updatedAt). Relecture complète une fois par semaine. Moins de lectures, donc moins de frais. */
+  function listenDelta(name, full, target, cancelled, isExpenses) {
+    var since = prefs.num(syncKey(name), 0), lastFull = prefs.num(syncKey(name) + '_full', 0), now = Date.now();
+    var doFull = since <= 0 || now - lastFull > FULL_EVERY || (isExpenses && S.fullHistory);
+    if (doFull) {
+      regs.push(full.onSnapshot({ includeMetadataChanges: true }, function (qs) {
+        if (!qs.metadata.fromCache) { prefs.set(syncKey(name), Date.now()); prefs.set(syncKey(name) + '_full', Date.now()); }
+      }, function () { }));
+      listen(full, target, cancelled, isExpenses);
+      return;
+    }
+    var store = {}, order = [], pendingSet = {};
+    var cutoff = isExpenses && !S.fullHistory ? historyCutoff() : -Infinity;
+    function put(m) { if (!store[m.id]) order.push(m.id); store[m.id] = m; }
+    function rebuild() {
+      var keep = [], gone = [];
+      if (isExpenses) S.pendingIds = {};
+      order.forEach(function (id) {
+        var m = store[id];
+        if (cutoff !== -Infinity && num(m.date) < cutoff) return;
+        if (cancelled && isCancelled(m)) { gone.push(m); return; }
+        keep.push(m);
+        if (isExpenses && pendingSet[id]) S.pendingIds[id] = true;
+      });
+      fill(target, keep); if (cancelled) fill(cancelled, gone);
+      refresh();
+    }
+    /* 1) Tout ce que l'appareil connaît déjà : gratuit, sans réseau. */
+    full.get({ source: 'cache' }).then(function (qs) {
+      qs.forEach(function (d) { if (!store[d.id]) put(docMap(d)); });
+      rebuild();
+    }, function () { });
+    /* 2) Seulement les changements depuis la dernière fois. */
+    regs.push(col(name).where('updatedAt', '>', since - SYNC_MARGIN).onSnapshot({ includeMetadataChanges: true }, function (qs) {
+      var pend = 0;
+      qs.forEach(function (d) {
+        var p = d.metadata.hasPendingWrites; if (p) pend++;
+        if (p) pendingSet[d.id] = true; else delete pendingSet[d.id];
+        put(docMap(d));
+      });
+      setPending(target, pend);
+      if (!qs.metadata.fromCache) prefs.set(syncKey(name), Date.now());
+      rebuild();
+    }, function () {
+      /* Index manquant ou refus : on revient à la lecture complète au prochain démarrage. */
+      prefs.del(syncKey(name));
+    }));
+  }
+
+  function startPayListeners() {
+    if (payListening || !S.companyId || !canPay()) return;
+    payListening = true;
+    listen(col('staff'), S.staff, null, false);
+    listen(col('payroll'), S.payroll, S.cPayroll, false);
+  }
+  /* Dépôts : lus par ceux qui voient les dépenses ou la comptabilité (les droits arrivent après le profil). */
+  function startDepositListener() {
+    if (depListening || !S.companyId || isDriver() || !seesStations()) return;
+    depListening = true;
+    listen(col('deposits'), S.deposits, S.cDeposits, false);
+  }
+  function watchBons() {
+    if (!seesAll()) return;
+    var since = Date.now() - 30 * U.DAY;
+    regs.push(col('bons').where('updatedAt', '>', since).onSnapshot(function (qs) {
+      var l = []; qs.forEach(function (d) { l.push(docMap(d)); });
+      fill(S.bons, l); refresh();
+    }, function (e) {
+      if (!bonErrShown) { bonErrShown = true; G.emit('alert', 'Bons de carburant', 'Lecture impossible : ' + (e && e.message || '') + '\n\nRéessayez dans un instant. Si le problème continue, contactez le support.'); }
+    }));
+  }
+  /* Codes oubliés des chauffeurs : resets/{numéro} en « demande » */
+  var resetsCheckedAt = 0;
+  function checkResets(force) {
+    if (!has('inviter') || isViewer() || !S.drivers.length) return;
+    if (!force && Date.now() - resetsCheckedAt < 60000) return;
+    resetsCheckedAt = Date.now();
+    S.drivers.forEach(function (d) {
+      if (d.deleted === true) return;
+      var k = phoneKey(str(d.phone));
+      if (k.length < 9) return;
+      db.collection('resets').doc(k).get().then(function (r) {
+        for (var i = S.resets.length - 1; i >= 0; i--) if (str(S.resets[i].phone) === k) S.resets.splice(i, 1);
+        if (!r || !r.exists || str(r.get('status')) !== 'demande') { refresh(); return; }
+        var m = r.data(); m.driverId = str(d.id); m.driverName = str(d.name);
+        S.resets.push(m); refresh();
+      }, function () { });
+    });
+  }
+  G.checkResets = checkResets;
+
+  function startListeners() {
+    stopListeners();
+    regs.push(db.collection('config').doc('app').onSnapshot(function (d) {
+      if (!d || !d.exists) return;
+      ['whatsapp', 'email', 'phone', 'privacyUrl', 'deleteUrl', 'demoAccounts'].forEach(function (k) { var v = d.get(k); if (v != null && String(v).trim() !== '') S.cfg[k] = String(v).trim(); });
+    }, function () { }));
+    regs.push(db.collection('companies').doc(S.companyId).onSnapshot(function (d) {
+      if (!d || !d.exists || !d.data()) return;
+      S.company = d.data(); S.companyName = str(S.company.name);
+      refresh();
+    }, function () { }));
+    var me = col('members').doc(S.uid);
+    me.get().then(function (d) {
+      if (d && !d.exists) me.set({ name: S.userName, role: S.role, driverId: S.myDriverId, contact: S.email, joinedAt: Date.now(), revoked: false, perms: {} });
+    }, function () { });
+    regs.push(me.onSnapshot(function (d) {
+      if (!d || !d.exists) return;
+      if (d.get('revoked') === true) { G.emit('revoked'); return; }
+      S.myMember = d.data() || {};
+      startPayListeners(); startDepositListener();
+      refresh();
+    }, function () { }));
+    listen(col('trucks'), S.trucks, S.dTrucks, false);
+    listen(col('drivers'), S.drivers, S.dDrivers, false);
+    listen(col('stations'), S.stations, S.dStations, false);
+    listenDelta('trips', col('trips'), S.trips, S.cTrips, false);
+    listenDelta('expenses', S.fullHistory ? col('expenses') : col('expenses').where('date', '>=', historyCutoff()), S.expenses, S.cExpenses, true);
+    if (isOwner() || S.role === 'gestionnaire') listen(db.collection('invites').where('companyId', '==', S.companyId), S.invites, null, false);
+    listenDelta('clients', col('clients'), S.clients, S.dClients, false);
+    listenDelta('payments', col('payments'), S.payments, S.cPayments, false);
+    listen(col('members'), S.members, null, false);
+    startPayListeners(); startDepositListener(); watchBons();
+    setTimeout(function () { if (S.uid) checkResets(true); }, 4000);
+  }
+  /* Dépenses de plus de 12 mois : chargées à la demande. */
+  G.loadFullHistory = function () { if (S.fullHistory) return; S.fullHistory = true; G.emit('toast', 'Chargement des mois anciens…'); startListeners(); };
+
+  /* Accès retiré par le PDG pendant que le logiciel est ouvert */
+  G.on('revoked', function () { G.logout(); });
+})();
