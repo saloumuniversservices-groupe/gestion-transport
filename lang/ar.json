@@ -2282,5 +2282,7 @@
  "+ Ajouter ›": "+ إضافة ›",
  "Entretien et réparation": "الصيانة والإصلاح",
  "Frais de route": "مصاريف الطريق",
- "Frais du chauffeur": "مصاريف السائق"
+ "Frais du chauffeur": "مصاريف السائق",
+ "Chauffeur concerné": "السائق المعني",
+ "Touchez un chauffeur pour voir ses frais.": "اضغط على سائق لرؤية مصاريفه."
 }

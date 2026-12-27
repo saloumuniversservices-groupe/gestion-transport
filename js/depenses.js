@@ -138,12 +138,31 @@
       /* les catégories de la famille, puis celles que les fiches portent en plus (anciens noms) */
       var cats = f.cats.slice();
       l0.forEach(function (e) { var c = str(e.category); if (C.famOf(c) === f && cats.indexOf(c) < 0) cats.push(c); });
-      var html = cats.map(function (c) {
-        var col = C.catColor(c), m = l0.filter(function (e) { return str(e.category) === c; }).sort(function (x, y) { return whenOf(y) - whenOf(x); }), n = m.length;
+      function byCat(list, all) {
+        return cats.map(function (c) {
+        var col = C.catColor(c), m = list.filter(function (e) { return str(e.category) === c; }).sort(function (x, y) { return whenOf(y) - whenOf(x); }), n = m.length, sum = 0;
+        m.forEach(function (e) { sum += num(e.amount); });
+        if (!n && !all) return '';
         return '<div class="dt-fam"><div class="dt-fh">' + ui.badge(C.catIcon(c), col, ui.tint(col, 0.85), 32) + '<span class="grow"><b>' + esc(c !== '' ? c : 'Autre') + '</b><small>' +
-          esc(n ? n + ' saisie' + (n > 1 ? 's' : '') : 'Aucune dépense') + '</small></span><b class="dt-ft"' + (n ? ' style="color:' + RED + '"' : '') + '>' + esc(cash(cSum[c] || 0)) + '</b></div>' +
+          esc(n ? n + ' saisie' + (n > 1 ? 's' : '') : 'Aucune dépense') + '</small></span><b class="dt-ft"' + (n ? ' style="color:' + RED + '"' : '') + '>' + esc(cash(sum)) + '</b></div>' +
           (n ? '<div class="dt-list">' + m.map(famRow).join('') + '</div>' : '') + '</div>';
-      }).join('');
+        }).join('');
+      }
+      var mine = l0.filter(function (e) { return C.famOf(str(e.category)) === f; }), html;
+      if (f.by === 'driver') {
+        /* Frais du chauffeur (v33) : une ligne par chauffeur ; on la touche, elle s'ouvre sur place et montre ses frais, catégorie par catégorie */
+        var dk = [], dn = {}, ds = {}, dc = {}, dl = {};
+        mine.forEach(function (e) {
+          var d = C.expDriver(e), k = d[0];
+          if (!(k in ds)) { dk.push(k); dn[k] = d[1]; ds[k] = 0; dc[k] = 0; dl[k] = []; }
+          ds[k] += num(e.amount); dc[k]++; dl[k].push(e);
+        });
+        dk.sort(function (x, y) { return (x === '') - (y === '') || ds[y] - ds[x]; });
+        html = '<p class="small muted dt-aide">Touchez un chauffeur pour voir ses frais.</p>' + dk.map(function (k) {
+          return '<details class="dt-dr"' + (dk.length === 1 ? ' open' : '') + '><summary>' + ui.badge('person', BLUE, BLUE_BG, 36) + '<span class="grow"><b' + (k !== '' ? ' data-notr' : '') + '>' + esc(k !== '' ? dn[k] : 'Chauffeur pas noté') + '</b><small>' +
+            esc(dc[k] + ' saisie' + (dc[k] > 1 ? 's' : '')) + '</small></span><b class="dt-ft" style="color:' + RED + '">' + esc(cash(ds[k])) + '</b><span class="dt-ch">›</span></summary>' + byCat(dl[k], false) + '</details>';
+        }).join('');
+      } else html = byCat(mine, true);
       ui.detail(f.n, cash(fSum[k]), RED, html, fN[k] + ' saisie' + (fN[k] > 1 ? 's' : '') + ' · ' + (tot0 > 0 ? Math.round(fSum[k] * 100 / tot0) : 0) + ' % des dépenses de la période.');
     });
     ctx.on('verifyGroup', function (a) {
@@ -414,6 +433,8 @@
     if (fuel) h += ui.field('Litres', 'liters', e && dbl(e.liters) > 0 ? C.fmtLiters(dbl(e.liters)) : '', 'Ex. 60', { mode: 'decimal' });
     if (C.needsKm(cat)) h += ui.moneyField('Compteur du véhicule (km)', 'km', e ? num(e.odometer) : 0, 'Ex. 125 400');
     h += ui.field(NOTE_LABEL[cat] || 'Précisez (facultatif)', 'note', e ? str(e.note) : '', exNote(cat), { cap: 'sentences' });
+    var drSel = e ? str(e.driverId) : '', askDr = !trip && C.famOf(cat).by === 'driver';
+    if (askDr) h += ui.select('Chauffeur concerné', 'driver', [['', 'Aucun']].concat(byName(S.drivers.filter(function (d) { return d.deleted !== true || str(d.id) === drSel; }), 'name').map(function (d) { return [str(d.id), str(d.name)]; })), drSel);
     if (!trip) h += ui.select('Véhicule concerné', 'truck', [['', 'Aucun']].concat(byName(S.trucks, 'plate').map(function (t) { return [str(t.id), str(t.plate)]; })), truckSel);
     if (fuel && (S.stations.length || stSel !== '')) {
       var opts = [['', 'Non (caisse ou frais de voyage)']].concat(byName(S.stations, 'name').map(function (s) { return [str(s.id), str(s.name)]; }));
@@ -442,11 +463,12 @@
         if (st === '') { delete m.stationId; delete m.stationName; delete m.paidWith; }
         else if (stn) { m.stationId = st; m.stationName = str(stn.name); m.paidWith = 'station'; }
       }
+      if (E.driver) m.driverId = E.driver.value;
       if (E.liters) m.liters = U.parseDouble(E.liters.value);
       if (E.km) m.odometer = U.parseMoney(E.km.value);
       if (isNew) {
         m.createdAt = Date.now(); m.byUid = S.uid; m.byName = S.userName; m.byRole = S.role;
-        m.driverId = trip ? str(trip.driverId) : '';
+        if (!E.driver) m.driverId = trip ? str(trip.driverId) : '';
         m.hasPhoto = false;
         var staff = G.has('depenses');
         m.verified = staff; m.verifiedBy = staff ? S.userName : ''; m.verifiedAt = staff ? Date.now() : 0;

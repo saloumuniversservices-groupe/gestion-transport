@@ -75,6 +75,13 @@
   F[C + 'trucks'].t9 = { plate: 'DK-0000-ZZ', vtype: 'porteur', deleted: true, deletedAt: now - 3 * D, deletedBy: 'Mamadou Sarr' };
   F[C + 'clients'].k9 = { name: 'Ancien client SARL', deleted: true, deletedAt: now - 12 * D, deletedBy: 'Awa Diop' };
   if (window.FAUX_CLOS) F['companies'].c1.closedUntil = M0;
+  /* Frais du chauffeur (v33) : repas et primes de deux chauffeurs, et un frais sans chauffeur */
+  if (window.FAUX_FRAIS) {
+    F[C + 'expenses'].f1 = { category: 'Repas / hébergement', amount: 20000, date: now - 2 * D, truckId: 't1', truckPlate: 'DK-1234-AB', tripId: 'v1', driverId: 'd1', byRole: 'patron', byName: 'Mamadou Sarr', verified: true, createdAt: now - 2 * D, updatedAt: now };
+    F[C + 'expenses'].f2 = { category: 'Prime chauffeur', amount: 10000, date: now - 3 * D, driverId: 'd1', byRole: 'patron', byName: 'Mamadou Sarr', verified: true, createdAt: now - 3 * D, updatedAt: now };
+    F[C + 'expenses'].f3 = { category: 'Repas / hébergement', amount: 5000, date: now - 4 * D, driverId: 'd2', byRole: 'patron', byName: 'Mamadou Sarr', verified: true, hasPhoto: true, createdAt: now - 4 * D, updatedAt: now };
+    F[C + 'expenses'].f4 = { category: 'Prime chauffeur', amount: 7500, date: now - 5 * D, byRole: 'patron', byName: 'Mamadou Sarr', verified: true, createdAt: now - 5 * D, updatedAt: now };
+  }
   /* Partie 5 : équipe, accès des chauffeurs, codes en attente, code oublié, historique */
   var M = F[C + 'members'];
   M.u1.contact = 'sarr@exemple.com'; M.u1.joinedAt = now - 300 * D;

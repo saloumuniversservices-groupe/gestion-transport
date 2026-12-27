@@ -31,7 +31,7 @@
     { k: 'carb', n: 'Carburant', cats: [FUEL], icon: 'fuel', col: '#2563EB' },
     { k: 'ent', n: 'Entretien et réparation', cats: [OIL, 'Pneus', 'Réparation', 'Dépannage'], icon: 'wrench', col: '#DC2626' },
     { k: 'route', n: 'Frais de route', cats: ['Péage', 'Police / route'], icon: 'toll', col: '#0891B2' },
-    { k: 'chauf', n: 'Frais du chauffeur', cats: ['Repas / hébergement', 'Prime chauffeur'], icon: 'food', col: '#EA580C' },
+    { k: 'chauf', n: 'Frais du chauffeur', cats: ['Repas / hébergement', 'Prime chauffeur'], icon: 'food', col: '#EA580C', by: 'driver' },
     { k: 'charg', n: 'Chargement', cats: ['Chargement'], icon: 'box', col: '#A16207' },
     { k: 'autre', n: 'Autre', cats: ['Autre'], icon: 'receipt', col: '#6B7280' }
   ];
@@ -355,6 +355,15 @@
     if (str(e.driverId) === driverId) return true;
     var t = U.find(S.trips, str(e.tripId));
     return !!t && str(t.driverId) === driverId;
+  };
+  /* Le chauffeur d'une dépense (v33) : celui noté sur la dépense, sinon celui du voyage, sinon le chauffeur qui l'a saisie. Rend [clé, nom]. */
+  C.expDriver = function (e) {
+    var d = U.find(S.drivers, str(e.driverId)), t;
+    if (d) return ['d:' + str(d.id), str(d.name)];
+    t = U.find(S.trips, str(e.tripId));
+    if (t) { d = U.find(S.drivers, str(t.driverId)); if (d) return ['d:' + str(d.id), str(d.name)]; if (str(t.driverName) !== '') return ['n:' + str(t.driverName), str(t.driverName)]; }
+    if (str(e.byRole) === 'chauffeur' && str(e.byName) !== '') return ['n:' + str(e.byName), str(e.byName)];
+    return ['', ''];
   };
   C.loadKind = function (vt) { return vt === 'minibus' ? 'voyageurs' : vt; };
   C.vtypeIcon = function (key) { return key === 'voyageurs' || key === 'minibus' ? 'bus' : key === 'livraison' ? 'van' : 'truck'; };
