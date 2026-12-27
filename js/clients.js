@@ -578,7 +578,7 @@
     h += ui.link('Voir le voyage  ›', 'trip');
     if (rest > 0 && canWrite()) {
       h += '<button type="button" class="btn full vert sous" data-act="ask">Demander le paiement (WhatsApp)</button>';
-      if (!C.enabledPayMethods().length && G.is.owner()) h += ui.link('Configurer vos moyens de paiement (Wave, Orange Money, PI-SPI…)', 'payConf');
+      if (!C.enabledPayMethods().length && G.is.owner()) h += ui.link('Configurer vos moyens de paiement (' + C.payMethods().slice(1, 4).join(', ') + '…)', 'payConf');
     }
     if (cl && rest > 0 && str(cl.phone) !== '') h += ui.link('Relancer le client (toutes ses factures)', 'remind');
     if (canX) h += '<p class="small muted">« Annuler » annule la facture par un avoir, avec un motif. Rien n\'est effacé.</p>';

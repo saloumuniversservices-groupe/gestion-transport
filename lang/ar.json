@@ -2610,5 +2610,12 @@
  "Chercher : nom, montant…": "بحث: اسم، مبلغ…",
  "Date, moyen et versement": "التاريخ والوسيلة والإيداع",
  "Moyen": "الوسيلة",
- "Chèques": "شيكات"
+ "Chèques": "شيكات",
+ "Dites une seule fois combien il y a dans la caisse, sur le téléphone et à la banque. Après, l'argent entre seulement par un paiement de client ou par un dépôt, et chaque mouvement garde sa trace.": "قل مرة واحدة كم يوجد في الصندوق وعلى الهاتف وفي البنك. بعد ذلك لا يدخل المال إلا بدفعة زبون أو بإيداع، وتحتفظ كل حركة بأثرها.",
+ "Paiement par": "الدفع عبر",
+ "virement ou espèces": "تحويل أو نقدًا",
+ "Paiement par virement ou espèces": "الدفع عبر تحويل أو نقدًا",
+ "Merci pour votre confiance": "شكرًا لثقتكم",
+ "Configurer vos moyens de paiement": "ضبط وسائل الدفع",
+ "Les centimes ne sont pas gardés": "لا يتم حفظ الأجزاء العشرية"
 }

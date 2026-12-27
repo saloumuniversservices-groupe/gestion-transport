@@ -2610,5 +2610,12 @@
  "Chercher : nom, montant…": "Search: name, amount…",
  "Date, moyen et versement": "Date, method and deposit",
  "Moyen": "Method",
- "Chèques": "Cheques"
+ "Chèques": "Cheques",
+ "Dites une seule fois combien il y a dans la caisse, sur le téléphone et à la banque. Après, l'argent entre seulement par un paiement de client ou par un dépôt, et chaque mouvement garde sa trace.": "Say only once how much there is in the cash box, on the phone and at the bank. Afterwards, money comes in only through a client payment or a deposit, and every movement keeps its trail.",
+ "Paiement par": "Payment by",
+ "virement ou espèces": "transfer or cash",
+ "Paiement par virement ou espèces": "Payment by transfer or cash",
+ "Merci pour votre confiance": "Thank you for your trust",
+ "Configurer vos moyens de paiement": "Set up your payment methods",
+ "Les centimes ne sont pas gardés": "Cents are not kept"
 }

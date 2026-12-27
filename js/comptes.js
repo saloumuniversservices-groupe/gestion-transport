@@ -24,13 +24,15 @@
   function mapOf(o) { return U.mapOf(o); }
 
   /* ---------- Les comptes ---------- */
-  var KINDS = [['especes', 'Espèces (une caisse)'], ['mobile', 'Téléphone (Wave, Orange Money…)'], ['banque', 'Banque']];
+  /* « Téléphone (…) » avec les moyens du pays ; un pays sans paiement par téléphone n'a pas ce choix */
+  function kinds() { var m = mobiles(); return [['especes', 'Espèces (une caisse)']].concat(m.length ? [['mobile', 'Téléphone (' + m.slice(0, 2).join(', ') + (m.length > 2 ? '…' : '') + ')']] : [], [['banque', 'Banque']]); }
   var KIND_N = { especes: 'Espèces', mobile: 'Téléphone', banque: 'Banque' }, KIND_I = { especes: 'money', mobile: 'phone_', banque: 'bank' }, KIND_C = { especes: GREEN, mobile: '#7C3AED', banque: BLUE };
   K.on = function () { return S.accounts.length > 0; };
   /* La page existe seulement quand la base accepte les comptes (règles publiées) et pour ceux qui ont la comptabilité */
   K.sees = function () { return S.accReady && G.canPay(); };
-  /* « Virement », « Virement bancaire », « Chèque », « Carte bancaire » vont à la banque */
-  K.modeOf = function (m) { m = str(m); return /virement|ch[eè]que|banque|carte|bancaire/i.test(m) ? 'Banque' : m; };
+  /* « Virement », « Virement bancaire », « Chèque », « Carte bancaire » vont à la banque. Selon le pays, d'autres moyens arrivent aussi tout droit sur le compte en banque (v45) :
+     EFT (Afrique du Sud, Namibie), InstaPay (Égypte), Multicaixa Express (Angola), Bankak (Soudan), Juice (Maurice), Vinti4 (Cap-Vert), SnapScan (Afrique du Sud) */
+  K.modeOf = function (m) { m = str(m); return /virement|ch[eè]que|banque|carte|bancaire/i.test(m) || /^(eft|instapay|multicaixa express|bankak|juice|vinti4|snapscan)$/i.test(m.trim()) ? 'Banque' : m; };
   function modeOfAcc(a) { return str(a.kind) === 'banque' ? 'Banque' : str(a.kind) === 'especes' ? 'Espèces' : str(a.mode); }
   K.list = function () {
     var o = { especes: 0, mobile: 1, banque: 2 };
@@ -262,7 +264,7 @@
   }
   function editAccount(a) {
     var mob = mobiles(), nm = ui.field('Nom du compte', 'name', a ? str(a.name) : '', 'Ex. Caisse ' + C.exVal(C.X.CITY), { cap: 'words' }), h = a ? nm : '';
-    if (!a) h += ui.select("C'est quoi ?", 'kind', KINDS, 'especes') + '<div data-mob hidden>' + ui.select('Quel moyen de paiement ?', 'mode', mob.map(function (m) { return [m, m]; }), mob[0]) + '</div>' +
+    if (!a) h += ui.select("C'est quoi ?", 'kind', kinds(), 'especes') + '<div data-mob hidden>' + ui.select('Quel moyen de paiement ?', 'mode', mob.map(function (m) { return [m, m]; }), mob[0]) + '</div>' +
       '<div data-bank hidden>' + bankField('bank') + '</div>' + nm +
       '<p class="small muted">' + esc("Ce compte commence à 0. Il se remplit par un dépôt.") + '</p>';
     else {
@@ -614,7 +616,7 @@
     ctx.on('cptNew', function () { editAccount(null); }); ctx.on('cptFirst', firstForm); ctx.on('cptDep', function () { deposit('', ''); }); ctx.on('cptOut', function () { takeOut(''); }); ctx.on('cptVers', function () { verser(cliM, ''); });
     if (!L.length) {
       ctx.head({ title: "Comptes de l'entreprise", sub: "Où est l'argent" });
-      return '<div class="card"><b class="gros3">' + esc("Où est l'argent de l'entreprise ?") + '</b><p>' + esc("Dites une seule fois combien il y a dans la caisse, sur Wave, sur Orange Money, à la banque. Après, l'argent entre seulement par un paiement de client ou par un dépôt, et chaque mouvement garde sa trace.") + '</p>' +
+      return '<div class="card"><b class="gros3">' + esc("Où est l'argent de l'entreprise ?") + '</b><p>' + esc("Dites une seule fois combien il y a dans la caisse, sur le téléphone et à la banque. Après, l'argent entre seulement par un paiement de client ou par un dépôt, et chaque mouvement garde sa trace.") + '</p>' +
         '<p class="small muted">' + esc("Chaque entreprise ajoute les comptes qu'elle veut : une caisse par ville, plusieurs banques…") + '</p>' + (can ? '<button type="button" class="btn full sous" data-act="cptFirst">Compter mon argent et créer mes comptes</button>' : '') + '</div>';
     }
     if (!S.cashReady) { ctx.head({ title: "Comptes de l'entreprise" }); return LOAD; }

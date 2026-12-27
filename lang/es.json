@@ -2610,5 +2610,12 @@
  "Chercher : nom, montant…": "Buscar: nombre, importe…",
  "Date, moyen et versement": "Fecha, medio y depósito",
  "Moyen": "Medio",
- "Chèques": "Cheques"
+ "Chèques": "Cheques",
+ "Dites une seule fois combien il y a dans la caisse, sur le téléphone et à la banque. Après, l'argent entre seulement par un paiement de client ou par un dépôt, et chaque mouvement garde sa trace.": "Diga una sola vez cuánto hay en la caja, en el teléfono y en el banco. Después, el dinero entra solo por un pago de cliente o por un depósito, y cada movimiento deja su rastro.",
+ "Paiement par": "Pago por",
+ "virement ou espèces": "transferencia o efectivo",
+ "Paiement par virement ou espèces": "Pago por transferencia o efectivo",
+ "Merci pour votre confiance": "Gracias por su confianza",
+ "Configurer vos moyens de paiement": "Configurar sus medios de pago",
+ "Les centimes ne sont pas gardés": "Los céntimos no se guardan"
 }

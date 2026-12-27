@@ -4,7 +4,7 @@
   var C = 'companies/' + cid + '/';
   var F = {};
   F['users'] = { u1: { companyId: cid, role: window.FAUX_ROLE || 'patron', name: 'Mamadou Sarr', driverId: '' } };
-  F['companies'] = { c1: { name: 'Transports Sarr & Frères', country: 'Sénégal', plan: 'essai', createdAt: now - 20 * D, fuelPrice: 755, logo: '' } };
+  F['companies'] = { c1: { name: 'Transports Sarr & Frères', country: window.FAUX_PAYS || 'Sénégal', plan: 'essai', createdAt: now - 20 * D, fuelPrice: 755, logo: '' } };
   F['config'] = { app: { whatsapp: '221777281699', email: 'sunsgroupesarl@gmail.com' } };
   F[C + 'members'] = { u1: { name: 'Mamadou Sarr', role: window.FAUX_ROLE || 'patron', perms: window.FAUX_PERMS || {}, revoked: false }, u2: { name: 'Awa Diop', role: 'gestionnaire', perms: { voyages: true, depenses: true }, revoked: false }, u3: { name: 'Ibou Fall', role: 'chauffeur', revoked: false } };
   F[C + 'trucks'] = { t1: { plate: 'DK-1234-AB', vtype: 'porteur', driverId: 'd1', km: 120000, oilEvery: 10000, tankL: 400, insuranceEnd: now + 5 * D, inspectionEnd: now + 60 * D, status: 'en_route' }, t2: { plate: 'DK-5678-CD', vtype: 'conteneur', km: 80000, oilEvery: 10000, tankL: 350, insuranceEnd: now + 200 * D, status: 'disponible' }, t3: { plate: 'DK-9012-EF', vtype: 'voyageurs', km: 50000, status: 'disponible' } };
@@ -53,6 +53,7 @@
   var co = F['companies'].c1;
   co.address = 'Km 4, route de Rufisque, Dakar'; co.phone = '33 800 11 22'; co.email = 'contact@sarr-transport.sn'; co.ninea = '004512345 2G3'; co.rccm = 'SN DKR 2019 B 1234'; co.logo = window.FAUX_LOGO || '';
   co.payMethods = [{ name: 'Wave', value: '77 123 45 67', on: true }, { name: 'Orange Money', value: '77 123 45 67', on: true }, { name: 'Virement bancaire', value: '', on: false }];
+  if (window.FAUX_PAYS) delete co.payMethods;   /* pas encore réglés : ceux du pays */
   F[C + 'clients'].k1.address = 'Zone industrielle, Rufisque'; F[C + 'clients'].k1.ninea = '0012345 2B1';
   F[C + 'clients'].k3 = { name: 'Lagos Cement Ltd', phone: '+2348031234567', address: 'Apapa, Lagos', country: 'NG', lang: 'en', langManual: false, updatedAt: now };
   if (window.FAUX_LANGUE) { F[C + 'clients'].k3.lang = window.FAUX_LANGUE; F[C + 'clients'].k3.langManual = true; }

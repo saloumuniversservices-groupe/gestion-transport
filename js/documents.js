@@ -161,7 +161,9 @@
       }
       p.space(16);
       var note = str(S.company.invoiceNote);
-      p.text(note === '' ? 'Paiement par Wave, Orange Money, virement ou espèces. Merci pour votre confiance.' : note, 9.5, false, Pdf.GREY);
+      /* les moyens de l'entreprise, sinon ceux de son pays (v45) */
+      var par = C.payMethods().filter(function (m) { return m !== 'Espèces' && m !== 'PI-SPI' && !/virement|ch[eè]que|carte/i.test(m); }).slice(0, 2);
+      p.text(note === '' ? I.tr('Paiement par', lg) + ' ' + par.map(function (m) { return m + ', '; }).join('') + I.tr('virement ou espèces', lg) + '. ' + I.tr('Merci pour votre confiance', lg) + '.' : note, 9.5, false, Pdf.GREY);
       return { blob: p.save(), name: 'Facture-' + no + '.pdf', lang: lg };
     });
   };

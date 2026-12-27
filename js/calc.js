@@ -225,7 +225,8 @@
   };
   /* ---------- Comptes station (stationFills, stationDeposits, stationBalance, avgFill, stationLow) ---------- */
   C.BON_MS = 2 * 3600000; C.EMERG_MS = 30 * 60000;
-  C.DEP_METHODS = ['Espèces', 'Virement', 'Wave', 'Orange Money', 'Chèque', 'Autre'];
+  /* Comment on paie un dépôt à une station : « Virement » comme l'application, puis les moyens du pays (v45 ; avant : Wave et Orange Money pour tout le monde) */
+  C.depMethods = function () { return ['Espèces', 'Virement'].concat(C.payMethods().filter(function (m) { return !/^(espèces|virement.*|chèque|carte bancaire|pi-spi)$/i.test(m); }), ['Chèque', 'Autre']); };
   function byDateDesc(a, b) { return num(b.date) - num(a.date); }
   C.stationFills = function (sid) { return S.expenses.filter(function (e) { return str(e.stationId) === sid; }).sort(byDateDesc); };
   C.stationDeposits = function (sid) { return S.deposits.filter(function (d) { return str(d.stationId) === sid; }).sort(byDateDesc); };

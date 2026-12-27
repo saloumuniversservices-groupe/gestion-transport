@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '44';
+  var APP_V = G.APP_V = '45';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -184,7 +184,13 @@
   document.addEventListener('input', function (e) {
     var t = e.target; if (!t || !t.getAttribute) return;
     if (t.hasAttribute('data-filter')) { queries[cur.screen + '/' + cur.arg] = t.value; applyFilter(t); }
-    else if (t.hasAttribute('data-money')) { var d = t.value.replace(/[^0-9]/g, ''); t.value = d === '' ? '' : U.money(parseInt(d, 10)).replace(/\u00a0/g, ' '); }
+    else if (t.hasAttribute('data-money')) t.value = U.moneyTyping(t.value);
+  });
+  /* Les sommes sont gardées sans les centimes : on montre tout de suite la somme arrondie */
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-money') || !/[.,]/.test(t.value)) return;
+    var cents = /[1-9]/.test(t.value.replace(/^.*[.,]/, '')), n = U.parseMoney(t.value); t.value = n ? U.money(n).replace(/\u00a0/g, ' ') : '';
+    if (cents) ui.toast('Les centimes ne sont pas gardés : ' + t.value + ' ' + G.cur());
   });
   /* Recherche qui redessine seulement la zone en dessous (searchArea) : fill(texte) rend le html. La recherche est gardée par nom. */
   var areas = {};

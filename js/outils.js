@@ -9,10 +9,20 @@
   U.dash = function (s) { return s == null || s === '' ? '-' : String(s); };
   /* « 45 000 », « 45.000 », « 45000 FCFA » → 45000 : seulement les chiffres (comme Ui.parseMoney) */
   U.parseMoney = function (s) {
-    var d = String(s == null ? '' : s).replace(/[^0-9]/g, '');
+    s = String(s == null ? '' : s);
+    /* « 350,75 » (dirhams, dinars, cedis, rands…) : arrondi à 351, jamais lu 35 075 ; « 45.000 » et « 1,500 » restent des milliers (v45) */
+    var c = /^([\d\s\u00a0\u202f.,]*)[.,](\d{0,2})\s*$/.exec(s), up = c && c[2] !== '' && +(c[2] + '0').slice(0, 2) >= 50 ? 1 : 0;
+    var d = (c ? c[1] : s).replace(/[^0-9]/g, '');
+    if (up) return d ? parseInt(d, 10) + 1 : 1;
     if (!d) return 0;
     var v = parseInt(d, 10);
     return isNaN(v) ? 0 : v;
+  };
+  /* Une somme pendant qu'on l'écrit : « 1500 » → « 1 500 » ; une virgule ou un point reste, avec 2 chiffres au plus (les centimes) */
+  U.moneyTyping = function (v) {
+    var c = /^([\d\s\u00a0\u202f]*)[.,](\d{0,2})$/.exec(v), d = (c ? c[1] : v).replace(/[^0-9]/g, '');
+    if (d === '') return '';
+    return U.money(parseInt(d, 10)).replace(/\u00a0/g, ' ') + (c ? ',' + c[2] : '');
   };
   U.num = function (o) {
     if (typeof o === 'number') return isFinite(o) ? Math.trunc(o) : 0;
