@@ -678,3 +678,11 @@ details.dt-g > summary .dt-ft { color: var(--ink); }
   #content .list > .item > .droite { min-width: 190px; flex: none; }
   #content .list:has(> .th > .chev) > .item:not(:has(> .chev)) { padding-inline-end: 44px; }
 }
+
+/* ===== Comptes de l'entreprise (v42) ===== */
+.cpt-f { border: 1px solid #CBD5E1; border-radius: 14px; padding: 6px 14px 4px; margin: 0 0 14px; background: #F8FAFC; min-width: 0; }
+.cpt-f legend { font-weight: 800; color: #1E3A8A; padding: 0 6px; font-size: 15px; }
+.cpt-f[hidden], [data-more][hidden] { display: none; }
+.tuiles.cpt .tuile small { font-size: 13px; }
+.tuiles.cpt .tuile b { font-size: 18px; }
+@media (min-width: 1000px) { .tuiles.cpt { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } .tuiles.cpt .tuile b { font-size: 20px; } }

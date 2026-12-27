@@ -411,18 +411,21 @@
     var title = kind === 'salaire' ? 'Payer le salaire' : kind === 'avance' ? 'Donner une avance' : kind === 'prime' ? 'Ajouter une prime' : 'Ajouter une retenue';
     var cashOut = kind === 'salaire' || kind === 'avance', methods = C.payMethods();
     var h = '<p class="fort"><span data-notr>' + esc(p[1]) + '</span> · ' + esc(payMonthLabel()) + '</p>' + ui.moneyField('Montant (' + cur() + ')', 'amount', suggested, C.exMoney(50000)) +
-      (cashOut ? ui.select('Mode de paiement', 'method', methods.map(function (m) { return [m, m]; }), methods[0]) : '') +
+      (cashOut ? ui.select('Mode de paiement', 'method', methods.map(function (m) { return [m, m]; }), methods[0]) + G.cpt.field('account', 'method') : '') +
       ui.field('Motif (facultatif)', 'note', '', kind === 'prime' ? 'Ex. Bon travail sur ' + C.exVal(C.X.CITY) + ' – ' + C.exVal(C.X.MID) : kind === 'retenue' ? 'Ex. Absence du 12/11' : 'Ex. Salaire de novembre', { cap: 'sentences' });
-    return ui.form(title, h, 'Enregistrer', function (sh) {
+    var psh = ui.form(title, h, 'Enregistrer', function (sh) {
       var a = U.parseMoney(sh.val('amount'));
       if (a <= 0) { ui.toast('Indiquez le montant.'); return false; }
-      var now = Date.now(), method = cashOut ? sh.val('method') : '';
-      G.col('payroll').add({ staffId: p[0], name: p[1], role: p[2], month: month, kind: kind, amount: a, method: method, note: sh.val('note'),
-        date: payMonthOffset === 0 ? now : Math.min(now, payMonthMs() + 27 * DAY), byUid: S.uid, byName: S.userName, createdAt: now, cancelled: false }).catch(G.refused('Enregistrement refusé'));
+      var now = Date.now(), method = cashOut ? sh.val('method') : '', acc = cashOut ? G.cpt.val(sh, 'account') : '', line = { staffId: p[0], name: p[1], role: p[2], month: month, kind: kind, amount: a, method: method, note: sh.val('note'),
+        date: payMonthOffset === 0 ? now : Math.min(now, payMonthMs() + 27 * DAY), byUid: S.uid, byName: S.userName, createdAt: now, cancelled: false };
+      if (acc) line.account = acc;
+      G.col('payroll').add(line).catch(G.refused('Enregistrement refusé'));
       G.audit(kind === 'salaire' ? 'Salaire payé' : kind === 'avance' ? 'Avance donnée' : kind === 'prime' ? 'Prime ajoutée' : 'Retenue ajoutée',
         p[1] + ' · ' + cash(a) + (method === '' ? '' : ' (' + method + ')') + ' · ' + payMonthLabel());
       ui.toast('Enregistré');
     });
+    G.cpt.wire(cashOut ? psh : null);
+    return psh;
   }
   function payslip(p, month) {
     ui.toast('Préparation du reçu…');

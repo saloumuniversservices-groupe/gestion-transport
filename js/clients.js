@@ -333,11 +333,11 @@
     var cid = clientId || '', suggested = t ? Math.max(0, num(t.price) - C.paidForTrip(tid)) : 0, date0 = p ? num(p.date) : Date.now(), overOk = false;
     var methods = C.payMethods(), m0 = p ? str(p.method) : methods[0];
     if (methods.indexOf(m0) < 0) methods = methods.concat([m0]);
-    var h = ui.moneyField('Montant reçu (' + cur() + ')', 'amount', p ? num(p.amount) : suggested, C.exMoney(400000)) + ui.select('Mode de paiement', 'method', methods.map(function (x) { return [x, x]; }), m0) +
+    var h = ui.moneyField('Montant reçu (' + cur() + ')', 'amount', p ? num(p.amount) : suggested, C.exMoney(400000)) + ui.select('Mode de paiement', 'method', methods.map(function (x) { return [x, x]; }), m0) + G.cpt.field('account', 'method') +
       /* Plusieurs moyens pour le même encaissement, comme « Plusieurs moyens » de Gestion SU : un paiement est enregistré par moyen (v21) */
       (isNew ? '<button type="button" class="link" data-plus>+ Un autre moyen de paiement</button><div data-more hidden>' +
-        ui.moneyField('2e montant (' + cur() + ')', 'amount2', 0, '') + ui.select('2e moyen', 'method2', methods.map(function (x) { return [x, x]; }), methods[Math.min(1, methods.length - 1)]) +
-        ui.moneyField('3e montant (' + cur() + ')', 'amount3', 0, '') + ui.select('3e moyen', 'method3', methods.map(function (x) { return [x, x]; }), methods[Math.min(2, methods.length - 1)]) +
+        ui.moneyField('2e montant (' + cur() + ')', 'amount2', 0, '') + ui.select('2e moyen', 'method2', methods.map(function (x) { return [x, x]; }), methods[Math.min(1, methods.length - 1)]) + G.cpt.field('account2', 'method2') +
+        ui.moneyField('3e montant (' + cur() + ')', 'amount3', 0, '') + ui.select('3e moyen', 'method3', methods.map(function (x) { return [x, x]; }), methods[Math.min(2, methods.length - 1)]) + G.cpt.field('account3', 'method3') +
         '<p class="small muted" data-tot></p></div>' : '') +
       ui.field('Référence de la transaction ou note (facultatif)', 'note', p ? str(p.note) : '', C.ex(C.X.REF)) + ui.field('Date', 'date', G.dayValue(date0), '', { type: 'date' }) +
       (isNew || !canCancelPayment(p) ? '' : '<button type="button" class="btn rougep full sous" data-extra>Annuler ce paiement</button>');
@@ -345,8 +345,8 @@
       var a = U.parseMoney(sh.val('amount')), date = G.dayPicked(sh.val('date'), date0), method = sh.val('method');
       if (a <= 0) { ui.toast('Indiquez le montant.'); return false; }
       if (C.isClosed(date)) { ui.toast('Ce mois est clôturé : choisissez une autre date.'); return false; }
-      var parts = [[a, method]];
-      if (isNew && sh.form.elements.amount2) [2, 3].forEach(function (k) { var v = U.parseMoney(sh.val('amount' + k)); if (v > 0) parts.push([v, sh.val('method' + k)]); });
+      var parts = [[a, method, G.cpt.val(sh, 'account')]];
+      if (isNew && sh.form.elements.amount2) [2, 3].forEach(function (k) { var v = U.parseMoney(sh.val('amount' + k)); if (v > 0) parts.push([v, sh.val('method' + k), G.cpt.val(sh, 'account' + k)]); });
       var a1 = a; a = 0; parts.forEach(function (x) { a += x[0]; });
       /* Un client ne paie pas plus que ce qu'il doit (sauf confirmation) */
       var old = isNew ? 0 : num(p.amount), rem = t ? num(t.price) - C.paidForTrip(tid) + old : cid !== '' ? C.clientBalance(cid)[2] + old : Infinity;
@@ -356,11 +356,11 @@
         return false;
       }
       var m = p ? copyOf(p) : {}, cl = find(S.clients, cid);
-      m.amount = a1; m.method = method; m.note = sh.val('note'); m.date = date; m.tripId = tid || ''; m.clientId = cid;
+      m.amount = a1; m.method = method; if (parts[0][2]) m.account = parts[0][2]; else delete m.account; m.note = sh.val('note'); m.date = date; m.tripId = tid || ''; m.clientId = cid;
       m.clientName = cl ? str(cl.name) : t ? str(t.client) : '';
       if (isNew) {
         /* un paiement par moyen, tous au même jour et avec la même note */
-        parts.forEach(function (x, k) { var one = copyOf(m); one.amount = x[0]; one.method = x[1]; one.createdAt = Date.now() + k; one.byName = S.userName; G.save('payments', null, one); });
+        parts.forEach(function (x, k) { var one = copyOf(m); one.amount = x[0]; one.method = x[1]; if (x[2]) one.account = x[2]; else delete one.account; one.createdAt = Date.now() + k; one.byName = S.userName; G.save('payments', null, one); });
         if (parts.length > 1) method = parts.map(function (x) { return x[1] + ' ' + U.money(x[0]); }).join(' + ');
       }
       else { var up = G.changes(p, m); if (up) G.update('payments', str(p.id), up, 'Enregistrement refusé'); }
@@ -368,6 +368,7 @@
       ui.toast('Paiement enregistré');
     });
     if (!sh) return;
+    G.cpt.wire(sh, { account: p ? str(p.account) : '' });
     sh.form.elements.amount.addEventListener('input', function () { overOk = false; });
     var plus = sh.body.querySelector('[data-plus]'), more = sh.body.querySelector('[data-more]');
     if (plus) {

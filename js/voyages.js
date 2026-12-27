@@ -448,14 +448,17 @@
     var h = '<p class="fort">' + esc(rest > 0 ? 'Le chauffeur doit rendre ' + U.money(rest) + ' ' + cur() + '.'
       : rest < 0 ? "L'entreprise doit rembourser " + U.money(-rest) + ' ' + cur() + ' au chauffeur.' : 'Les comptes sont justes : rien à échanger.') + '</p>';
     if (rest !== 0) h += ui.moneyField(rest > 0 ? 'Montant rendu (' + cur() + ')' : 'Montant remboursé (' + cur() + ')', 'amt', Math.abs(rest), '0') +
-      ui.select('Mode', 'method', C.payMethods().map(function (m) { return [m, m]; }), C.payMethods()[0]);
-    ui.form('Régler les frais de voyage', h, 'Confirmer', function (sh) {
+      ui.select('Mode', 'method', C.payMethods().map(function (m) { return [m, m]; }), C.payMethods()[0]) + G.cpt.field('account', 'method');
+    var ssh = ui.form('Régler les frais de voyage', h, 'Confirmer', function (sh) {
       var a = rest === 0 ? 0 : U.parseMoney(sh.val('amt')), method = rest === 0 ? '' : sh.val('method');
-      G.update('trips', tid, { settle: { dir: dir, amount: a, method: method, at: Date.now(), by: S.userName } });
+      var st = { dir: dir, amount: a, method: method, at: Date.now(), by: S.userName }, ac = rest === 0 ? '' : G.cpt.val(sh, 'account');
+      if (ac) st.account = ac;
+      G.update('trips', tid, { settle: st });
       G.audit('Frais de voyage réglés', C.route(t) + ' · ' + str(t.driverName) + (dir === 'rien' ? ' · rien à échanger'
         : ' · ' + U.money(a) + ' ' + cur() + ' ' + (dir === 'rendu' ? 'rendus' : 'remboursés') + ' (' + method + ')'));
       ui.toast('Frais réglés');
     });
+    G.cpt.wire(rest === 0 ? null : ssh);
   }
 
   /* Terminer un voyage : tout doit être vérifié et réglé, puis il est verrouillé (finishTrip) */
@@ -567,8 +570,9 @@
     h += ui.select('Chauffeur', 'driver', [['', 'Choisir un chauffeur']].concat(drivers.map(function (x) { return [str(x.id), str(x.name)]; })), t ? str(t.driverId) : '');
     h += '<div data-box="load"></div>';
     h += ui.moneyField('Prix du transport (' + cur() + ')', 'price', t ? num(t.price) : 0, C.exMoney(850000));
-    if (isNew) h += '<div data-box="dep">' + ui.moneyField('Acompte versé par le client (' + cur() + ')', 'deposit', 0, '0') + '</div>' + ui.select("Mode de paiement de l'acompte", 'depMethod', pm.map(function (m) { return [m, m]; }), pm[0]);
+    if (isNew) h += '<div data-box="dep">' + ui.moneyField('Acompte versé par le client (' + cur() + ')', 'deposit', 0, '0') + '</div>' + ui.select("Mode de paiement de l'acompte", 'depMethod', pm.map(function (m) { return [m, m]; }), pm[0]) + G.cpt.field('depAcc', 'depMethod');
     h += ui.moneyField('Frais de voyage remis au chauffeur (' + cur() + ')', 'advance', t ? num(t.advance) : 0, '0');
+    if (G.cpt.on()) h += '<div data-box="advAcc" hidden>' + G.cpt.spend('advAcc', t ? G.cpt.advAcc(t) : '', 'Ces frais sortent de quel compte') + '</div>';
     h += ui.moneyField('Carburant autorisé pour ce voyage (litres, facultatif)', 'fuelAl', t ? num(t.fuelAllowedL) : 0, 'Ex. 150');
     h += ui.field('Date de départ', 'depart', dayValue(depart0), '', { type: 'date' });
 
@@ -593,6 +597,9 @@
       m.cargo = C.cargoText(loadType, load);
       m.price = U.parseMoney(sh.val('price'));
       m.advance = U.parseMoney(sh.val('advance'));
+      if (G.cpt.on() && m.advance > (t ? num(t.advance) : 0) && sh.val('advAcc') === '') { ui.toast('Dites de quel compte sortent les frais de voyage.'); return false; }
+      var parts = G.cpt.advNew(t, m.advance, G.cpt.val(sh, 'advAcc'));
+      if (parts) m.advParts = parts;
       m.fuelAllowedL = Math.max(0, U.parseMoney(sh.val('fuelAl')));
       m.departAt = depart;
       var tr = find(S.trucks, sh.val('truck')), dr = find(S.drivers, sh.val('driver')), oldTruck = t ? str(t.truckId) : '';
@@ -614,15 +621,20 @@
       }
       var depMethod = isNew ? sh.val('depMethod') : pm[0];
       var dep = pax || !isNew ? 0 : U.parseMoney(sh.val('deposit'));
-      if (pax) syncPassengerCash(ref.id, num(m.price), depMethod, m);
-      if (dep > 0) G.save('payments', null, { amount: dep, method: depMethod, note: 'Acompte', date: Date.now(), tripId: ref.id, clientId: str(m.clientId), clientName: str(m.client), createdAt: Date.now(), byName: S.userName });
+      var depA = isNew ? G.cpt.val(sh, 'depAcc') : '', ax = depA ? { account: depA } : {};
+      if (pax) syncPassengerCash(ref.id, num(m.price), depMethod, m, ax);
+      if (dep > 0) G.save('payments', null, Object.assign(ax, { amount: dep, method: depMethod, note: 'Acompte', date: Date.now(), tripId: ref.id, clientId: str(m.clientId), clientName: str(m.client), createdAt: Date.now(), byName: S.userName }));
       if (!isNew && str(m.clientId) !== '') syncPaymentsClient(ref.id, str(m.clientId), str(m.client));
       G.audit(isNew ? 'Voyage créé' : open(t) ? 'Voyage modifié' : 'Voyage clôturé modifié',
         a + ' – ' + b + ' · ' + U.money(num(m.price)) + ' ' + cur() + (!isNew && num(t.price) !== num(m.price) ? ' (avant : ' + U.money(num(t.price)) + ' ' + cur() + ')' : ''));
       return isNew ? function () { G.go('trip/' + ref.id); } : true;
     });
     if (!sh) return;
+    G.cpt.wire(sh);
     var F = sh.form, E = F.elements, box = F.querySelector('[data-box=load]'), loadType = '', shown = [];
+    /* « Ces frais sortent de quel compte » : seulement quand on remet de l'argent en plus au chauffeur */
+    var ab = F.querySelector('[data-box=advAcc]');
+    if (ab) { var advSee = function () { ab.hidden = U.parseMoney(E.advance.value) <= (t ? num(t.advance) : 0); }; E.advance.addEventListener('input', advSee); advSee(); }
     function readLoad() { shown.forEach(function (key) { var e = E['load_' + key]; if (e) loadVals[key] = e.value; }); }
     function recette() {
       var out = F.querySelector('[data-recette]'); if (!out) return;
@@ -667,7 +679,7 @@
   };
 
   /* Voyageurs : la recette des places (passagers × prix) est encaissée toute seule (syncPassengerCash) */
-  function syncPassengerCash(tripId, amount, method, trip) {
+  function syncPassengerCash(tripId, amount, method, trip, ax) {
     var auto = null, now = Date.now();
     S.payments.forEach(function (p) { if (str(p.tripId) === tripId && p.auto === true) auto = p; });
     if (auto) {
@@ -677,7 +689,7 @@
       return;
     }
     if (amount <= 0) return;
-    G.save('payments', null, { amount: amount, method: method, note: 'Recette passagers', auto: true, date: now, tripId: tripId, clientId: '', clientName: 'Passagers', createdAt: now, byName: S.userName });
+    G.save('payments', null, Object.assign({ amount: amount, method: method, note: 'Recette passagers', auto: true, date: now, tripId: tripId, clientId: '', clientName: 'Passagers', createdAt: now, byName: S.userName }, ax || {}));
     G.audit('Recette passagers encaissée', C.route(trip) + ' · ' + G.cash(amount) + ' (' + method + ')');
   }
   /* Le client du voyage change : ses paiements le suivent (syncPaymentsClient) */

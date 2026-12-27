@@ -14,7 +14,7 @@
     uid: null, companyId: null, role: '', userName: '', myDriverId: '', email: '',
     company: {}, companyName: '', myMember: {}, cfg: {},
     trucks: [], drivers: [], stations: [], trips: [], expenses: [], invites: [], clients: [], payments: [], members: [],
-    staff: [], payroll: [], deposits: [], bons: [], resets: [],
+    staff: [], payroll: [], deposits: [], bons: [], resets: [], accounts: [], cashMoves: [], cCash: [], accReady: false, cashReady: false,
     dTrucks: [], dDrivers: [], dStations: [], cTrips: [], cExpenses: [], dClients: [], cPayments: [], cPayroll: [], cDeposits: [],
     pendingIds: {}, fullHistory: false, online: navigator.onLine !== false, pending: 0, lastPendingShown: 0, ready: false
   };
@@ -213,9 +213,9 @@
 
   function clearSession() {
     stopListeners();
-    ['trucks', 'drivers', 'stations', 'trips', 'expenses', 'invites', 'clients', 'payments', 'members', 'staff', 'payroll', 'deposits', 'bons', 'resets',
+    ['trucks', 'drivers', 'stations', 'trips', 'expenses', 'invites', 'clients', 'payments', 'members', 'staff', 'payroll', 'deposits', 'bons', 'resets', 'accounts', 'cashMoves', 'cCash',
       'dTrucks', 'dDrivers', 'dStations', 'cTrips', 'cExpenses', 'dClients', 'cPayments', 'cPayroll', 'cDeposits'].forEach(function (k) { S[k].length = 0; });
-    S.pendingIds = {}; S.company = {}; S.companyName = ''; S.myMember = {}; S.uid = null; S.companyId = null; S.role = ''; S.userName = ''; S.myDriverId = ''; S.email = ''; S.ready = false;
+    S.accReady = false; S.cashReady = false; S.pendingIds = {}; S.company = {}; S.companyName = ''; S.myMember = {}; S.uid = null; S.companyId = null; S.role = ''; S.userName = ''; S.myDriverId = ''; S.email = ''; S.ready = false;
   }
 
   function loadProfile(userId) {
@@ -325,11 +325,23 @@
     }));
   }
 
+  /* Comptes de l'entreprise (js/comptes.js) : tant que la base ne les accepte pas (règles pas publiées), rien ne s'affiche et rien ne gêne */
+  function listenAcc(q, target, cancelled, flag) {
+    regs.push(q.onSnapshot(function (qs) {
+      var keep = [], gone = [];
+      qs.forEach(function (d) { var m = docMap(d); if (cancelled && isCancelled(m)) gone.push(m); else keep.push(m); });
+      fill(target, keep); if (cancelled) fill(cancelled, gone);
+      /* hors réseau et rien dans l'appareil : on ne sait pas encore si la base accepte les comptes */
+      if (!(qs.metadata && qs.metadata.fromCache && !keep.length && !gone.length)) S[flag] = true;
+      refresh();
+    }, function () { S[flag] = false; refresh(); }));
+  }
   function startPayListeners() {
     if (payListening || !S.companyId || !canPay()) return;
     payListening = true;
     listen(col('staff'), S.staff, null, false);
     listen(col('payroll'), S.payroll, S.cPayroll, false);
+    listenAcc(col('cashMoves'), S.cashMoves, S.cCash, 'cashReady');
   }
   /* Dépôts : lus par ceux qui voient les dépenses ou la comptabilité (les droits arrivent après le profil). */
   function startDepositListener() {
@@ -398,6 +410,7 @@
     listenDelta('clients', col('clients'), S.clients, S.dClients, false);
     listenDelta('payments', col('payments'), S.payments, S.cPayments, false);
     listen(col('members'), S.members, null, false);
+    if (seesAll()) listenAcc(col('accounts'), S.accounts, null, 'accReady');
     startPayListeners(); startDepositListener(); watchBons();
     setTimeout(function () { if (S.uid) checkResets(true); }, 4000);
   }

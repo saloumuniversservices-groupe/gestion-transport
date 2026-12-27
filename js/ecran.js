@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '41';
+  var APP_V = G.APP_V = '42';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -132,7 +132,7 @@
   ui.moneyField = function (label, name, value, hint) { return ui.field(label, name, value > 0 ? U.money(value).replace(/\u00a0/g, ' ') : '', hint, { money: true }); };
   ui.select = function (label, name, options, value) {
     return '<label class="field"><span>' + esc(label) + '</span><select class="input" name="' + name + '">' + options.map(function (o) {
-      return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      return '<option' + (o[2] ? ' data-notr' : '') + ' value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
     }).join('') + '</select></label>';
   };
   /* Fiche à remplir dans une fenêtre. onOk(fenêtre) rend false pour rester, ou une fonction à faire une fois la fenêtre fermée. */
@@ -658,11 +658,13 @@
     var isPay = sc === 'salary' || (sc === 'compta' && arg0 === '5');
     if (has('compta')) h += mGroup('compta', 'chart', 'Performance', (sc === 'compta' && !isInv && !isConso && !isPay) || sc === 'month' || sc === 'sum', [['Par mois', 'compta/0'], ['Par chauffeur', 'compta/2'], ['Par véhicule', 'compta/3']]);
     var tv = C.toVerifyCount(), ag = [];
+    var rg = G.cpt && G.cpt.sees() ? G.cpt.todo() : 0;
+    if (G.cpt && G.cpt.sees()) ag.push(["Comptes de l'entreprise", 'comptes', '', rg]);
     if (stOk) ag.push(['Comptes station', 'stations', '', lowSt]);
     /* une seule ligne « Dépenses » (v38) ; le petit nombre rouge dit combien attendent d'être vérifiées */
     ag.push(['Dépenses', 'activity', '', tv]);
     if (has('compta') && G.canPay()) ag.push(['Salaires', 'compta/5']);
-    h += mGroup('money', 'money', 'Argent', sc === 'stations' || sc === 'station' || sc === 'deposit' || sc === 'activity' || sc === 'expense' || isPay, ag, tv + lowSt);
+    h += mGroup('money', 'money', 'Argent', sc === 'comptes' || sc === 'compte' || sc === 'stations' || sc === 'station' || sc === 'deposit' || sc === 'activity' || sc === 'expense' || isPay, ag, tv + lowSt + rg);
     if (is.owner() || is.viewer()) h += mGroup('team', 'shield', 'Équipe', sc === 'access' || sc === 'audit', [[is.owner() ? 'Équipe et accès' : 'Sécurité', 'access'], ['Historique des actions', 'audit']]);
     else h += mItem('shield', 'Sécurité', null, sc === 'access', 'access');
     var pr = [];
@@ -694,6 +696,7 @@
       case 'live': return 'Voyages › Suivi en direct';
       case 'alerts': return 'Véhicules › À surveiller';
       case 'stations': case 'station': case 'deposit': return 'Argent › Comptes station';
+      case 'comptes': case 'compte': return "Argent › Comptes de l'entreprise";
       case 'bons': return 'Carburant › Bons de carburant';
       case 'compta': return String(cur.arg || '').split('/')[0] === '5' ? 'Argent › Salaires' : 'Performance';
       case 'trash': return 'Paramètres › Saisies annulées';

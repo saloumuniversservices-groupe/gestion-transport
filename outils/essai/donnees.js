@@ -75,6 +75,17 @@
   F[C + 'trucks'].t9 = { plate: 'DK-0000-ZZ', vtype: 'porteur', deleted: true, deletedAt: now - 3 * D, deletedBy: 'Mamadou Sarr' };
   F[C + 'clients'].k9 = { name: 'Ancien client SARL', deleted: true, deletedAt: now - 12 * D, deletedBy: 'Awa Diop' };
   if (window.FAUX_CLOS) F['companies'].c1.closedUntil = M0;
+  /* Comptes de l'entreprise (v42) : l'argent de départ compté il y a 12 jours */
+  if (window.FAUX_COMPTES) {
+    var T0 = now - 12 * D, qui = { byUid: 'u1', byName: 'Mamadou Sarr' };
+    var ac = function (name, kind, mode, hab, x) { return Object.assign({ name: name, kind: kind, mode: mode, hab: hab ? [{ f: 0, t: 0 }] : [], closed: false, createdAt: T0, updatedAt: T0 }, qui, x || {}); };
+    var mv = function (kind, amount, account, at, note, x) { return Object.assign({ kind: kind, amount: amount, account: account, date: at, note: note, createdAt: at, updatedAt: at, cancelled: false }, qui, x || {}); };
+    F[C + 'accounts'] = { a1: ac('Caisse Dakar', 'especes', '', true), a2: ac('Wave', 'mobile', 'Wave', true, { createdAt: T0 + 1 }), a3: ac('CBAO', 'banque', '', true, { createdAt: T0 + 2 }), a4: ac('Ecobank', 'banque', '', false, { createdAt: T0 + 3 }), a5: ac('Ancienne caisse', 'especes', '', false, { createdAt: T0 + 4, closed: true, closedAt: now - 2 * D }) };
+    F[C + 'cashMoves'] = { d_a1: mv('depart', 300000, 'a1', T0, ''), d_a2: mv('depart', 200000, 'a2', T0, ''), d_a3: mv('depart', 1000000, 'a3', T0, ''), d_a4: mv('depart', 0, 'a4', T0, ''), d_a5: mv('depart', 0, 'a5', T0, ''),
+      m1: mv('transfert', 100000, 'a1', now - 5 * D, 'Dépôt à la banque', { to: 'a3' }), m2: mv('apport', 50000, 'a1', now - 4 * D, 'Argent mis par le PDG'), m3: mv('retrait', 20000, 'a2', now - 3 * D, 'Pris par le PDG'),
+      m4: mv('ecart', -2000, 'a1', now - 1 * D, 'Monnaie perdue'), m5: mv('apport', 70000, 'a4', now - 2 * D, 'Erreur', { cancelled: true, cancelledAt: now - 1 * D, cancelledBy: 'Mamadou Sarr (PDG)', cancelReason: 'Saisi deux fois' }),
+      r_expenses_e1: mv('range', 0, 'a1', now - 1 * H, '', { ref: 'expenses_e1', was: '' }) };
+  }
   /* Frais du chauffeur (v33) : repas et primes de deux chauffeurs, et un frais sans chauffeur */
   if (window.FAUX_FRAIS) {
     F[C + 'expenses'].f1 = { category: 'Repas / hébergement', amount: 20000, date: now - 2 * D, truckId: 't1', truckPlate: 'DK-1234-AB', tripId: 'v1', driverId: 'd1', byRole: 'patron', byName: 'Mamadou Sarr', verified: true, createdAt: now - 2 * D, updatedAt: now };

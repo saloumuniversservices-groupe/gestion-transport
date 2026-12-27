@@ -13,7 +13,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   const U1 = 'window.FAUX_USER={uid:"u1",email:"sarr@exemple.com"};';
   const LEAF = process.env.LEAFLET || '/home/claude/outils-tmp/leaflet/package/dist';
   const GEST = 'window.FAUX_ROLE="gestionnaire";window.FAUX_PERMS={voyages:true};', OBS = 'window.FAUX_ROLE="lecteur";';
-  const TEL = { w: 390, h: 800, init: U1, full: 1 };
+  const TEL = { w: 390, h: 800, init: U1, full: 1 }, CPT = { w: 390, h: 800, init: U1 + 'window.FAUX_COMPTES=1;', full: 1 };
   /* Début de ce mois et du mois d'avant, à l'heure de Dakar (comme le navigateur des essais) */
   const NOW = new Date(), MS0 = Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), 1), MSP = Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() - 1, 1);
   const COMPTA = 'window.FAUX_ROLE="gestionnaire";window.FAUX_PERMS={compta:true,supprimer:true};', CLOS = 'window.FAUX_CLOS=1;';
@@ -35,6 +35,34 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'retablir', hash: '#/trips/2', writes: 1, steps: [{ click: '[data-act=restore]' }, { click: '.sheet [data-ok]', wait: 500 }] },
     { ...TEL, name: 'archiver', hash: '#/trips/1', full: 0, steps: [{ click: '[data-act=archive]' }] },
     { ...TEL, name: 'recherche-liste', hash: '#/trips/1', txt: 1, steps: [{ fill: ['[data-filter]', 'kaol'] }] },
+    /* Comptes de l'entreprise (v42) : soldes calculés à la main : Caisse 300 000 − 100 000 + 50 000 − 2 000 − 50 000 − 100 000 − 150 000 = − 52 000 ; Wave 230 000 ; CBAO 1 980 000 ; total 2 158 000 */
+    { ...TEL, name: 'cpt-vide', hash: '#/comptes', txt: 1 },
+    { ...TEL, name: 'cpt-premiers', hash: '#/comptes', full: 0, writes: 1, steps: [{ click: '[data-act=cptFirst]' }, { type: ['input[name=a0]', '300000'] }, { select: ['select[name=b3]', 'CBAO'] }, { type: ['input[name=a3]', '1000000'] }, { click: '[data-plus]' },
+      { select: ['select[name=b4]', '+'] }, { fill: ['input[name=n4]', 'Ma banque à moi'] }, { type: ['input[name=a4]', '0'] }, { click: '.sheet button[type=submit]', wait: 600 }] },
+    { ...CPT, name: 'cpt-page', hash: '#/comptes', txt: 1, dit: ['− 52 000', '230 000', '1 980 000', '2 158 000', 'Total des 5 comptes'] }, { ...CPT, w: 1366, h: 768, name: 'cpt-page-ordi', hash: '#/comptes' },
+    { ...CPT, name: 'cpt-compte', hash: '#/compte/a1', txt: 1, dit: ['− 52 000', '402 000'] }, { ...CPT, name: 'cpt-solde', hash: '#/compte/a3', full: 0, steps: [{ click: '[data-act=stat][data-arg=s]', wait: 400 }], dit: ['1 980 000', '+980 000'] },
+    { ...CPT, name: 'cpt-entre', hash: '#/comptes', full: 0, txt: 1, steps: [{ click: '[data-act=stat][data-arg=in]', wait: 400 }], dit: ['1 030 000'] }, { ...CPT, name: 'cpt-chauffeurs', hash: '#/comptes', full: 0, steps: [{ click: '[data-act=stat][data-arg=ail]', wait: 400 }], dit: ['47 000'] },
+    { ...CPT, name: 'cpt-ranger', hash: '#/comptes/ranger', full: 0, writes: 1, steps: [{ click: '[data-act=mv]', wait: 400 }, { click: '.sheet [data-b=acc]', wait: 500 }, { click: '.sheet [data-i="1"]', wait: 700 }], dit: ['Tout est rangé'] },
+    { ...CPT, name: 'cpt-nouveau-banque', hash: '#/comptes', full: 0, writes: 1, steps: [{ click: '#top [data-act=cptNew]', wait: 400 }, { select: ['select[name=kind]', 'banque'] }, { select: ['select[name=bank]', 'Banque Atlantique'] }, { type: ['input[name=amount]', '750000'] }, { click: '.sheet button[type=submit]', wait: 700 }], dit: ['Banque Atlantique', '2 908 000'] },
+    { ...CPT, name: 'cpt-nouveau-nom-a-moi', hash: '#/comptes', full: 0, steps: [{ click: '#top [data-act=cptNew]', wait: 400 }, { select: ['select[name=kind]', 'banque'] }, { select: ['select[name=bank]', 'Ecobank'] }, { fill: ['input[name=name]', 'Ecobank Thiès'] }, { select: ['select[name=bank]', 'UBA'] }] },
+    { ...CPT, name: 'cpt-meme-nom', hash: '#/comptes', full: 0, steps: [{ click: '#top [data-act=cptNew]', wait: 400 }, { select: ['select[name=kind]', 'banque'] }, { select: ['select[name=bank]', 'CBAO'] }, { type: ['input[name=amount]', '1'] }, { click: '.sheet button[type=submit]', wait: 400 }], dit: ['Un autre compte a déjà ce nom'] },
+    { ...CPT, name: 'cpt-transfert', hash: '#/comptes', full: 0, writes: 1, steps: [{ click: '[data-act=cptTr]', wait: 400 }, { select: ['select[name=from]', 'a3'] }, { select: ['select[name=to]', 'a1'] }, { type: ['input[name=amount]', '200000'] }, { click: '.sheet button[type=submit]', wait: 700 }], dit: ['148 000', '1 780 000', '2 158 000'] },
+    { ...CPT, name: 'cpt-transfert-trop', hash: '#/compte/a2', full: 0, steps: [{ click: '[data-act=cptTr]', wait: 400 }, { select: ['select[name=to]', 'a1'] }, { type: ['input[name=amount]', '900000'] }, { click: '.sheet button[type=submit]', wait: 500 }], dit: ["Pas assez d'argent"] },
+    { ...CPT, name: 'cpt-ajouter', hash: '#/compte/a4', full: 0, writes: 1, steps: [{ click: '[data-act=cptPut]', wait: 400 }, { type: ['input[name=amount]', '60000'] }, { fill: ['input[name=note]', 'Prêt du PDG'] }, { click: '.sheet button[type=submit]', wait: 700 }], dit: ['60 000'] },
+    { ...CPT, name: 'cpt-compter', hash: '#/compte/a2', full: 0, writes: 1, steps: [{ click: '[data-act=cptCount]', wait: 400 }, { type: ['input[name=amount]', '225000'] }, { fill: ['input[name=note]', 'Frais Wave oubliés'] }, { click: '.sheet button[type=submit]', wait: 700 }], dit: ['225 000', '− 5 000'] },
+    { ...CPT, name: 'cpt-compter-fiche', hash: '#/compte/a2', full: 0, steps: [{ click: '[data-act=cptCount]', wait: 400 }, { type: ['input[name=amount]', '225000'] }] },
+    { ...CPT, name: 'cpt-fermer-pas-vide', hash: '#/compte/a2', full: 0, steps: [{ click: '#top [data-act=cptEdit]', wait: 400 }, { click: '.sheet [data-x]', wait: 600 }], dit: ["n'est pas vide"] },
+    { ...CPT, name: 'cpt-fermer', hash: '#/compte/a4', full: 0, writes: 1, steps: [{ click: '#top [data-act=cptEdit]', wait: 400 }, { click: '.sheet [data-x]', wait: 600 }, { click: '.sheet [data-ok]', wait: 600 }], dit: ['fermé'] },
+    { ...CPT, name: 'cpt-habituel', hash: '#/compte/a4', full: 0, writes: 1, steps: [{ click: '#top [data-act=cptEdit]', wait: 400 }, { click: '.sheet input[name=hab]' }, { click: '.sheet button[type=submit]', wait: 600 }], dit: ['compte habituel'] },
+    { ...CPT, name: 'cpt-annuler-mouvement', hash: '#/compte/a2', full: 0, writes: 1, steps: [{ click: '[data-arg=cash_m3]', wait: 400 }, { click: '.sheet [data-b=no]', wait: 600 }, { click: 'input[name=motif][value="Saisie de test"]' }, { click: '.sheet button[type=submit]', wait: 700 }], dit: ['250 000'] },
+    { ...CPT, name: 'cpt-paiement-banque', hash: '#/trip/v4', full: 0, writes: 1, steps: [{ click: '[data-act=payAdd]', wait: 500 }, { type: ['.sheet input[name=amount]', '120000'] }, { select: ['.sheet select[name=method]', 'Virement bancaire'] }, { select: ['.sheet select[name=account]', 'a4'] }, { click: '.sheet button[type=submit]', wait: 700 }] },
+    { ...CPT, name: 'cpt-depense', hash: '#/trip/v1', full: 0, writes: 1, steps: [{ click: '[data-act=addExpense]' }, { click: '.cats [data-i="1"]', wait: 500 }, { type: ['input[name=amount]', '45000'] }, { click: '.sheet input[name=fromAdv]' }, { select: ['.sheet select[name=account]', 'a2'] }, { click: '.sheet button[type=submit]', wait: 700 }] },
+    { ...CPT, name: 'cpt-depense-fiche', hash: '#/trip/v1', full: 0, steps: [{ click: '[data-act=addExpense]' }, { click: '.cats [data-i="1"]', wait: 500 }] },
+    { ...CPT, name: 'cpt-voyage-frais', hash: '#/trips/0', full: 0, writes: 1, steps: [{ click: '#top [data-act=tripNew]' }, { fill: ['input[name=from]', 'Dakar'] }, { fill: ['input[name=to]', 'Touba'] }, { select: ['select[name=client]', 'k1'] }, { select: ['select[name=truck]', 't1'] }, { fill: ['input[name=load_what]', 'Riz'] },
+      { fill: ['input[name=load_qty]', '25'] }, { type: ['input[name=price]', '350000'] }, { type: ['input[name=advance]', '40000'] }, { select: ['select[name=advAcc]', 'a2'] }, { click: '.sheet button[type=submit]', wait: 700 }] },
+    { ...CPT, name: 'cpt-salaire', hash: '#/salary/m_u2', full: 0, writes: 1, steps: [{ click: '[data-act=pay]', wait: 500 }, { click: '.sheet button[type=submit]', wait: 700 }] },
+    { ...CPT, name: 'cpt-pas-encore-publie', init: CPT.init + 'window.FAUX_REFUS=["accounts","cashMoves"];', hash: '#/trip/v1', txt: 1, steps: [{ click: '[data-act=addExpense]' }, { click: '.cats [data-i="1"]', wait: 500 }], pasdit: ['Payé avec quel compte', "Comptes de l'entreprise"] },
+    { ...CPT, name: 'cpt-observateur', init: CPT.init + OBS, hash: '#/comptes', txt: 1 }, { ...CPT, name: 'cpt-gestionnaire', init: CPT.init + GEST, hash: '#/comptes', txt: 1, dit: ['Seuls le PDG'] }, { ...CPT, name: 'cpt-comptable', init: CPT.init + COMPTA, hash: '#/comptes', dit: ['2 158 000'] },
     /* Partie 3 : reçus, dépenses, comptes station, bons */
     { ...TEL, name: 'recus-a-verifier', hash: '#/activity', txt: 1, steps: [{ click: '.a-verif', wait: 400 }] }, { ...TEL, name: 'depenses-retour', hash: '#/activity', txt: 1, steps: [{ click: '.a-verif', wait: 400 }, { click: '[data-act=back]', wait: 500 }] }, { name: 'depenses-menu-ordi', w: 1536, h: 1150, init: U1, hash: '#/activity', full: 0 }, { ...TEL, name: 'recus-toutes', hash: '#/activity/1' }, { name: 'recus-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/activity' },
     { ...TEL, name: 'recus-par-type', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=actGroup][data-arg="3"]', wait: 400 }] }, { ...TEL, name: 'recus-par-chauffeur', hash: '#/activity/1', steps: [{ click: '[data-act=actGroup][data-arg="1"]', wait: 400 }] },
@@ -309,7 +337,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     if (c.wa) await page.addInitScript(() => { window.__wa = []; window.open = u => { window.__wa.push(decodeURIComponent(u)); return null; }; });
     await page.goto('http://localhost:8123/' + (c.hash || ''));
     await page.waitForTimeout(c.wait || 700);
-    for (const st of (c.steps || [])) {
+    page.setDefaultTimeout(6000);
+    try { for (const st of (c.steps || [])) {
       if (st.click) await page.click(st.click);
       if (st.fill) await page.fill(st.fill[0], st.fill[1]);
       if (st.type) { await page.fill(st.type[0], ''); await page.type(st.type[0], st.type[1]); }
@@ -318,7 +347,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       if (st.eval) await page.evaluate(st.eval);
       if (st.file) await page.setInputFiles(st.file[0], st.file[1]);
       await page.waitForTimeout(st.wait || 300);
-    }
+    } } catch (e) { bad++; console.log('   PAS TROUVÉ (' + c.name + ') : ' + String(e.message).split('\n').slice(0, 3).join(' ')); }
     await page.screenshot({ path: OUT + '/' + c.name + '.png', fullPage: !!c.full });
     const info = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, txt: (m => document.body.innerText.replace(m ? m.innerText : '', '').slice(0, 1800))(document.getElementById('menu')), bad: /undefined|NaN|\[object/.test(document.body.innerText) }));
     const err2 = errs.filter(e => !/ERR_FAILED|net::/.test(e));
@@ -349,6 +378,9 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
         if (csv) console.log(buf.toString('utf8').split('\n').slice(0, 14).join('\n   | '));
       }
     }
+    /* dit: ['…'] : ces mots doivent être à l'écran */
+    if (c.dit) { const tout = (await page.evaluate(() => document.body.innerText)).replace(/[\u00a0\u202f]/g, ' '); const pas = c.dit.filter(x => tout.indexOf(x) < 0); console.log('   dit : ' + (pas.length ? 'MANQUE ' + pas.join(' | ') : 'tout y est')); if (pas.length) bad++; }
+    if (c.pasdit) { const t2 = (await page.evaluate(() => document.body.innerText)); const trop = c.pasdit.filter(x => t2.indexOf(x) >= 0); if (trop.length) { bad++; console.log('   EN TROP : ' + trop.join(' | ')); } }
     if (c.txt) console.log(info.txt.replace(/\n+/g, ' ⏎ '));
     /* LANGUES=1 : les phrases de l'écran que le dictionnaire anglais ne connaît pas (à ajouter aux 4 fichiers de lang/) */
     if (process.env.LANGUES) {

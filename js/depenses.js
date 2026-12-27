@@ -376,7 +376,7 @@
     d += ui.kv('Date', U.dateTime(when));
     if (dbl(e.liters) > 0) d += ui.kv('Litres', C.fmtLiters(dbl(e.liters)) + ' L') + ui.kv('Prix au litre', priceText(e) + ' ' + cur());
     if (num(e.odometer) > 0) d += ui.kv('Compteur', U.money(num(e.odometer)) + ' km');
-    d += ui.kv('Payé avec', str(e.stationId) !== '' ? 'le compte station' : e.fromAdvance === true ? 'les frais de voyage' : 'la caisse');
+    d += ui.kv('Payé avec', str(e.stationId) !== '' ? 'le compte station' : e.fromAdvance === true ? 'les frais de voyage' : G.cpt.on() ? G.cpt.name(str(e.account)) || 'compte à ranger' : 'la caisse');
     if (str(e.note) !== '') d += '<div class="kv"><span>Note</span><b data-notr>' + esc(str(e.note)) + '</b></div>';
     h += ui.section('Détails', C.catIcon(cat), C.catColor(cat), d);
     h += stationDetails(e);
@@ -463,6 +463,7 @@
       h += ui.select('Payé avec le compte station', 'station', opts, stSel);
     }
     if (trip) h += '<label class="check"><input type="checkbox" name="fromAdv"' + ((e ? e.fromAdvance === true : true) ? ' checked' : '') + '><span>Payé avec les frais de voyage du chauffeur</span></label>';
+    if (G.cpt.on()) h += '<div data-box="acc">' + G.cpt.spend('account', e ? str(e.account) : '') + '</div>';
     h += ui.field('Date', 'date', dayValue(date0), '', { type: 'date' });
     h += ui.photoPicker('Photo du reçu ou de la facture', e && e.hasPhoto === true ? 'Une photo est déjà jointe. Une nouvelle photo la remplacera.' : "Aucune photo pour l'instant.");
 
@@ -483,6 +484,12 @@
         var stn = find(S.stations, st);
         if (st === '') { delete m.stationId; delete m.stationName; delete m.paidWith; }
         else if (stn) { m.stationId = st; m.stationName = str(stn.name); m.paidWith = 'station'; }
+      }
+      /* le compte d'où l'argent est sorti (v42) : seulement quand c'est l'entreprise qui paie */
+      if (G.cpt.on()) {
+        var ac = m.fromAdvance || str(m.stationId) !== '' ? '' : sh.val('account');
+        if (ac === '' && !m.fromAdvance && str(m.stationId) === '' && isNew) { ui.toast('Choisissez le compte qui a payé.'); return false; }
+        if (ac) m.account = ac; else delete m.account;
       }
       if (E.driver) m.driverId = E.driver.value;
       if (E.liters) m.liters = U.parseDouble(E.liters.value);
@@ -508,6 +515,10 @@
       if (sh.photo && G.photoForget) G.photoForget(ref.id);
       ui.toast('Enregistré');
     });
+    if (sh && G.cpt.on()) {
+      var F0 = sh.form.elements, bx = sh.form.querySelector('[data-box=acc]'), seeAcc = function () { bx.hidden = !!(F0.fromAdv && F0.fromAdv.checked && !(F0.station && F0.station.value)) || !!(F0.station && F0.station.value); };
+      sh.form.addEventListener('change', seeAcc); seeAcc();
+    }
     if (sh) ui.photoWire(sh);
   }
   G.editExpense = editExpense;

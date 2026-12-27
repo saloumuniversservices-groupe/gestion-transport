@@ -166,7 +166,7 @@
   function editDeposit(s) {
     var now = Date.now();
     var h = '<b class="gros3">' + esc(str(s.name)) + '</b>' + ui.moneyField('Montant déposé (' + cur() + ')', 'amount', 0, C.exMoney(1000000)) +
-      ui.select('Mode de dépôt', 'method', C.DEP_METHODS.map(function (m) { return [m, m]; }), C.DEP_METHODS[0]) +
+      ui.select('Mode de dépôt', 'method', C.DEP_METHODS.map(function (m) { return [m, m]; }), C.DEP_METHODS[0]) + G.cpt.field('account', 'method') +
       ui.field('Date', 'date', G.dayValue(now), '', { type: 'date' }) + ui.field('Note (facultatif)', 'note', '', 'Ex. reçu n° 1452', { cap: 'sentences' }) +
       ui.photoPicker('Photo du reçu de dépôt (facultatif)');
     var sh = ui.form('Nouveau dépôt', h, 'Enregistrer', function (sh) {
@@ -176,12 +176,14 @@
       var ref = G.newRef('deposits'), b = G.batch();
       var m = { stationId: str(s.id), stationName: str(s.name), amount: amt, method: method, date: date, note: sh.val('note'), byUid: S.uid, byName: S.userName,
         createdAt: Date.now(), updatedAt: Date.now(), cancelled: false, hasPhoto: !!sh.photo };
+      if (G.cpt.val(sh, 'account')) m.account = G.cpt.val(sh, 'account');
       if (sh.photo) b.set(G.col('receipts').doc(ref.id), { img: sh.photo, byUid: S.uid, createdAt: Date.now() });
       b.set(ref, m);
       b.commit().catch(G.refused());
       G.audit('Dépôt station', str(s.name) + ' · ' + U.money(amt) + ' ' + cur() + ' · ' + method);
       ui.toast('Dépôt enregistré');
     });
+    G.cpt.wire(sh);
     if (sh) ui.photoWire(sh);
   }
   /* Message à la station après un dépôt (depositText) */
