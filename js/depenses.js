@@ -130,7 +130,8 @@
     }
     /* La fenêtre d'une famille (v34) : en haut la période (aujourd'hui, cette semaine, ce mois, cette année, tout), le total, puis des lignes courtes.
        Frais du chauffeur : une ligne par chauffeur ; touchée, elle montre une ligne par catégorie ; la catégorie touchée montre ses dépenses.
-       Les autres familles : une ligne par catégorie. Tout s'ouvre sur place : pas de 2e fenêtre (règle du Retour). */
+       Les autres familles : une ligne par catégorie. Tout s'ouvre sur place : pas de 2e fenêtre (règle du Retour).
+       Rien n'est ouvert d'avance (v36) : on voit d'abord seulement les lignes, on touche pour voir le détail. */
     function openFam(f) {
       var per = actPeriod, sh = ui.detail(f.n, '', RED, '', '');
       function catLines(list, all, open1) {
@@ -141,13 +142,12 @@
           m.forEach(function (e) { sum += num(e.amount); });
           if (m.length || all) rows.push([c, m, sum]);
         });
-        var nFull = rows.filter(function (r) { return r[1].length; }).length;
         return rows.map(function (r) {
           var c = r[0], m = r[1], n = m.length, col = C.catColor(c);
           var head = ui.badge(C.catIcon(c), col, ui.tint(col, 0.85), 32) + '<span class="grow"><b>' + esc(c !== '' ? c : 'Autre') + '</b><small>' + esc(n ? n + ' saisie' + (n > 1 ? 's' : '') : 'Aucune dépense') + '</small></span><b class="dt-ft"' +
             (n ? ' style="color:' + RED + '"' : '') + '>' + esc(cash(r[2])) + '</b>';
           if (!n) return '<div class="dt-ca vide"><div class="dt-sum">' + head + '</div></div>';
-          return '<details class="dt-ca"' + (open1 && nFull === 1 ? ' open' : '') + '><summary class="dt-sum">' + head + '<span class="dt-ch">›</span></summary><div class="dt-list">' + m.map(famRow).join('') + '</div></details>';
+          return '<details class="dt-ca"><summary class="dt-sum">' + head + '<span class="dt-ch">›</span></summary><div class="dt-list">' + m.map(famRow).join('') + '</div></details>';
         }).join('');
       }
       function paint() {
@@ -166,7 +166,7 @@
           });
           dk.sort(function (x, y) { return (x === '') - (y === '') || ds[y] - ds[x]; });
           body = '<p class="small muted dt-aide">Touchez un chauffeur pour voir ses frais.</p>' + dk.map(function (k) {
-            return '<details class="dt-dr"' + (dk.length === 1 ? ' open' : '') + '><summary class="dt-sum">' + ui.badge('person', BLUE, BLUE_BG, 36) + '<span class="grow"><b' + (k !== '' ? ' data-notr' : '') + '>' + esc(k !== '' ? dn[k] : 'Chauffeur pas noté') +
+            return '<details class="dt-dr"><summary class="dt-sum">' + ui.badge('person', BLUE, BLUE_BG, 36) + '<span class="grow"><b' + (k !== '' ? ' data-notr' : '') + '>' + esc(k !== '' ? dn[k] : 'Chauffeur pas noté') +
               '</b></span><b class="dt-ft" style="color:' + RED + '">' + esc(cash(ds[k])) + '</b><span class="dt-ch">›</span></summary><div class="dt-in">' + catLines(dl[k], false, true) + '</div></details>';
           }).join('');
         } else body = catLines(mine, true, true);
