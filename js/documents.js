@@ -111,37 +111,44 @@
       }
       p.textAt(ti, x2 + 14, yy, cw - 28, 9.5, false, Pdf.INK, 'n');
       p.y += bh + 18;
-      /* Lignes */
-      var w = [5.2, 1.6, 1.8], right = [false, false, true], sub = '';
-      p.row(['Désignation', 'Date', 'Montant (' + cur() + ')'], w, right, true, false, false);
-      if (str(t.cargo) !== '') sub += (str(t.loadType) === 'voyageurs' ? 'Passagers : ' : 'Marchandise : ') + str(t.cargo);
-      var tx = 330;
-      p.row(['Transport ' + C.route(t) + (sub ? '\n' + sub : ''), U.date(num(t.departAt)), U.money(price)], w, right, false, false, false);
-      p.space(12);
-      var ty0 = p.y, th = 12 + 20 + (paid > 0 ? 18 : 0);
-      p.roundRect(tx - 12, ty0, W - M, ty0 + th, 7, '#F8FAFC'); p.roundStroke(tx - 12, ty0, W - M, ty0 + th, 7, Pdf.LINE, 1);
-      p.y = ty0 + 8;
-      var mx = W - M - 10;
-      p.textAt('Total', tx, p.y, 120, 11, true, Pdf.INK, 'l'); p.textAt(U.money(price) + ' ' + cur(), tx + 60, p.y, mx - tx - 60, 11, true, Pdf.INK, 'r'); p.y += 20;
-      if (paid > 0) { p.textAt('Déjà payé', tx, p.y, 120, 10, false, Pdf.GREEN, 'l'); p.textAt('- ' + U.money(paid) + ' ' + cur(), tx + 60, p.y, mx - tx - 60, 10, false, Pdf.GREEN, 'r'); }
-      p.y = ty0 + th + 8;
-      if (rest > 0) {   /* comme Gestion SU : la bande « Reste à payer » seulement s'il reste quelque chose */
-        p.roundRect(tx - 12, p.y, W - M, p.y + 30, 7, Pdf.RED);
-        p.textAt('Reste à payer', tx, p.y + 8, 130, 12, true, Pdf.WHITE, 'l'); p.textAt(U.money(rest) + ' ' + cur(), tx + 90, p.y + 7, mx - tx - 90, 13.5, true, Pdf.WHITE, 'r');
-        p.y += 38;
-      }
-      p.space(8);
+      /* Le tableau, les totaux et les paiements, comme la facture de Gestion SU (le propriétaire, 27/12/2026 : « la facture doit être comme celle de Gestion SU ») :
+         en-tête sombre arrondi « Désignation, Qté × prix, Montant », le titre de la partie souligné, le sous-total, le cadre du total à droite,
+         chaque paiement sur sa ligne (« Payé (moyen) »), la bande « Reste à payer » seulement s'il reste quelque chose, et « Merci de votre confiance ! » à gauche.
+         Plus de tampon penché « PAYÉE » : la pastille du haut le dit déjà. */
+      var L = M, R = W - M, sub = '';
+      if (str(t.cargo) !== '') sub = (str(t.loadType) === 'voyageurs' ? 'Passagers : ' : 'Marchandise : ') + str(t.cargo);
+      p.roundRect(L, p.y, R, p.y + 24, 5, Pdf.NAVY);
+      p.textAt('DÉSIGNATION', L + 12, p.y + 7, 200, 9, true, Pdf.WHITE, 'l'); p.textAt('QTÉ × PRIX', 300, p.y + 7, 130, 9, true, Pdf.WHITE, 'r'); p.textAt(I.tr('MONTANT', lg) + ' (' + cur() + ')', 430, p.y + 7, R - 12 - 430, 9, true, Pdf.WHITE, 'r');
+      p.y += 34;
+      var st0 = p.textAt('TRANSPORT', L + 12, p.y, 200, 10, true, Pdf.BLUE, 'l'); p.rect(L + 12, p.y + st0 + 1, L + 12 + 62, p.y + st0 + 2.2, Pdf.BLUE); p.y += st0 + 10;
+      var des = 'Transport ' + C.route(t), dh = p.measure(des, 270, 10.5, false) + (sub ? p.measure(sub, 270, 9, false) + 2 : 0) + 14 + 12;
+      p.rect(L, p.y, R, p.y + dh, '#F3F5F9');
+      var dy = p.y + 8; dy += p.textAt(des, L + 12, dy, 270, 10.5, false, Pdf.INK, 'n') + 2;
+      if (sub) dy += p.textAt(sub, L + 12, dy, 270, 9, false, Pdf.GREY, 'n') + 2;
+      p.textAt('Date du voyage : ' + U.date(num(t.departAt)), L + 12, dy, 270, 9, false, Pdf.GREY, 'n');
+      p.textAt('1 × ' + U.money(price), 300, p.y + 8, 130, 10, false, Pdf.GREY, 'r'); p.textAt(U.money(price), 430, p.y + 8, R - 12 - 430, 10.5, true, Pdf.INK, 'r');
+      p.y += dh + 8;
+      p.textAt('Sous-total transport', 250, p.y, 180, 9.5, false, Pdf.GREY, 'r'); p.textAt(U.money(price), 430, p.y, R - 12 - 430, 10.5, true, Pdf.INK, 'r');
+      p.y += 18; p.rect(L, p.y, R, p.y + 1, Pdf.LINE); p.y += 14;
+      /* le cadre du total, à droite ; à gauche, le merci et le montant en lettres */
+      var bx = 318, ty0 = p.y, mx = R - 12;
+      p.roundRect(bx, ty0, R, ty0 + 34, 7, '#F3F5F9'); p.roundStroke(bx, ty0, R, ty0 + 34, 7, Pdf.LINE, 1);
+      p.textAt('Total', bx + 12, ty0 + 10, 100, 12, true, Pdf.INK, 'l'); p.textAt(U.money(price) + ' ' + cur(), bx + 70, ty0 + 9, mx - bx - 70, 13, true, Pdf.INK, 'r');
+      p.textAt('Merci de votre confiance !', L, ty0 + 4, bx - L - 16, 13, true, Pdf.INK, 'l');
       var words = MOTS.of(price, lg);
-      p.text('Arrêtée la présente facture à la somme de : ' + words.charAt(0).toUpperCase() + words.substring(1) + ' ' + I.tr(PAYS.words(G.country()), lg) + '.', 9.5, false, Pdf.INK);
-      if (rest <= 0 && price > 0) {
-        p.need(50); p.y += 10;   /* 10 points plus bas que l'application : le coin du tampon penché touchait la ligne du dessus (à reprendre dans Pdf.java) */
-        var c = p.c;
-        c.save(); c.translate(140, p.y + 20); c.rotate(-12 * Math.PI / 180); c.translate(-140, -(p.y + 20));
-        p.roundStroke(70, p.y, 210, p.y + 38, 6, Pdf.GREEN, 2.5);
-        p.textAt('PAYÉE', 70, p.y + 7, 140, 20, true, Pdf.GREEN, 'c');
-        c.restore();
-        p.y += 48;
+      var wh = p.textAt('Arrêtée la présente facture à la somme de : ' + words.charAt(0).toUpperCase() + words.substring(1) + ' ' + I.tr(PAYS.words(G.country()), lg) + '.', L, ty0 + 26, bx - L - 16, 9, false, Pdf.GREY, 'n');
+      var yb = ty0 + 44, pays = S.payments.filter(function (x) { return str(x.tripId) === str(t.id) && x.cancelled !== true; }).sort(function (x, y) { return num(y.date) - num(x.date); });
+      pays.forEach(function (x) {
+        p.textAt(I.tr('Payé', lg) + ' (' + I.tr(str(x.method), lg) + ') · ' + U.date(num(x.date)), bx + 12, yb, 170, 9.5, false, Pdf.GREY, 'l'); p.textAt(U.money(num(x.amount)), bx + 150, yb, mx - bx - 150, 10, true, Pdf.INK, 'r'); yb += 16;
+      });
+      if (pays.length > 1) { p.textAt('Total payé', bx + 12, yb, 150, 10, true, Pdf.GREEN, 'l'); p.textAt(U.money(paid), bx + 150, yb, mx - bx - 150, 10.5, true, Pdf.GREEN, 'r'); yb += 16; }
+      if (!pays.length) { p.textAt('Payé', bx + 12, yb, 150, 9.5, false, Pdf.GREY, 'l'); p.textAt(U.money(paid), bx + 150, yb, mx - bx - 150, 10, true, Pdf.INK, 'r'); yb += 16; }
+      if (rest > 0) {
+        yb += 4; p.roundRect(bx, yb, R, yb + 32, 7, Pdf.RED);
+        p.textAt('Reste à payer', bx + 12, yb + 9, 130, 12, true, Pdf.WHITE, 'l'); p.textAt(U.money(rest) + ' ' + cur(), bx + 110, yb + 8, mx - bx - 110, 14, true, Pdf.WHITE, 'r');
+        yb += 36;
       }
+      p.y = Math.max(yb, ty0 + 26 + wh) + 14;
       /* Comment payer */
       var how = C.enabledPayMethods(), anyHow = how.some(function (h) { return h[1] !== ''; });
       if (rest > 0 && (anyHow || qr)) {
@@ -151,14 +158,6 @@
         hs += 'Motif à indiquer : facture ' + (draft ? 'en cours' : no);
         if (qr) { p.need(110); var qy = p.y; p.image(qr, W - M - 100, qy, 100, 100); p.textAt(hs, M, qy, 330, 10, false, Pdf.INK, 'n'); p.y = qy + 106; }
         else p.text(hs, 10, false, Pdf.INK);
-      }
-      /* Paiements */
-      var ps = S.payments.filter(function (x) { return str(x.tripId) === str(t.id); });
-      if (ps.length) {
-        p.section('Paiements reçus');
-        var pw = [2, 2.5, 3, 2], pr = [false, false, false, true], z = false;
-        p.row(['Date', 'Mode', 'Référence', 'Montant'], pw, pr, true, false, false);
-        ps.forEach(function (x) { p.row([U.date(num(x.date)), str(x.method), str(x.note), U.money(num(x.amount))], pw, pr, false, z, false); z = !z; });
       }
       p.space(16);
       var note = str(S.company.invoiceNote);

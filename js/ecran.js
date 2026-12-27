@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '20';
+  var APP_V = G.APP_V = '21';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -582,7 +582,8 @@
   function setHead(o) {
     var t = document.getElementById('top'); if (!t) return;
     var crumb = crumbFor(cur.screen);
-    t.innerHTML = '<div class="t-row">' + (o.back ? '<button type="button" class="t-ico t-back" data-act="back" aria-label="Retour">' + IC('back', 24) + '</button>' : menuBtn) +
+    t.innerHTML = '<div class="t-row">' + /* toutes les pages ont la flèche Retour (le propriétaire, 27/12/2026) ; les pages du menu gardent aussi les trois traits */
+      (o.back ? '' : menuBtn) + '<button type="button" class="t-ico t-back" data-act="back" aria-label="Retour">' + IC('back', 24) + '</button>' +
       '<div class="t-tt">' + (crumb ? '<small>' + esc(crumb) + '</small>' : '') + '<b>' + esc(o.title) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</div>' +
       (o.action && !G.is.viewer() ? '<button type="button" class="btn amber small" data-act="' + esc(o.action.act) + '">' + esc(o.action.label) + '</button>' : '') +
       (cur.screen === 'search' ? '' : findBtn) + clockHTML() + whoHTML() + '</div>';

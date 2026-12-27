@@ -169,6 +169,7 @@
   P.save = function () {
     this.finishPage(); this.c = null;
     var parts = [], off = 0, offs = [], n = this.pages.length, i;
+    var shots = [];
     function put(x) { var b = typeof x === 'string' ? bytes(x) : x; parts.push(b); off += b.length; }
     function obj(num, body) { offs[num] = off; put(num + ' 0 obj\n' + body + '\nendobj\n'); }
     put('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
@@ -185,13 +186,16 @@
       offs[p + 2] = off;
       put((p + 2) + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + cv.width + ' /Height ' + cv.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n');
       put(jpg); put('\nendstream\nendobj\n');
+      try { shots.push(cv.toDataURL('image/jpeg', 0.85)); } catch (e0) { /* pas d'image : la visionneuse ouvrira le PDF */ }
       cv.width = cv.height = 1;                /* rend la mémoire du canevas */
     }
     var count = 4 + n * 3, xref = off, x = 'xref\n0 ' + count + '\n0000000000 65535 f \n';
     for (i = 1; i < count; i++) x += ('0000000000' + offs[i]).slice(-10) + ' 00000 n \n';
     put(x + 'trailer\n<< /Size ' + count + ' /Root 1 0 R /Info 3 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
     this.pages = [];
-    return new Blob(parts, { type: 'application/pdf' });
+    var out = new Blob(parts, { type: 'application/pdf' });
+    out.shots = shots;                         /* une image de chaque page, pour la visionneuse du logiciel (G.viewPdf) */
+    return out;
   };
 
   /* Le logo en décor des PDF : gardé prêt dès que l'entreprise est lue ou que son logo change */
@@ -250,7 +254,10 @@
       sh.close();
     };
     sh.body.querySelector('[data-send]').onclick = function () { if (!share()) { download(blob, name); ui.toast(pdf ? 'Le PDF est téléchargé.' : 'Le fichier est téléchargé.'); } sh.close(); };
-    sh.body.querySelector('[data-open]').onclick = function () { var u = URL.createObjectURL(blob); window.open(u, '_blank'); setTimeout(function () { URL.revokeObjectURL(u); }, 120000); };
+    sh.body.querySelector('[data-open]').onclick = function () {
+      if (blob.shots && blob.shots.length) { sh.after = function () { G.viewPdf(blob, name, msg, title, phone, onSent); }; sh.close(); return; }
+      var u = URL.createObjectURL(blob); window.open(u, '_blank'); setTimeout(function () { URL.revokeObjectURL(u); }, 120000);
+    };
     sh.body.querySelector('[data-dl]').onclick = function () { download(blob, name); sh.close(); };
     return sh;
   };
@@ -263,23 +270,50 @@
       b(o.share || 'pdf', '', 'share', 'Partager') + (o.cancel ? b(o.cancel, '', 'close', 'Annuler', 'doc-x') : '') + '</div>';
   };
   /* Voir ou imprimer un document ; mk() rend une promesse { blob, name }. « wa » passe par la fenêtre de partage (send). */
-  G.docDo = function (kind, mk, send) {
+  G.docDo = function (kind, mk, send, info) {
     if (kind === 'wa') { send(); return; }
-    var w = null;
-    if (kind === 'voir') { try { w = window.open('', '_blank'); } catch (e) { } }
     ui.toast('Préparation du document…');
     mk().then(function (r) {
       G.pdfLast = r;
-      var u = URL.createObjectURL(r.blob);
-      setTimeout(function () { URL.revokeObjectURL(u); }, 300000);
-      if (kind === 'voir') { if (w) w.location.href = u; else window.open(u, '_blank'); return; }
-      /* sur téléphone, le document s'ouvre : son lecteur a « Imprimer » */
-      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { window.open(u, '_blank'); return; }
-      var f = document.createElement('iframe');
-      f.style.cssText = 'position:fixed;width:0;height:0;border:0;inset-inline-start:-9999px';
-      f.onload = function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open(u, '_blank'); } setTimeout(function () { f.remove(); }, 120000); };
-      f.src = u; document.body.appendChild(f);
-    }, function (err) { if (w) { try { w.close(); } catch (e) { } } ui.alert('Document impossible', String(err && err.message || err)); });
+      if (kind === 'voir') { var o = info ? info(r) : {}; G.viewPdf(r.blob, r.name, o.msg || '', o.title || r.name, o.phone || '', o.sent); return; }
+      printBlob(r.blob);
+    }, function (err) { ui.alert('Document impossible', String(err && err.message || err)); });
+  };
+  /* Imprimer un PDF : fenêtre d'impression sur ordinateur ; sur téléphone le document s'ouvre (son lecteur imprime) */
+  function printBlob(blob) {
+    var u = URL.createObjectURL(blob);
+    setTimeout(function () { URL.revokeObjectURL(u); }, 300000);
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { window.open(u, '_blank'); return; }
+    var f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;width:0;height:0;border:0;inset-inline-start:-9999px';
+    f.onload = function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open(u, '_blank'); } setTimeout(function () { f.remove(); }, 120000); };
+    f.src = u; document.body.appendChild(f);
+  }
+  /* La visionneuse du logiciel, comme dans Gestion SU : le document s'ouvre dans une fenêtre, avec Envoyer, Partager, Imprimer et Télécharger
+     au-dessus des pages (le propriétaire, 27/12/2026 : « quand on ouvre la facture, ça doit s'afficher comme Gestion SU, bouton envoyer ou partager »). */
+  G.viewPdf = function (blob, name, msg, title, phone, onSent) {
+    var f = fileOf(blob, name), wa = phone ? P2.waNumber(phone, G.country()) : '';
+    function b(k, ic, lb, cls) { return '<button type="button" class="doc-b' + (cls ? ' ' + cls : '') + '" data-v="' + k + '">' + GTP_IC(ic, 20) + '<span>' + U.esc(lb) + '</span></button>'; }
+    var h = '<div class="docbar pv-bar">' + (wa ? b('client', 'send', 'Envoyer au client', 'doc-w') : '') + b('share', 'share', 'Partager') + b('print', 'print', 'Imprimer') + b('dl', 'download', 'Télécharger') + '</div>' +
+      '<div class="pv-pages">' + (blob.shots || []).map(function (u) { return '<img alt="" src="' + u + '">'; }).join('') + '</div>';
+    var sh = ui.sheet(title || name, h); sh.el.classList.add('pv');
+    function share() {
+      if (!canShare(f)) return false;
+      if (msg) { copy(msg); ui.toast('Message copié : appuyez sur « Ajouter une légende » puis Coller.'); }
+      navigator.share(msg ? { files: [f], text: msg } : { files: [f] }).catch(function () { });
+      return true;
+    }
+    sh.body.addEventListener('click', function (e) {
+      var x = e.target.closest ? e.target.closest('[data-v]') : null; if (!x) return;
+      var k = x.getAttribute('data-v');
+      if (k === 'client') {
+        if (!share()) { download(blob, name); ui.toast('Le PDF est téléchargé : joignez-le dans WhatsApp.'); window.open('https://wa.me/' + wa + '?text=' + encodeURIComponent(msg || ''), '_blank', 'noopener'); }
+        if (onSent) onSent();
+      } else if (k === 'share') { if (!share()) { download(blob, name); ui.toast('Le PDF est téléchargé.'); } }
+      else if (k === 'print') printBlob(blob);
+      else download(blob, name);
+    });
+    return sh;
   };
   G.pdfLast = null;                     /* dernier PDF fabriqué (pour les essais) */
 })();

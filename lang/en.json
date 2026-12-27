@@ -2243,5 +2243,16 @@
  "Touchez une ligne pour ouvrir sa page.": "Tap a line to open its page.",
  "Du": "From",
  "Au": "To",
- "Choisissez deux dates, la première avant la deuxième.": "Choose two dates, the first before the second."
+ "Choisissez deux dates, la première avant la deuxième.": "Choose two dates, the first before the second.",
+ "Merci de votre confiance !": "Thank you for your trust!",
+ "DÉSIGNATION": "DESCRIPTION",
+ "QTÉ × PRIX": "QTY × PRICE",
+ "MONTANT": "AMOUNT",
+ "TRANSPORT": "TRANSPORT",
+ "Sous-total transport": "Transport subtotal",
+ "Total payé": "Total paid",
+ "+ Un autre moyen de paiement": "+ Another payment method",
+ "2e moyen": "2nd method",
+ "3e moyen": "3rd method",
+ "Total encaissé": "Total collected"
 }

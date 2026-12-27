@@ -104,6 +104,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'rattacher', hash: '#/clients/1', writes: 1, steps: [{ click: '[data-act=attach]' }, { click: '.sheet [data-i="1"]', wait: 500 }] },
     { ...TEL, name: 'paiement-fiche', hash: '#/trip/v1', full: 0, steps: [{ click: '[data-act=payAdd]' }] },
     { ...TEL, name: 'paiement', hash: '#/trip/v1', writes: 1, steps: [{ click: '[data-act=payAdd]' }, { type: ['input[name=amount]', '200000'] }, { select: ['select[name=method]', 'Wave'] }, { fill: ['input[name=note]', 'TRX 4471'] }, { click: '.sheet button[type=submit]', wait: 500 }] },
+    { ...TEL, name: 'paiement-plusieurs', hash: '#/trip/v1', writes: 1, txt: 1, steps: [{ click: '[data-act=payAdd]' }, { type: ['input[name=amount]', '100000'] }, { select: ['select[name=method]', 'Wave'] }, { click: '.sheet [data-plus]' }, { type: ['input[name=amount2]', '50000'] }, { click: '.sheet button[type=submit]', wait: 600 }] },
+    { name: 'facture-voir-ordi', w: 1366, h: 768, init: U1, hash: '#/invoice/v2', steps: [{ click: '[data-act=doc][data-arg=voir]', wait: 1800 }] },
     { ...TEL, name: 'paiement-trop', hash: '#/trip/v1', full: 0, txt: 1, writes: 1, steps: [{ click: '[data-act=payAdd]' }, { type: ['input[name=amount]', '900000'] }, { click: '.sheet button[type=submit]', wait: 500 }] },
     { ...TEL, name: 'paiement-client', hash: '#/client/k1', writes: 1, steps: [{ click: '[data-act=pay]' }, { type: ['input[name=amount]', '100000'] }, { click: '.sheet button[type=submit]', wait: 500 }] },
     { ...TEL, name: 'paiement-modifier', hash: '#/trip/v2', writes: 1, steps: [{ click: '[data-act=payEdit]' }, { type: ['input[name=amount]', '120000'] }, { click: '.sheet button[type=submit]', wait: 500 }] },

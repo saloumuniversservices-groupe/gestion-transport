@@ -2243,5 +2243,16 @@
  "Touchez une ligne pour ouvrir sa page.": "اضغط على سطر لفتح صفحته.",
  "Du": "من",
  "Au": "إلى",
- "Choisissez deux dates, la première avant la deuxième.": "اختر تاريخين، الأول قبل الثاني."
+ "Choisissez deux dates, la première avant la deuxième.": "اختر تاريخين، الأول قبل الثاني.",
+ "Merci de votre confiance !": "شكرًا على ثقتكم!",
+ "DÉSIGNATION": "البيان",
+ "QTÉ × PRIX": "الكمية × السعر",
+ "MONTANT": "المبلغ",
+ "TRANSPORT": "النقل",
+ "Sous-total transport": "المجموع الفرعي للنقل",
+ "Total payé": "إجمالي المدفوع",
+ "+ Un autre moyen de paiement": "+ وسيلة دفع أخرى",
+ "2e moyen": "الوسيلة الثانية",
+ "3e moyen": "الوسيلة الثالثة",
+ "Total encaissé": "إجمالي المحصّل"
 }

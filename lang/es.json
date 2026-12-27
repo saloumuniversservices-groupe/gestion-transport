@@ -2243,5 +2243,16 @@
  "Touchez une ligne pour ouvrir sa page.": "Toque una línea para abrir su página.",
  "Du": "Del",
  "Au": "Al",
- "Choisissez deux dates, la première avant la deuxième.": "Elija dos fechas, la primera antes de la segunda."
+ "Choisissez deux dates, la première avant la deuxième.": "Elija dos fechas, la primera antes de la segunda.",
+ "Merci de votre confiance !": "¡Gracias por su confianza!",
+ "DÉSIGNATION": "DESCRIPCIÓN",
+ "QTÉ × PRIX": "CANT. × PRECIO",
+ "MONTANT": "IMPORTE",
+ "TRANSPORT": "TRANSPORTE",
+ "Sous-total transport": "Subtotal transporte",
+ "Total payé": "Total pagado",
+ "+ Un autre moyen de paiement": "+ Otro medio de pago",
+ "2e moyen": "2.º medio",
+ "3e moyen": "3.er medio",
+ "Total encaissé": "Total cobrado"
 }
