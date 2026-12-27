@@ -549,3 +549,7 @@ details.pret .prog { display: block; }
   .sheet-bg.side .sheet { max-width: 560px; border: 2px solid var(--amber); border-inline-end: 0; border-radius: 14px 0 0 14px; box-shadow: -12px 0 34px rgba(19, 33, 63, .25); }
   [dir=rtl] .sheet-bg.side .sheet { border-radius: 0 14px 14px 0; }
 }
+/* Cases de catégorie à zéro (v31) : plus pâles, pour voir d'abord celles qui ont des dépenses */
+.tuile.vide { background: #F8FAFC; border-style: dashed; }
+.tuile.vide b { color: #94A3B8; }
+.tuile.vide::before { background: #CBD5E1; }

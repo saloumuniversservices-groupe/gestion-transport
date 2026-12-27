@@ -2277,5 +2277,7 @@
  "Pour les voyages": "For trips",
  "Hors voyage": "Outside trips",
  "Les dépenses faites pendant un voyage : carburant, péage, repas…": "Expenses made during a trip: fuel, tolls, meals…",
- "Les dépenses sans voyage : entretien, dépannage, frais généraux…": "Expenses with no trip: maintenance, breakdown service, overheads…"
+ "Les dépenses sans voyage : entretien, dépannage, frais généraux…": "Expenses with no trip: maintenance, breakdown service, overheads…",
+ "Aucune dépense": "No expense",
+ "+ Ajouter ›": "+ Add ›"
 }

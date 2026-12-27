@@ -114,11 +114,16 @@
     var cSum = {}, cN = {}, cKeys = [], tot0 = 0;
     l0.forEach(function (e) { var c = str(e.category); if (!(c in cSum)) { cSum[c] = 0; cN[c] = 0; cKeys.push(c); } cSum[c] += num(e.amount); cN[c]++; tot0 += num(e.amount); });
     cKeys.sort(function (a, b) { return cSum[b] - cSum[a]; });
+    /* Toutes les catégories ont leur case, même à zéro (v31) : celles qui ont des dépenses d'abord, puis les autres dans l'ordre du choix « Type de dépense » */
+    C.CATS.forEach(function (c) { if (!(c in cSum)) { cSum[c] = 0; cN[c] = 0; cKeys.push(c); } });
+    var canAdd = G.has('depenses') && !G.is.viewer();
     if (actCat !== '' && !(actCat in cSum)) actCat = '';
     var l = actCat === '' ? l0 : l0.filter(function (e) { return str(e.category) === actCat; });
     /* Une case de catégorie se touche et montre son détail, comme les cases de Gestion SU (v26) */
     ctx.on('actCat', function (a) {
       var c = str(a.getAttribute('data-arg'));
+      /* Une case à zéro : on note tout de suite une dépense de cette catégorie */
+      if (!cN[c] && canAdd) { editExpense(null, null, c); return; }
       var L = l0.filter(function (e) { return str(e.category) === c; }).sort(function (x, y) { return whenOf(y) - whenOf(x); }).map(function (e) {
         return [U.date(whenOf(e)) + (str(e.byName) !== '' ? ' · ' + str(e.byName) : '') + (str(e.truckPlate) !== '' ? ' · ' + str(e.truckPlate) : '') + (e.hasPhoto === true ? ' · Reçu joint' : ' · Pas de reçu'), cash(num(e.amount)), RED, 'expense/' + str(e.id)];
       });
@@ -156,11 +161,11 @@
       else ui.detail('Sans reçu', cash(noR), noN ? RED : GREEN, L, 'Les dépenses sans photo de reçu.');
     });
     h += '<p class="small muted filtre-t">Période</p>' + ui.chips(["Aujourd'hui", '7 jours', 'Ce mois', 'Tout'], actPeriod, 'actPeriod');
-    if (cKeys.length) {
+    {
       h += '<div class="lh cat-t"><b>Par catégorie</b>' + (actCat !== '' ? '<button type="button" data-act="actCatAll">Toutes les catégories</button>' : '') + '</div><div class="tuiles cats">' + cKeys.map(function (c) {
         var col = C.catColor(c);
-        return '<button type="button" class="tuile' + (c === actCat ? ' on' : '') + '" data-act="actCat" data-arg="' + esc(c) + '">' + ui.badge(C.catIcon(c), col, ui.tint(col, 0.85), 38) + '<span class="grow"><small>' + esc(c !== '' ? c : 'Autre') + '</small><b>' + esc(U.money(cSum[c])) + '</b><i>' +
-          esc(cN[c] + ' saisie' + (cN[c] > 1 ? 's' : '') + ' · ' + (tot0 > 0 ? Math.round(cSum[c] * 100 / tot0) : 0) + ' %') + '</i><i>Voir le détail ›</i></span></button>';
+        return '<button type="button" class="tuile' + (c === actCat ? ' on' : '') + (cN[c] ? '' : ' vide') + '" data-act="actCat" data-arg="' + esc(c) + '">' + ui.badge(C.catIcon(c), col, ui.tint(col, 0.85), 38) + '<span class="grow"><small>' + esc(c !== '' ? c : 'Autre') + '</small><b>' + esc(U.money(cSum[c])) + '</b>' + (cN[c] ? '<i>' +
+          esc(cN[c] + ' saisie' + (cN[c] > 1 ? 's' : '') + ' · ' + (tot0 > 0 ? Math.round(cSum[c] * 100 / tot0) : 0) + ' %') + '</i><i>Voir le détail ›</i>' : '<i>Aucune dépense</i>' + (canAdd ? '<i>+ Ajouter ›</i>' : '')) + '</span></button>';
       }).join('') + '</div>';
     }
     h += '<p class="small muted filtre-t">Ranger par</p>' + ui.chips(['Mission', 'Chauffeur', 'Véhicule', 'Type'], actGroup, 'actGroup');
