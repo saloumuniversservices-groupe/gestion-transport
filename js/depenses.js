@@ -131,6 +131,7 @@
     ctx.on('actPeriod', function (a) { actPeriod = +a.getAttribute('data-arg'); G.refresh(); });
     ctx.on('actGroup', function (a) { actGroup = +a.getAttribute('data-arg'); G.refresh(); });
     ctx.on('actCatAll', function () { actCat = ''; G.refresh(); });
+    ctx.on('grp', function (a) { groupDetail(l, actGroup, str(a.getAttribute('data-arg'))); });
     if (!all.length) return h + '<div class="card"><p class="muted">' + esc("Aucune saisie pour l'instant. Donnez un code d'accès à vos chauffeurs (menu › Équipe et accès › Inviter un chauffeur).") + '</p></div>';
     /* Les 4 cases du haut : total, à vérifier, carburant, sans reçu ; chacune ouvre son détail */
     var tot = 0, chk = 0, chkN = 0, fuel = 0, lit = 0, noR = 0, noN = 0;
@@ -165,9 +166,42 @@
     return h + ui.searchArea('act', 'Chercher : chauffeur, type, montant, date, véhicule', function (q) {
       var m = l.filter(function (e) { return U.found(q, expenseKey(e)); });
       if (!m.length) return '<div class="card"><p class="muted">Aucune saisie ne correspond à la recherche.</p></div>';
-      return actGroup === 0 ? missionGroups(m, true, true) : otherGroups(m, actGroup);
+      return groupRows(m, actGroup);
     });
   };
+  /* Ligne par ligne (v28) : une ligne courte par mission, chauffeur, véhicule ou type ; on la touche pour voir son détail dans une fenêtre */
+  function grpKey(e, by) { return by === 0 ? str(e.tripId) : by === 1 ? str(e.byName) : by === 2 ? str(e.truckPlate) : str(e.category); }
+  function grpName(k, by) {
+    if (by === 0) { var t = find(S.trips, k); return t ? C.route(t) : 'Hors mission'; }
+    return k !== '' ? k : by === 1 ? 'Chauffeur pas noté' : by === 2 ? 'Véhicule pas noté' : 'Autre';
+  }
+  function groupRows(list, by) {
+    var order = [], groups = {};
+    list.forEach(function (e) { var k = grpKey(e, by); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(e); });
+    var sums = {}; order.forEach(function (k) { var x = 0; groups[k].forEach(function (e) { x += num(e.amount); }); sums[k] = x; });
+    if (by !== 0) order.sort(function (a, b) { return sums[b] - sums[a]; });
+    return '<div class="list">' + order.map(function (k) {
+      var items = groups[k], todo = 0, t = by === 0 ? find(S.trips, k) : null, op = !!t && str(t.status) === 'en_cours';
+      items.forEach(function (e) { if (C.toCheck(e)) todo++; });
+      var col = by === 3 ? C.catColor(k) : by === 0 ? (op ? BLUE : GREY) : BLUE, ic = by === 0 ? (t ? 'route' : 'receipt') : by === 1 ? 'person' : by === 2 ? 'truck' : C.catIcon(k);
+      var sub = by === 0 ? (t ? dash(str(t.driverName)) + (str(t.truckPlate) !== '' ? ' · ' + str(t.truckPlate) : '') + ' · ' + U.date(num(t.departAt)) + ' · ' + (op ? 'en route' : 'terminé') : 'Dépenses sans voyage') : by === 1 ? 'Chauffeur' : by === 2 ? 'Véhicule' : 'Type de dépense';
+      return '<button type="button" class="item" data-act="grp" data-arg="' + esc(k) + '">' + ui.badge(ic, col, ui.tint(col, 0.85), 40) + '<span class="grow"><b' + (k !== '' && (by === 1 || by === 2) ? ' data-notr' : '') + '>' + esc(grpName(k, by)) + '</b><span>' + esc(sub) + '</span>' +
+        '<small>' + esc(items.length + ' saisie' + (items.length > 1 ? 's' : '')) + (todo ? ' · <span class="neg fort">' + esc(todo + ' à vérifier') + '</span>' : '') + '</small></span><span class="val neg">' + esc(U.money(sums[k])) + '</span>' + IC('chevron', 18, 'chev') + '</button>';
+    }).join('') + '</div>';
+  }
+  /* Le détail d'une ligne : la même carte qu'avant (part de chaque type, saisies avec leurs reçus, frais de voyage, « Tout valider »), dans la fenêtre de droite */
+  function groupDetail(list, by, k) {
+    var items = list.filter(function (e) { return grpKey(e, by) === k; }), tot = 0, todo = [];
+    if (!items.length) return;
+    items.forEach(function (e) { tot += num(e.amount); if (C.toCheck(e)) todo.push(e); });
+    var h = (by === 0 ? missionGroups(items, true, true) : otherGroups(items, by)).replace(/data-go="/g, 'data-dgo="').replace(/data-act="verifyGroup"/g, 'data-vg="1"');
+    var sh = ui.detail(grpName(k, by), cash(tot), RED, h, items.length + ' saisie' + (items.length > 1 ? 's' : '') + (todo.length ? ' · ' + todo.length + ' à vérifier' : ' · tout est vérifié'));
+    sh.body.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-vg]')) return;
+      sh.after = function () { ui.confirm('Valider ' + todo.length + ' saisie(s) ?', 'Vous confirmez avoir vérifié les montants et les reçus.', 'OK', function () { G.verifyAll(todo); }); };
+      sh.close();
+    });
+  }
 
   /* ---------- Valider, annuler ---------- */
   function verify(e, v) {
