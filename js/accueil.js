@@ -105,6 +105,10 @@
     return '<button type="button" class="tuile" ' + (go ? 'data-go="' + esc(go) + '"' : 'data-act="stat" data-arg="' + esc(arg) + '"') + '>' + ui.badge(icon, color, ui.tint(color, 0.86), 38) +
       '<span class="grow"><small>' + esc(label) + '</small><b' + (vcol ? ' style="color:' + vcol + '"' : '') + '>' + esc(value) + '</b><i>Voir le détail ›</i></span></button>';
   }
+  /* Une case qui fait quelque chose, dessinée comme les cases de chiffres (le propriétaire, 27/12/2026 : « Nouveau voyage et Encaisser peuvent être une carte comme les autres ») */
+  function tuileAct(icon, color, label, word, attrs) {
+    return '<button type="button" class="tuile faire" ' + attrs + '>' + ui.badge(icon, color, ui.tint(color, 0.86), 38) + '<span class="grow"><b>' + esc(label) + '</b><i>' + esc(word) + ' ›</i></span></button>';
+  }
   /* La période de l'accueil, comme le tableau de bord de Gestion SU : aujourd'hui, hier, 7 jours, ce mois, autres dates */
   var hPer = 3, hFrom = 0, hTo = 0;
   function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -178,7 +182,7 @@
   G.views.home = function (ctx) {
     G.homeHead();
     var has = G.has, is = G.is, money = has('compta'), cur = G.cur();
-    /* La ligne du haut : bonjour, la date, l'essai gratuit, et les deux touches */
+    /* L'ordre de l'accueil (le propriétaire, 27/12/2026) : bonjour, Alertes et À faire, les périodes, puis les cases (Nouveau voyage et Encaisser d'abord) */
     var first = S.userName.trim() ? S.userName.trim().split(/\s+/)[0] : '', mon = U.isMonday();
     var d = new Date().toLocaleDateString(I.locale(), { weekday: 'long', day: 'numeric', month: 'long' }), sub = '<span data-notr>' + esc(d.charAt(0).toUpperCase() + d.substring(1)) + '</span>';
     if (is.owner() && is.trial() && !is.locked()) {
@@ -187,27 +191,13 @@
     }
     var acts = '';
     if (!is.viewer()) {
-      if (has('voyages')) acts += '<button type="button" class="btn amber" data-act="tripNew">' + IC('add', 18) + '<span>Nouveau voyage</span></button>';
-      if (has('clients')) acts += '<button type="button" class="btn white" data-go="clients/1">' + IC('money', 18) + '<span>Encaisser</span></button>';
+      if (has('voyages')) acts += tuileAct('add', '#B45309', 'Nouveau voyage', 'Ajouter', 'data-act="tripNew"');
+      if (has('clients')) acts += tuileAct('money', '#047857', 'Encaisser', 'Ouvrir', 'data-go="clients/1"');
     }
     var h = '<section class="salut"><div class="grow"><h2>' + esc(mon ? (first ? 'Bonne semaine, ' + first + ' !' : 'Bonne semaine !') : (first ? 'Bonjour ' + first : 'Bonjour')) + '</h2><div class="small">' + sub + '</div>' +
-      (mon ? '<div class="small">' + esc(WEEK_BOSS[U.weekOfYear() % WEEK_BOSS.length]) + '</div>' : '') + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</section>';
+      (mon ? '<div class="small">' + esc(WEEK_BOSS[U.weekOfYear() % WEEK_BOSS.length]) + '</div>' : '') + '</div></section>';
     if (is.viewer()) h += '<div class="card blue">Accès en lecture seule : vous voyez tout, en direct, sans pouvoir modifier.</div>';
     if (!(is.owner() && is.trial() && !is.locked())) h += planBanner();
-
-    /* Les périodes */
-    var r = range();
-    h += ui.chips(["Aujourd'hui", 'Hier', '7 jours', 'Ce mois', hPer === 4 && hFrom > 0 ? U.date(r[0]) + ' → ' + U.date(r[1] - 1) : 'Autres dates'], hPer, 'hPer');
-    ctx.on('hPer', function (a) {
-      var k = +a.getAttribute('data-arg');
-      if (k !== 4) { hPer = k; G.refresh(); return; }
-      ui.form('Autres dates', ui.field('Du', 'from', isoDay(hFrom > 0 ? hFrom : U.periodStart(2)), '', { type: 'date' }) + ui.field('Au', 'to', isoDay(hTo > 0 ? hTo : Date.now()), '', { type: 'date' }), 'Voir', function (sh) {
-        var a0 = dayMs(sh.val('from')), b0 = dayMs(sh.val('to'));
-        if (a0 <= 0 || b0 <= 0 || b0 < a0) { ui.toast('Choisissez deux dates, la première avant la deuxième.'); return false; }
-        hFrom = a0; hTo = b0; hPer = 4;
-        return function () { G.refresh(); };
-      });
-    });
 
     /* Alertes et À faire, côte à côte */
     var al = C.alerts(), toVerify = C.toVerifyCount(), relance = (has('clients') || has('compta')) ? C.clientsToChase() : 0, todo = [];
@@ -234,6 +224,20 @@
       });
     });
 
+    /* Les périodes */
+    var r = range();
+    h += ui.chips(["Aujourd'hui", 'Hier', '7 jours', 'Ce mois', hPer === 4 && hFrom > 0 ? U.date(r[0]) + ' → ' + U.date(r[1] - 1) : 'Autres dates'], hPer, 'hPer');
+    ctx.on('hPer', function (a) {
+      var k = +a.getAttribute('data-arg');
+      if (k !== 4) { hPer = k; G.refresh(); return; }
+      ui.form('Autres dates', ui.field('Du', 'from', isoDay(hFrom > 0 ? hFrom : U.periodStart(2)), '', { type: 'date' }) + ui.field('Au', 'to', isoDay(hTo > 0 ? hTo : Date.now()), '', { type: 'date' }), 'Voir', function (sh) {
+        var a0 = dayMs(sh.val('from')), b0 = dayMs(sh.val('to'));
+        if (a0 <= 0 || b0 <= 0 || b0 < a0) { ui.toast('Choisissez deux dates, la première avant la deuxième.'); return false; }
+        hFrom = a0; hTo = b0; hPer = 4;
+        return function () { G.refresh(); };
+      });
+    });
+
     /* La grille des cases de chiffres, sur la période choisie */
     var trips = S.trips.filter(function (t) { return inR(num(t.departAt), r); }), nv = 0;
     S.trips.forEach(function (t) { if (str(t.status) === 'en_cours') nv++; });
@@ -249,7 +253,7 @@
     if (money) tu += tuile('receipt', '#92400E', 'Dépenses · ' + cur, U.money(fg[2]), 'dep') + tuile('fuel', '#2563EB', 'Carburant · ' + cur, U.money(fuel), 'fuel') +
       tuile('trend_up', fg[0] - fg[2] >= 0 ? '#047857' : '#B91C1C', 'Bénéfice · ' + cur, (fg[0] - fg[2] > 0 ? '+' : '') + U.money(fg[0] - fg[2]), 'ben', '', fg[0] - fg[2] >= 0 ? '#047857' : '#B91C1C');
     tu += tuile('receipt', '#92400E', 'Dépenses à vérifier', String(toVerify), '', 'activity/0');
-    h += '<div class="tuiles">' + tu + '</div>';
+    h += '<div class="tuiles acc">' + acts + tu + '</div>';
     ctx.on('stat', function (a) {
       var k = a.getAttribute('data-arg'), L = [], per = U.date(r[0]) + ' → ' + U.date(r[1] - 1);
       if (k === 'v' || k === 'ca') {

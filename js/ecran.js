@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '48';
+  var APP_V = G.APP_V = '49';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -739,6 +739,9 @@
     t.innerHTML = '<div class="t-row">' + menuBtn + '<div class="t-co" data-notr>' + esc(S.companyName || 'Mon entreprise') + '</div>' + clockHTML() +
       '<button type="button" class="t-ico" data-go="activity/0" aria-label="Reçus des chauffeurs">' + IC('bell', 24) + (unseen > 0 ? '<i>' + Math.min(unseen, 99) + '</i>' : '') + '</button>' +
       '<button type="button" class="t-ico t-acc" data-act="account" aria-label="Mon compte">' + IC('person', 24) + '</button>' + whoHTML() + '</div>';
+    /* un nom long : les lettres se serrent un peu jusqu'à tenir sur deux lignes */
+    var co = t.querySelector('.t-co'), px = parseFloat(getComputedStyle(co).fontSize) || 16;
+    while (px > 12.5 && co.scrollHeight > co.clientHeight + 2) { px -= 0.5; co.style.fontSize = px + 'px'; }
   }
   G.homeHead = homeHead;
 
@@ -762,7 +765,17 @@
       if (tight) L.classList.add('it-w');
     }
   }
-  function rowSoon() { clearTimeout(fixT); fixT = setTimeout(rowFix, 60); }
+  /* Un grand montant tient sur une seule ligne dans sa case : l'écriture se serre un peu (avant : « +2 832 00 / 0 ») */
+  function numFix() {
+    Array.prototype.forEach.call(document.querySelectorAll('.tuile:not(.faire) .grow > b'), function (b) {
+      var w = b.parentNode.clientWidth, k = w + ':' + b.textContent; if (!w || b.getAttribute('data-nf') === k) return;
+      b.setAttribute('data-nf', k); b.style.fontSize = ''; b.style.whiteSpace = 'nowrap';
+      var px = parseFloat(getComputedStyle(b).fontSize) || 17;
+      while (px > 12.5 && b.scrollWidth > b.clientWidth) { px -= 0.5; b.style.fontSize = px + 'px'; }
+      if (b.scrollWidth > b.clientWidth) { b.style.whiteSpace = ''; b.style.fontSize = ''; }
+    });
+  }
+  function rowSoon() { clearTimeout(fixT); fixT = setTimeout(function () { rowFix(); numFix(); }, 60); }
   if (window.MutationObserver) new MutationObserver(rowSoon).observe(document.documentElement, { childList: true, subtree: true });
   window.addEventListener('resize', rowSoon);
 

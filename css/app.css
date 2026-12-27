@@ -462,13 +462,10 @@ details.pret .prog { display: block; }
 .item .grow .parts { display: flex; max-width: 260px; }
 
 /* Accueil rangé comme le tableau de bord de Gestion SU (v20) : une ligne de bonjour, les périodes, Alertes et À faire, la grille des cases */
-.salut { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #fff; border: 1.5px solid #C9D3E8; border-bottom: 3px solid var(--amber); border-radius: 16px; padding: 12px 14px; }
+.salut { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 4px 2px; }
 .salut .grow { flex: 1; min-width: 200px; }
 .salut h2 { margin: 0; font-size: 19px; color: var(--navy); }
 .salut .small { color: #4B5563; }
-.salut .acts { display: flex; gap: 8px; flex-wrap: wrap; }
-.salut .acts .btn { min-height: 42px; padding: 6px 14px; }
-.salut .acts .btn.white { border: 1.5px solid #C9D3E8; }
 .accueil > .tabs.petits { margin-top: 10px; }
 .deux-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 .boite { display: flex; align-items: center; gap: 10px; text-align: start; border: 0; border-radius: 16px; padding: 12px 14px; background: var(--blue); color: #fff; min-width: 0; }
@@ -746,3 +743,16 @@ details.dt-g > summary .dt-ft { color: var(--ink); }
   .cpt-b .tuiles.cpt .tuile b { font-size: 16px; white-space: nowrap; }
 }
 .cpt-t .grow { flex: 1; }
+
+/* Accueil : « Nouveau voyage » et « Encaisser » en cases comme les autres (v49) ; un nom d'entreprise long tient sur deux lignes en haut */
+.tuile.faire b { font-size: 16px; line-height: 1.25; overflow-wrap: normal; }
+.accueil .tuiles.acc { margin-top: 10px; }
+.t-co { line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@media (max-width: 420px) {
+  .tuile.faire b { font-size: 15px; }
+  #top:has(.t-co) .t-row { gap: 4px; }
+  #top:has(.t-co) .t-ico { width: 40px; }
+  #top:has(.t-co) .t-clock { font-size: 15px; padding: 5px 8px; }
+}
+@media (min-width: 1000px) and (max-width: 1279px) { .tuiles.acc .tuile.faire { grid-column: span 2; } }
+@media (min-width: 1280px) { .tuiles.acc:has(> :nth-child(10):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }

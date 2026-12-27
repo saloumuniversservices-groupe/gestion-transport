@@ -78,6 +78,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'appli-telecharger', appli: {}, hash: '#/invoice/v2', full: 0, wait: 1200, steps: [{ click: '[data-act=doc][data-arg=voir]', wait: 1800 }, { click: '[data-v=dl]', wait: 700 }], app: ['save Facture', 'application/pdf'] },
     { ...TEL, name: 'appli-imprimer', appli: {}, doigt: 1, hash: '#/invoice/v2', full: 0, wait: 1200, steps: [{ click: '[data-act=doc][data-arg=voir]', wait: 1800 }, { click: '[data-v=print]', wait: 700 }], app: ['print'] },
     { ...TEL, name: 'appli-langue', appli: {}, full: 0, wait: 1200, steps: [{ eval: "GTP_I18N.set('en')", wait: 600 }], app: ['setLang en'] },
+    /* Accueil (v49) : Alertes et À faire, les périodes, puis les cases avec « Nouveau voyage » et « Encaisser » ; le nom long de l'entreprise sur un petit téléphone */
+    { ...TEL, w: 360, name: 'accueil-nom-long', hash: '#/home', full: 1, steps: [{ eval: "GTP.S.companyName='Saloum univers Services groupe';GTP.S.company.name=GTP.S.companyName;GTP.homeHead()", wait: 300 }], dit: ['Nouveau voyage', 'Encaisser'] },
+    { ...TEL, name: 'accueil-nouveau-voyage', hash: '#/home', full: 0, steps: [{ click: '.tuile[data-act=tripNew]', wait: 500 }], dit: ['Départ', 'Client'] },
+    { ...TEL, name: 'accueil-encaisser', hash: '#/home', full: 0, steps: [{ click: '.tuile[data-go="clients/1"]', wait: 500 }], dit: ['Créances'] },
+    { ...TEL, name: 'accueil-gestionnaire', init: U1 + GEST, hash: '#/home', full: 0 }, { ...TEL, name: 'accueil-observateur', init: U1 + OBS, hash: '#/home', full: 0, pasdit: ['Nouveau voyage'] },
+    { ...TEL, w: 1100, h: 800, name: 'accueil-moyen', hash: '#/home', full: 0 },
     /* « Qui a payé ? » (application 3.0, logiciel v46) */
     { ...CPT, name: 'qui-entreprise', init: CPT.init + 'window.FAUX_QUI=1;', hash: '#/expense/q1', full: 0, writes: 1, steps: [{ click: '[data-act=verify]', wait: 600 }], dit: ['Quel compte a payé ?', 'Caisse Dakar'] },
     { ...CPT, name: 'qui-chauffeur', init: CPT.init + 'window.FAUX_QUI=1;', hash: '#/expense/q2', full: 0, writes: 1, steps: [{ click: '[data-act=verify]', wait: 600 }], dit: ['la poche du chauffeur : à rembourser', 'Quel compte le rembourse ?'] },
