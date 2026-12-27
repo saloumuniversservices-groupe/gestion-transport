@@ -271,6 +271,8 @@
     G.update('expenses', str(e.id), { verified: v, verifiedBy: v ? S.userName : '', verifiedAt: v ? Date.now() : 0 });
     G.audit(v ? 'Dépense validée' : 'Validation retirée', str(e.category) + ' · ' + U.money(num(e.amount)) + ' ' + cur());
     ui.toast(v ? 'Dépense validée' : 'Validation retirée');
+    /* v46 : payée par l'entreprise, ou de la poche du chauffeur hors mission : le compte se choisit tout de suite, sans passer par « À ranger » */
+    if (v && G.cpt.askAcc) G.cpt.askAcc('expenses_' + str(e.id), str(e.paidBy) === 'chauffeur' ? 'Quel compte le rembourse ?' : 'Quel compte a payé ?');
   }
   /* Qui peut annuler cette dépense ? Validée : le PDG seulement (canCancelExpense). */
   function canCancelExpense(e) {
@@ -376,7 +378,7 @@
     d += ui.kv('Date', U.dateTime(when));
     if (dbl(e.liters) > 0) d += ui.kv('Litres', C.fmtLiters(dbl(e.liters)) + ' L') + ui.kv('Prix au litre', priceText(e) + ' ' + cur());
     if (num(e.odometer) > 0) d += ui.kv('Compteur', U.money(num(e.odometer)) + ' km');
-    d += ui.kv('Payé avec', str(e.stationId) !== '' ? 'le compte station' : e.fromAdvance === true ? 'les frais de voyage' : G.cpt.on() ? G.cpt.name(str(e.account)) || 'compte à ranger' : 'la caisse');
+    d += ui.kv('Payé avec', str(e.stationId) !== '' ? 'le compte station' : e.fromAdvance === true ? 'les frais de voyage' : str(e.paidBy) === 'chauffeur' ? 'la poche du chauffeur : à rembourser' : G.cpt.on() ? G.cpt.name(str(e.account)) || 'compte à ranger' : str(e.paidBy) === 'entreprise' ? "l'argent de l'entreprise" : 'la caisse');
     if (str(e.note) !== '') d += '<div class="kv"><span>Note</span><b data-notr>' + esc(str(e.note)) + '</b></div>';
     h += ui.section('Détails', C.catIcon(cat), C.catColor(cat), d);
     h += stationDetails(e);
@@ -480,6 +482,7 @@
       var tr0 = find(S.trucks, E.truck ? E.truck.value : truckSel);
       m.truckId = tr0 ? str(tr0.id) : ''; m.truckPlate = tr0 ? str(tr0.plate) : '';
       m.fromAdvance = !!trip && !!E.fromAdv && E.fromAdv.checked && st === '';
+      if (trip && str(m.paidBy) !== '') m.paidBy = m.fromAdvance ? 'chauffeur' : 'entreprise';   /* la réponse du chauffeur à « Qui a payé ? » suit la correction */
       if (fuel) {
         var stn = find(S.stations, st);
         if (st === '') { delete m.stationId; delete m.stationName; delete m.paidWith; }

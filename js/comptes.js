@@ -109,7 +109,7 @@
     });
     S.expenses.forEach(function (e) {
       if (str(e.stationId) !== '' || e.fromAdvance === true) return;
-      add('expenses_' + str(e.id), { a: -num(e.amount), at: num(e.createdAt) || num(e.date), d: num(e.date), mode: '', acc: str(e.account), n: str(e.category) || 'Autre', s: [str(e.truckPlate) || str((find(S.trucks, str(e.truckId)) || {}).plate), str(e.note)].filter(Boolean).join(' · '),
+      add('expenses_' + str(e.id), { a: -num(e.amount), at: num(e.createdAt) || num(e.date), d: num(e.date), mode: '', acc: str(e.account), n: str(e.category) || 'Autre', s: [str(e.paidBy) === 'chauffeur' ? I.t('à rembourser au chauffeur') : '', str(e.truckPlate) || str((find(S.trucks, str(e.truckId)) || {}).plate), str(e.note)].filter(Boolean).join(' · '),
         g: 'Dépenses', ic: C.catIcon(str(e.category)), by: str(e.byName), go: 'expense/' + str(e.id) });
     });
     S.trips.forEach(function (t) {
@@ -482,9 +482,14 @@
     });
   }
   /* Choisir le compte d'une fiche après coup */
-  function setAcc(r) {
+  /* Juste après « Valider » : si cette fiche n'a pas encore de compte, on le demande (v46) */
+  K.askAcc = function (k, title) {
+    if (!K.on() || !K.sees() || !S.cashReady || G.is.viewer()) return;
+    var r = K.book().un.filter(function (x) { return x.k === k; })[0]; if (r) setAcc(r, title);
+  };
+  function setAcc(r, title) {
     if (C.isClosed(r.d)) { ui.alert('Mois clôturé', 'Ce mois est clôturé : le compte ne change plus.'); return; }
-    ui.choose('Quel compte ?', K.open().map(function (a) { return { label: str(a.name), sub: I.t(KIND_N[str(a.kind)] || ''), value: str(a.id), on: str(a.id) === r.acc }; }), function (id) {
+    ui.choose(title || 'Quel compte ?', K.open().map(function (a) { return { label: str(a.name), sub: I.t(KIND_N[str(a.kind)] || ''), value: str(a.id), on: str(a.id) === r.acc }; }), function (id) {
       if (id === r.acc) return;
       if (G.is.locked()) { G.lockedAlert(); return; }
       var m = mvBase('range', 0, id, Date.now(), ''); m.ref = r.k; m.was = r.base;

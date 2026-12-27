@@ -67,6 +67,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...VER, name: 'ver-paiement-attend', hash: '#/trip/v4', full: 0, steps: [{ click: '[data-act=payAdd]', wait: 500 }, { select: ['.sheet select[name=method]', 'Chèque'] }], dit: ['Cet argent attend dans'] },
     { ...VER, name: 'ver-depot-clients', hash: '#/comptes', full: 0, steps: [{ click: '[data-act=cptDep]', wait: 500 }, { select: ['select[name=from]', 'cli'], wait: 700 }], dit: ['Quel argent ?'] },
     /* Chaque pays (v45) : sa monnaie, ses moyens de paiement, ses banques ; les centimes arrondis ; un virement EFT ou InstaPay est déjà à la banque */
+    /* « Qui a payé ? » (application 3.0, logiciel v46) */
+    { ...CPT, name: 'qui-entreprise', init: CPT.init + 'window.FAUX_QUI=1;', hash: '#/expense/q1', full: 0, writes: 1, steps: [{ click: '[data-act=verify]', wait: 600 }], dit: ['Quel compte a payé ?', 'Caisse Dakar'] },
+    { ...CPT, name: 'qui-chauffeur', init: CPT.init + 'window.FAUX_QUI=1;', hash: '#/expense/q2', full: 0, writes: 1, steps: [{ click: '[data-act=verify]', wait: 600 }], dit: ['la poche du chauffeur : à rembourser', 'Quel compte le rembourse ?'] },
+    { ...TEL, name: 'qui-sans-comptes', init: U1 + 'window.FAUX_QUI=1;', hash: '#/expense/q1', full: 0, writes: 1, steps: [{ click: '[data-act=verify]', wait: 600 }], dit: ["l'argent de l'entreprise"], pasdit: ['Quel compte a payé ?'] },
+    { ...CPT, name: 'qui-ranger', init: CPT.init + 'window.FAUX_QUI=1;', hash: '#/comptes/ranger', full: 0, dit: ['à rembourser au chauffeur'] },
+    { ...TEL, name: 'qui-liste', init: U1 + 'window.FAUX_QUI=1;', hash: '#/trip/v1', full: 1, dit: [] },
     { ...TEL, name: 'pays-maroc', init: U1 + 'window.FAUX_PAYS="Maroc";', hash: '#/comptes', full: 0, steps: [{ click: '[data-act=cptFirst]', wait: 500 }], dit: ['CashPlus', 'Wafacash', 'MAD'], pasdit: ['FCFA'] },
     { ...CPT, name: 'pays-centimes', init: CPT.init + 'window.FAUX_PAYS="Maroc";', hash: '#/comptes', full: 0, steps: [{ click: '[data-act=cptOut]', wait: 400 }, { type: ['input[name=amount]', '1350,75'] }, { click: 'input[name=note]', wait: 400 }], dit: ['Les centimes ne sont pas gardés : 1 351 MAD'] },
     { ...CPT, name: 'pays-afrique-du-sud', init: CPT.init + 'window.FAUX_PAYS="Afrique du Sud";', hash: '#/trip/v4', full: 0, steps: [{ click: '[data-act=payAdd]', wait: 500 }, { select: ['.sheet select[name=method]', 'EFT'], wait: 300 }], dit: ['Ecobank', 'ZAR'], pasdit: ['Cet argent attend dans'] },

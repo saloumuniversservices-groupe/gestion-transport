@@ -77,6 +77,11 @@
   F[C + 'clients'].k9 = { name: 'Ancien client SARL', deleted: true, deletedAt: now - 12 * D, deletedBy: 'Awa Diop' };
   if (window.FAUX_CLOS) F['companies'].c1.closedUntil = M0;
   /* Comptes de l'entreprise (v42) : l'argent de départ compté il y a 12 jours */
+  /* « Qui a payé ? » de l'application 3.0 : un dépannage payé par l'entreprise pendant une mission, un repas payé par le chauffeur hors mission */
+  if (window.FAUX_QUI) {
+    F[C + 'expenses'].q1 = { category: 'Dépannage', amount: 25000, date: now - 1 * H, truckId: 't1', truckPlate: 'DK-1234-AB', tripId: 'v1', byRole: 'chauffeur', byName: 'Ibou Fall', byUid: 'u3', driverId: 'd1', verified: false, fromAdvance: false, paidBy: 'entreprise', createdAt: now - 1 * H, updatedAt: now };
+    F[C + 'expenses'].q2 = { category: 'Repas / hébergement', amount: 4000, date: now - 2 * H, truckId: 't1', truckPlate: 'DK-1234-AB', tripId: '', byRole: 'chauffeur', byName: 'Ibou Fall', byUid: 'u3', driverId: 'd1', verified: false, fromAdvance: false, paidBy: 'chauffeur', createdAt: now - 2 * H, updatedAt: now };
+  }
   if (window.FAUX_COMPTES) {
     var T0 = now - 12 * D, qui = { byUid: 'u1', byName: 'Mamadou Sarr' };
     var ac = function (name, kind, mode, hab, x) { return Object.assign({ name: name, kind: kind, mode: mode, hab: hab ? [{ f: 0, t: 0 }] : [], closed: false, createdAt: T0, updatedAt: T0 }, qui, x || {}); };

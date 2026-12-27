@@ -85,6 +85,8 @@
       more = '<span class="plus' + (photo ? '' : ' sans') + '">' + esc(photo ? (e.hasPump === true ? 'Reçu et photo de la pompe' : 'Reçu joint') : 'Pas de reçu') + '</span>';
       if (str(e.stationName) !== '') more += '<span class="plus">' + esc('Station : ' + str(e.stationName)) + '</span>';
       if (e.fromAdvance === true) more += '<span class="plus">' + esc('Payé avec les frais de voyage') + '</span>';
+      else if (str(e.paidBy) === 'chauffeur') more += '<span class="plus">' + esc('Payé par le chauffeur : à rembourser') + '</span>';
+      else if (str(e.paidBy) === 'entreprise') more += '<span class="plus">' + esc("Payé par l'entreprise") + '</span>';
       if (e.verified === true && str(e.verifiedBy) !== '') more += '<span class="plus">' + esc('Vérifié par ' + str(e.verifiedBy) + (num(e.verifiedAt) > 0 ? ' · ' + U.date(num(e.verifiedAt)) : '')) + '</span>';
     }
     var note = str(e.note);
