@@ -126,17 +126,28 @@
       var cs = U.newest(S.cTrips, 'cancelledAt');
       return h + '<div class="card">' + (cs.length ? cs.map(function (t) { return cancelledRow('trips', t, true); }).join('') : '<p class="muted">Aucun voyage annulé.</p>') + '</div>';
     }
-    var rows = [], ca = 0, enc = 0;
+    var rows = [], ca = 0, enc = 0, shown = [];
     C.sortedTrips().forEach(function (t) {
       if (tab === 3) { if (!C.isArchived(t)) return; }
       else if (open(t) !== (tab === 0) || C.isArchived(t)) return;
-      ca += num(t.price); enc += Math.min(num(t.price), C.paidForTrip(str(t.id)));
+      ca += num(t.price); enc += Math.min(num(t.price), C.paidForTrip(str(t.id))); shown.push(t);
       rows.push(tripRow(t, C.route(t) + ' ' + str(t.client) + ' ' + str(t.driverName) + ' ' + str(t.truckPlate) + ' ' + str(t.invoiceNo) + ' ' + U.date(num(t.departAt))));
     });
     /* Trois cases en haut : prix des voyages de l'onglet, encaissé, reste à encaisser (v19) */
     if (rows.length && (G.has('clients') || G.has('compta'))) {
-      h += '<div class="tete"><div class="stats">' + ui.stat('Prix des voyages · ' + G.cur(), U.money(ca), '') + ui.stat('Encaissé · ' + G.cur(), U.money(enc), '#86EFAC') +
-        ui.stat('Reste · ' + G.cur(), U.money(Math.max(0, ca - enc)), ca - enc > 0 ? '#FCA5A5' : '#86EFAC') + '</div></div>';
+      h += '<div class="tete"><div class="stats">' + ui.stat('Prix des voyages · ' + G.cur(), U.money(ca), '', 'ca') + ui.stat('Encaissé · ' + G.cur(), U.money(enc), '#86EFAC', 'enc') +
+        ui.stat('Reste · ' + G.cur(), U.money(Math.max(0, ca - enc)), ca - enc > 0 ? '#FCA5A5' : '#86EFAC', 'rest') + '</div></div>';
+      /* Chaque case se touche et montre son détail, voyage par voyage (v26) */
+      ctx.on('stat', function (a) {
+        var k = a.getAttribute('data-arg'), L = [];
+        shown.forEach(function (t) {
+          var pr = num(t.price), pd = Math.min(pr, C.paidForTrip(str(t.id))), v = k === 'ca' ? pr : k === 'enc' ? pd : pr - pd;
+          if (v > 0) L.push([U.date(num(t.departAt)) + ' · ' + C.route(t) + (str(t.client) !== '' ? ' · ' + str(t.client) : ''), G.cash(v), k === 'rest' ? '#B91C1C' : k === 'enc' ? '#047857' : '', 'trip/' + str(t.id)]);
+        });
+        if (k === 'ca') ui.detail('Prix des voyages', G.cash(ca), '', L, 'Le prix de chaque voyage de cette liste.');
+        else if (k === 'enc') ui.detail('Encaissé', G.cash(enc), '#047857', L, 'Ce qui est déjà payé sur chaque voyage.');
+        else ui.detail('Reste', G.cash(Math.max(0, ca - enc)), ca - enc > 0 ? '#B91C1C' : '#047857', L, 'Ce qui reste à encaisser sur chaque voyage.');
+      });
     }
     h += ui.search('Chercher : ville, client, chauffeur, plaque…', rows.length);
     h += rows.length ? ui.list(rows) : '<div class="card"><p class="muted">' + esc(tab === 0 ? 'Aucun voyage en cours. Appuyez sur « + Nouveau ».'

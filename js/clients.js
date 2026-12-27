@@ -111,7 +111,15 @@
     if (tab === 0) {
       var tf = 0, tp = 0, trr = 0;
       l.forEach(function (c) { var b = bals[str(c.id)]; tf += b[0]; tp += b[1]; trr += Math.max(0, b[2]); });
-      h += '<div class="tete"><div class="stats">' + ui.stat('Facturé · ' + cur(), U.money(tf), '') + ui.stat('Payé · ' + cur(), U.money(tp), '#86EFAC') + ui.stat('Reste · ' + cur(), U.money(trr), trr > 0 ? '#FCA5A5' : '#86EFAC') + '</div></div>';
+      h += '<div class="tete"><div class="stats">' + ui.stat('Facturé · ' + cur(), U.money(tf), '', 'f') + ui.stat('Payé · ' + cur(), U.money(tp), '#86EFAC', 'p') + ui.stat('Reste · ' + cur(), U.money(trr), trr > 0 ? '#FCA5A5' : '#86EFAC', 'r') + '</div></div>';
+      /* Chaque case se touche et montre son détail, client par client (v26) */
+      ctx.on('stat', function (a) {
+        var k = a.getAttribute('data-arg'), i = k === 'f' ? 0 : k === 'p' ? 1 : 2;
+        var L = l.filter(function (c) { return bals[str(c.id)][i] > 0; }).sort(function (x, y) { return bals[str(y.id)][i] - bals[str(x.id)][i]; }).map(function (c) { return [str(c.name), cash(bals[str(c.id)][i]), i === 2 ? RED : i === 1 ? GREEN : '', 'client/' + str(c.id)]; });
+        if (k === 'f') ui.detail('Facturé', cash(tf), '', L, 'Le prix des voyages de chaque client.');
+        else if (k === 'p') ui.detail('Payé', cash(tp), GREEN, L, 'Ce que chaque client a déjà payé.');
+        else ui.detail('Reste', cash(trr), trr > 0 ? RED : GREEN, L, 'Ce que chaque client doit encore.');
+      });
     }
     if (tab === 1) {
       var due = C.receivables(); h += '<div class="card">' + ui.kv('Total à encaisser', cash(due), { color: due > 0 ? RED : GREEN, bold: true }) + '</div>';

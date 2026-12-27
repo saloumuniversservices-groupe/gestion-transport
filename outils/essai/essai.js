@@ -76,7 +76,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'msg-depot', hash: '#/deposit/dp2', wa: 1, writes: 1, full: 0, steps: [{ click: '[data-act=send]', wait: 600 }] },
     { ...TEL, name: 'msg-bon', hash: '#/bons', wa: 1, full: 0, steps: [{ click: '[data-act=bonShow][data-arg=b4]' }, { click: '.sheet [data-ok]', wait: 600 }] },
     /* Partie 4 : clients, créances, paiements, factures ; pdf : le PDF fabriqué est gardé dans le dossier des captures */
-    { ...TEL, name: 'clients-liste', hash: '#/clients/0', txt: 1 }, { ...TEL, name: 'clients-creances', hash: '#/clients/1', txt: 1 }, { ...TEL, name: 'clients-factures', hash: '#/clients/2', txt: 1 },
+    { ...TEL, name: 'clients-liste', hash: '#/clients/0', txt: 1 }, { ...TEL, name: 'clients-liste-detail', hash: '#/clients/0', txt: 1, steps: [{ click: '[data-act=stat][data-arg="r"]', wait: 400 }] }, { ...TEL, name: 'voyages-detail-prix', hash: '#/trips/0', txt: 1, steps: [{ click: '[data-act=stat][data-arg="ca"]', wait: 400 }] }, { ...TEL, name: 'clients-creances', hash: '#/clients/1', txt: 1 }, { ...TEL, name: 'clients-factures', hash: '#/clients/2', txt: 1 },
     { name: 'clients-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/clients/1' }, { ...TEL, name: 'clients-observateur', init: U1 + OBS, hash: '#/clients/1' },
     { ...TEL, name: 'factures-tout', hash: '#/clients/2', txt: 1, steps: [{ click: '[data-act=invPeriod][data-arg="4"]' }] },
     { ...TEL, name: 'factures-recherche', hash: '#/clients/2', txt: 1, steps: [{ click: '[data-act=invPeriod][data-arg="4"]' }, { fill: ['[data-area=inv]', 'senico'] }] },
