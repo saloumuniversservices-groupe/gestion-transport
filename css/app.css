@@ -370,6 +370,7 @@ a.link { display: block; text-decoration: none; }
 .docbar { display: flex; gap: 6px; margin-top: 10px; }
 .doc-b { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 1px; background: #fff; border: 1px solid var(--line); border-radius: 12px; color: var(--blue); font-size: 12px; font-weight: 700; }
 .doc-b span { white-space: nowrap; letter-spacing: -.01em; }
+@media (max-width: 999px) { .pv-bar .doc-b span { white-space: normal; text-align: center; line-height: 1.2; } }
 .doc-b:hover { background: var(--blue-bg); }
 .doc-b.doc-w { color: #15803D; }
 .doc-b.doc-x { color: var(--red); border-color: #FECACA; }
