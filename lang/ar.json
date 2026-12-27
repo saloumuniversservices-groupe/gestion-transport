@@ -2507,5 +2507,11 @@
  "compte à ranger": "حساب للاختيار",
  "Choisissez le compte qui a payé.": "اختر الحساب الذي دفع.",
  "Ces frais sortent de quel compte": "من أي حساب تخرج هذه المصاريف",
- "Dites de quel compte sortent les frais de voyage.": "قل من أي حساب تخرج مصاريف الرحلة."
+ "Dites de quel compte sortent les frais de voyage.": "قل من أي حساب تخرج مصاريف الرحلة.",
+ "Année d'avant": "السنة السابقة",
+ "Année d'après": "السنة التالية",
+ "Mois précédent": "الشهر السابق",
+ "Mois suivant": "الشهر التالي",
+ "Effacer la date": "مسح التاريخ",
+ "Choisir": "اختيار"
 }

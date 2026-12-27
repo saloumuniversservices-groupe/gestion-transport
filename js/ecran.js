@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '42';
+  var APP_V = G.APP_V = '43';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -93,7 +93,7 @@
       q = U.norm(q || '');
       return options.map(function (o, i) {
         if (q && U.norm(o.label + ' ' + (o.sub || '') + ' ' + (o.find || '')).indexOf(q) < 0) return '';
-        return '<button type="button" class="opt' + (o.on ? ' on' : '') + '" data-i="' + i + '"><span class="grow">' + esc(o.label) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</span>' + (o.on ? IC('check', 20) : '') + '</button>';
+        return '<button type="button" class="opt' + (o.on ? ' on' : '') + '"' + (o.notr ? ' data-notr' : '') + ' data-i="' + i + '"><span class="grow">' + esc(o.label) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</span>' + (o.on ? IC('check', 20) : '') + '</button>';
       }).join('') || '<p class="muted">Aucun résultat</p>';
     }
     var sh = ui.sheet(title, (search ? '<input class="input" type="search" placeholder="Rechercher…" data-q>' : '') + '<div data-l>' + rows('') + '</div>', { onClose: function () { if (picked) cb(picked.value, picked); } });
@@ -126,6 +126,8 @@
   /* Cases d'une fiche */
   ui.field = function (label, name, value, hint, o) {
     o = o || {};
+    /* une date : écrite jour/mois/année, calendrier du logiciel (js/choix.js) */
+    if (o.type === 'date') { var dm = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value || ''); return '<label class="field"><span>' + esc(label) + '</span><em class="dtw' + (dm ? '' : ' vide') + '" data-v="' + (dm ? dm[3] + '/' + dm[2] + '/' + dm[1] : esc(I.t('Choisir la date'))) + '"><input class="input" name="' + name + '" type="date"' + (o.vide ? ' data-vide' : '') + ' value="' + esc(value || '') + '"></em></label>'; }
     return '<label class="field"><span>' + esc(label) + '</span><input class="input" name="' + name + '" type="' + (o.type || 'text') + '"' + (o.mode ? ' inputmode="' + o.mode + '"' : '') +
       (o.money ? ' inputmode="numeric" data-money' : '') + (o.cap ? ' autocapitalize="' + o.cap + '"' : '') + ' autocomplete="off" placeholder="' + esc(hint || '') + '" value="' + esc(value == null || value === '0' ? '' : value) + '"></label>';
   };

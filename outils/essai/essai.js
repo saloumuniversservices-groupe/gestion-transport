@@ -63,6 +63,15 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...CPT, name: 'cpt-salaire', hash: '#/salary/m_u2', full: 0, writes: 1, steps: [{ click: '[data-act=pay]', wait: 500 }, { click: '.sheet button[type=submit]', wait: 700 }] },
     { ...CPT, name: 'cpt-pas-encore-publie', init: CPT.init + 'window.FAUX_REFUS=["accounts","cashMoves"];', hash: '#/trip/v1', txt: 1, steps: [{ click: '[data-act=addExpense]' }, { click: '.cats [data-i="1"]', wait: 500 }], pasdit: ['Payé avec quel compte', "Comptes de l'entreprise"] },
     { ...CPT, name: 'cpt-observateur', init: CPT.init + OBS, hash: '#/comptes', txt: 1 }, { ...CPT, name: 'cpt-gestionnaire', init: CPT.init + GEST, hash: '#/comptes', txt: 1, dit: ['Seuls le PDG'] }, { ...CPT, name: 'cpt-comptable', init: CPT.init + COMPTA, hash: '#/comptes', dit: ['2 158 000'] },
+    /* Tout s'ouvre dans le logiciel (v43) : listes de choix et calendrier, avec le doigt puis à la souris */
+    { ...CPT, name: 'choix-banque-doigt', doigt: 1, hash: '#/comptes', full: 0, writes: 1, steps: [{ tap: '#top [data-act=cptNew]', wait: 500 }, { tap: 'select[name=kind]', wait: 500 }, { tap: '.sheet-bg:last-of-type .opt[data-i="2"]', wait: 600 }, { tap: 'select[name=bank]', wait: 500 }], dit: ['Banque Atlantique', 'Coris Bank', 'Une autre banque'] },
+    { ...CPT, name: 'choix-banque-choisie', doigt: 1, hash: '#/comptes', full: 0, writes: 1, steps: [{ tap: '#top [data-act=cptNew]', wait: 500 }, { tap: 'select[name=kind]', wait: 500 }, { tap: '.sheet-bg:last-of-type .opt[data-i="2"]', wait: 600 }, { tap: 'select[name=bank]', wait: 500 }, { fill: ['.sheet-bg:last-of-type [data-q]', 'atlan'] },
+      { tap: '.sheet-bg:last-of-type .opt', wait: 600 }, { type: ['input[name=amount]', '750000'] }, { tap: '.sheet button[type=submit]', wait: 700 }], dit: ['Banque Atlantique', '2 908 000'] },
+    { ...CPT, name: 'choix-retour', doigt: 1, hash: '#/comptes', full: 0, steps: [{ tap: '#top [data-act=cptNew]', wait: 500 }, { tap: 'select[name=kind]', wait: 500 }, { eval: 'history.back()', wait: 500 }], dit: ['Nouveau compte', 'Nom du compte'], pasdit: ['Aucun résultat'] },
+    { ...CPT, name: 'calendrier-doigt', doigt: 1, hash: '#/comptes', full: 0, steps: [{ tap: '[data-act=cptPut]', wait: 500 }, { tap: 'input[name=date]', wait: 500 }], dit: ["Année d'avant"] },
+    { ...CPT, name: 'calendrier-choisi', doigt: 1, hash: '#/truck/t1', full: 0, writes: 1, steps: [{ tap: '#top [data-act=edit]', wait: 500 }, { tap: 'input[name=ins]', wait: 500 }, { tap: '.sheet-bg:last-of-type [data-n="12"]' }, { tap: '.sheet-bg:last-of-type .cal-g button:nth-of-type(15)', wait: 600 }, { tap: '.sheet button[type=submit]', wait: 700 }] },
+    { ...CPT, name: 'calendrier-souris', w: 1366, h: 768, loc: 'en-US', hash: '#/comptes', full: 0, steps: [{ click: '[data-act=cptPut]', wait: 500 }, { click: 'input[name=date]', wait: 500 }], dit: ['December 2026'] },
+    { ...CPT, name: 'date-anglais', doigt: 1, loc: 'en-US', hash: '#/comptes', full: 0, steps: [{ tap: '[data-act=cptTr]', wait: 500 }] },
     /* Partie 3 : reçus, dépenses, comptes station, bons */
     { ...TEL, name: 'recus-a-verifier', hash: '#/activity', txt: 1, steps: [{ click: '.a-verif', wait: 400 }] }, { ...TEL, name: 'depenses-retour', hash: '#/activity', txt: 1, steps: [{ click: '.a-verif', wait: 400 }, { click: '[data-act=back]', wait: 500 }] }, { name: 'depenses-menu-ordi', w: 1536, h: 1150, init: U1, hash: '#/activity', full: 0 }, { ...TEL, name: 'recus-toutes', hash: '#/activity/1' }, { name: 'recus-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/activity' },
     { ...TEL, name: 'recus-par-type', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=actGroup][data-arg="3"]', wait: 400 }] }, { ...TEL, name: 'recus-par-chauffeur', hash: '#/activity/1', steps: [{ click: '[data-act=actGroup][data-arg="1"]', wait: 400 }] },
@@ -320,7 +329,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   const cas = process.argv[3] && process.argv[3][0] === '[' ? JSON.parse(process.argv[3]) : only ? tous.filter(c => only.includes(c.name)) : tous;
   let bad = 0;
   for (const c of cas) {
-    const ctx = await br.newContext({ viewport: { width: c.w, height: c.h }, deviceScaleFactor: 1, locale: 'fr-FR', timezoneId: 'Africa/Dakar' });
+    const ctx = await br.newContext({ viewport: { width: c.w, height: c.h }, deviceScaleFactor: 1, locale: c.loc || 'fr-FR', timezoneId: 'Africa/Dakar', hasTouch: !!c.doigt, isMobile: !!c.doigt });
     const page = await ctx.newPage();
     const errs = [];
     page.on('pageerror', e => errs.push('ERREUR ' + e.message));
@@ -340,6 +349,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     page.setDefaultTimeout(6000);
     try { for (const st of (c.steps || [])) {
       if (st.click) await page.click(st.click);
+      if (st.tap) await page.tap(st.tap);
       if (st.fill) await page.fill(st.fill[0], st.fill[1]);
       if (st.type) { await page.fill(st.type[0], ''); await page.type(st.type[0], st.type[1]); }
       if (st.select) await page.selectOption(st.select[0], st.select[1]);

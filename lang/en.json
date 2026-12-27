@@ -2507,5 +2507,11 @@
  "compte à ranger": "account to choose",
  "Choisissez le compte qui a payé.": "Choose the account that paid.",
  "Ces frais sortent de quel compte": "Which account this money leaves",
- "Dites de quel compte sortent les frais de voyage.": "Say which account the trip money leaves."
+ "Dites de quel compte sortent les frais de voyage.": "Say which account the trip money leaves.",
+ "Année d'avant": "Previous year",
+ "Année d'après": "Next year",
+ "Mois précédent": "Previous month",
+ "Mois suivant": "Next month",
+ "Effacer la date": "Clear the date",
+ "Choisir": "Choose"
 }

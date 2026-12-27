@@ -686,3 +686,29 @@ details.dt-g > summary .dt-ft { color: var(--ink); }
 .tuiles.cpt .tuile small { font-size: 13px; }
 .tuiles.cpt .tuile b { font-size: 18px; }
 @media (min-width: 1000px) { .tuiles.cpt { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } .tuiles.cpt .tuile b { font-size: 20px; } }
+
+/* ===== Tout s'ouvre dans le logiciel (v43) : dates jour/mois/année et calendrier ===== */
+.dtw { position: relative; display: block; font-style: normal; }
+.dtw::before { content: attr(data-v); position: absolute; inset-inline-start: 13px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 16px; color: var(--ink); z-index: 1; }
+.dtw.vide::before { color: #6B7280; }
+.dtw::after { content: ''; position: absolute; inset-inline-end: 12px; top: 50%; width: 22px; height: 22px; margin-top: -11px; pointer-events: none; background: #1E3A8A; -webkit-mask: var(--cal) center / contain no-repeat; mask: var(--cal) center / contain no-repeat;
+  --cal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 4h-1V2h-2v2H8V2H6v2H5C3.89 4 3.01 4.9 3.01 6L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z'/%3E%3C/svg%3E"); }
+.dtw input[type=date] { cursor: pointer; color: transparent; -webkit-appearance: none; appearance: none; }
+.dtw input[type=date]::-webkit-datetime-edit { opacity: 0; }
+.dtw input[type=date]::-webkit-date-and-time-value { opacity: 0; }
+.dtw input[type=date]::-webkit-calendar-picker-indicator { display: none; }
+.cal-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cal-h b { flex: 1; text-align: center; font-size: 18px; color: var(--navy); }
+.cal-n { width: 46px; height: 46px; border: 1px solid #CBD5E1; border-radius: 12px; background: #fff; color: #1E3A8A; display: grid; place-items: center; }
+.cal-n.av svg { transform: scaleX(-1); }
+[dir=rtl] .cal-n svg { transform: scaleX(-1); } [dir=rtl] .cal-n.av svg { transform: none; }
+.cal-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-j small { text-align: center; font-size: 12.5px; color: #4B5563; font-weight: 700; padding: 4px 0; }
+.cal-g button { height: 44px; border: 0; border-radius: 12px; background: #F1F5F9; font-size: 16px; font-weight: 600; color: var(--ink); }
+.cal-g button.auj { background: #FEF3C7; box-shadow: inset 0 0 0 1.5px #F59E0B; }
+.cal-g button.on { background: #1E3A8A; color: #fff; }
+.cal-b { display: flex; gap: 10px; margin-top: 12px; }
+.cal-b .btn { flex: 1; min-width: 0; }
+@media (hover: hover) { .cal-g button:hover:not(.on) { background: #DBEAFE; } }
+#impression { display: none; }
+@media print { body > #impression { display: block; } body:has(> #impression) > :not(#impression) { display: none !important; } #impression img { display: block; width: 100%; page-break-after: always; break-after: page; } #impression img:last-child { page-break-after: auto; break-after: auto; } @page { margin: 0; } }

@@ -134,8 +134,8 @@
       ui.moneyField('Compteur actuel (km)', 'km', t ? C.truckKm(t) : 0, 'Ex. 125 000') +
       ui.moneyField('Vidange tous les (km) · fixé par le gestionnaire', 'oil', t ? C.oilEvery(t) : 0, 'Ex. 10 000') +
       ui.moneyField('Capacité du réservoir (litres)', 'tank', t ? num(t.tankL) : 0, 'Ex. 400') +
-      ui.field("Fin de l'assurance", 'ins', t ? dateIn(num(t.insuranceEnd)) : '', '', { type: 'date' }) +
-      ui.field('Fin de la visite technique', 'insp', t ? dateIn(num(t.inspectionEnd)) : '', '', { type: 'date' }) +
+      ui.field("Fin de l'assurance", 'ins', t ? dateIn(num(t.insuranceEnd)) : '', '', { type: 'date', vide: 1 }) +
+      ui.field('Fin de la visite technique', 'insp', t ? dateIn(num(t.inspectionEnd)) : '', '', { type: 'date', vide: 1 }) +
       ui.select('Chauffeur habituel', 'driver', [['', 'Aucun']].concat(S.drivers.slice().sort(byName('name')).map(function (d) { return [str(d.id), str(d.name)]; })), t ? str(t.driverId) : '') +
       (onRoad ? '' : '<label class="check"><input type="checkbox" name="garage"' + (t && str(t.status) === 'garage' ? ' checked' : '') + '><span>Au garage (indisponible)</span></label>') +
       (isNew ? '' : '<button type="button" class="btn rougep full sous" data-extra>Supprimer</button>');
@@ -477,7 +477,7 @@
   function editDriver(d) {
     var isNew = !d;
     var h = ui.field('Nom complet', 'name', d ? str(d.name) : '', C.ex(C.X.DRIVER), { cap: 'words' }) + ui.field('Téléphone', 'phone', d ? str(d.phone) : '', C.ex(C.X.PHONE), { type: 'tel' }) +
-      ui.field('N° de permis (facultatif)', 'lic', d ? str(d.licenseNo) : '', '', { cap: 'characters' }) + ui.field('Fin de validité du permis', 'end', d ? dateIn(num(d.licenseEnd)) : '', '', { type: 'date' }) +
+      ui.field('N° de permis (facultatif)', 'lic', d ? str(d.licenseNo) : '', '', { cap: 'characters' }) + ui.field('Fin de validité du permis', 'end', d ? dateIn(num(d.licenseEnd)) : '', '', { type: 'date', vide: 1 }) +
       (isNew ? '' : '<button type="button" class="btn rougep full sous" data-extra>Supprimer</button>');
     var sh = ui.form(isNew ? 'Nouveau chauffeur' : 'Modifier le chauffeur', h, 'Enregistrer', function (sh) {
       var n = sh.val('name');
