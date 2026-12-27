@@ -2262,5 +2262,9 @@
  "Encaissé et dépensé": "Collected and spent",
  "Argent reçu par moyen de paiement": "Money received by payment method",
  "Rien sur la période.": "Nothing in this period.",
- "Autres": "Others"
+ "Autres": "Others",
+ "Argent": "Money",
+ "Par mois": "By month",
+ "Dépenses à vérifier": "Expenses to check",
+ "Liste des véhicules": "Vehicle list"
 }
