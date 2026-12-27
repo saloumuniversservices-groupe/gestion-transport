@@ -2235,5 +2235,13 @@
  "Les dépenses que personne n'a encore validées.": "Expenses nobody has validated yet.",
  "Chaque dépense notée par un chauffeur sur la période choisie.": "Each expense recorded by a driver over the chosen period.",
  "Comment ça marche : le chauffeur demande un bon dans l'application, avant de faire le plein. Vous l'approuvez ici avec le prix du litre et le montant. Il montre le code à la station, puis le plein arrive dans « Dépenses des chauffeurs ».": "How it works: the driver requests a voucher in the app before refuelling. You approve it here with the price per litre and the amount. He shows the code at the station, then the fill appears in “Driver expenses”.",
- "Consommation moyenne (depuis le début, sur tous les pleins)": "Average consumption (since the start, over all fills)"
+ "Consommation moyenne (depuis le début, sur tous les pleins)": "Average consumption (since the start, over all fills)",
+ "Autres dates": "Other dates",
+ "Hier": "Yesterday",
+ "Bénéfice de chaque mois": "Profit of each month",
+ "Rien à signaler": "Nothing to report",
+ "Touchez une ligne pour ouvrir sa page.": "Tap a line to open its page.",
+ "Du": "From",
+ "Au": "To",
+ "Choisissez deux dates, la première avant la deuxième.": "Choose two dates, the first before the second."
 }

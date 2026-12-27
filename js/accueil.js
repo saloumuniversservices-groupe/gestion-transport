@@ -100,28 +100,113 @@
   }
 
   function cadre(inner) { return '<section class="cadre">' + inner + '</section>'; }
-  function tuile(icon, color, label, value, go) {
-    return '<button type="button" class="tuile" data-go="' + esc(go) + '">' + ui.badge(icon, color, ui.tint(color, 0.86), 38) + '<span class="grow"><small>' + esc(label) + '</small><b>' + esc(value) + '</b></span>' + IC('chevron', 18, 'chev') + '</button>';
+  /* Une case de chiffre de l'accueil : elle se touche pour voir son détail (data-act="stat"), ou ouvre une page (go) */
+  function tuile(icon, color, label, value, arg, go, vcol) {
+    return '<button type="button" class="tuile" ' + (go ? 'data-go="' + esc(go) + '"' : 'data-act="stat" data-arg="' + esc(arg) + '"') + '>' + ui.badge(icon, color, ui.tint(color, 0.86), 38) +
+      '<span class="grow"><small>' + esc(label) + '</small><b' + (vcol ? ' style="color:' + vcol + '"' : '') + '>' + esc(value) + '</b><i>Voir le détail ›</i></span></button>';
   }
+  /* La période de l'accueil, comme le tableau de bord de Gestion SU : aujourd'hui, hier, 7 jours, ce mois, autres dates */
+  var hPer = 3, hFrom = 0, hTo = 0;
+  function isoDay(ms) { var d = new Date(ms); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dayMs(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : 0; }
+  function range() {
+    var t0 = U.startOfDay(Date.now());
+    if (hPer === 0) return [t0, t0 + U.DAY];
+    if (hPer === 1) return [t0 - U.DAY, t0];
+    if (hPer === 2) return [t0 - 6 * U.DAY, t0 + U.DAY];
+    if (hPer === 4 && hFrom > 0) return [hFrom, (hTo > 0 ? hTo : t0) + U.DAY];
+    return [U.periodStart(2), t0 + U.DAY];
+  }
+  function inR(v, r) { return v >= r[0] && v < r[1]; }
+
   G.views.home = function (ctx) {
     G.homeHead();
-    var has = G.has, is = G.is, h = hero();
-    h += '<button type="button" class="hsearch" data-go="search">' + IC('search', 20) + '<span>Rechercher…</span></button>';
+    var has = G.has, is = G.is, money = has('compta'), cur = G.cur();
+    /* La ligne du haut : bonjour, la date, l'essai gratuit, et les deux touches */
+    var first = S.userName.trim() ? S.userName.trim().split(/\s+/)[0] : '', mon = U.isMonday();
+    var d = new Date().toLocaleDateString(I.locale(), { weekday: 'long', day: 'numeric', month: 'long' }), sub = '<span data-notr>' + esc(d.charAt(0).toUpperCase() + d.substring(1)) + '</span>';
+    if (is.owner() && is.trial() && !is.locked()) {
+      var until = G.accessUntil(), left = daysLeft(until);
+      if (isFinite(until)) sub += ' · <span class="' + (left <= 7 ? 'neg fort' : '') + '">' + esc('Essai gratuit · ' + left + ' jour' + (left > 1 ? 's' : '') + " · jusqu'au " + U.date(until)) + '</span>';
+    }
+    var acts = '';
+    if (!is.viewer()) {
+      if (has('voyages')) acts += '<button type="button" class="btn amber" data-act="tripNew">' + IC('add', 18) + '<span>Nouveau voyage</span></button>';
+      if (has('clients')) acts += '<button type="button" class="btn white" data-go="clients/1">' + IC('money', 18) + '<span>Encaisser</span></button>';
+    }
+    var h = '<section class="salut"><div class="grow"><h2>' + esc(mon ? (first ? 'Bonne semaine, ' + first + ' !' : 'Bonne semaine !') : (first ? 'Bonjour ' + first : 'Bonjour')) + '</h2><div class="small">' + sub + '</div>' +
+      (mon ? '<div class="small">' + esc(WEEK_BOSS[U.weekOfYear() % WEEK_BOSS.length]) + '</div>' : '') + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</section>';
     if (is.viewer()) h += '<div class="card blue">Accès en lecture seule : vous voyez tout, en direct, sans pouvoir modifier.</div>';
-    if (is.owner()) h += setupProgress();
     if (!(is.owner() && is.trial() && !is.locked())) h += planBanner();
 
-    /* À faire */
-    var al = C.alerts(), toVerify = C.toVerifyCount(), relance = (has('clients') || has('compta')) ? C.clientsToChase() : 0, tr = [];
-    if (al.length) tr.push(ui.row({ icon: 'warning', color: '#B91C1C', title: al.length + ' à surveiller', sub: 'Documents, vidanges, carburant, contrôles', go: 'alerts' }));
-    if (has('inviter') && !is.viewer() && S.resets.length) tr.push(ui.row({ icon: 'key', color: '#B91C1C', title: S.resets.length + (S.resets.length > 1 ? ' codes oubliés' : ' code oublié'), sub: str(S.resets[0].driverName) + ' demande un nouveau code', act: 'resets' }));
+    /* Les périodes */
+    var r = range();
+    h += ui.chips(["Aujourd'hui", 'Hier', '7 jours', 'Ce mois', hPer === 4 && hFrom > 0 ? U.date(r[0]) + ' → ' + U.date(r[1] - 1) : 'Autres dates'], hPer, 'hPer');
+    ctx.on('hPer', function (a) {
+      var k = +a.getAttribute('data-arg');
+      if (k !== 4) { hPer = k; G.refresh(); return; }
+      ui.form('Autres dates', ui.field('Du', 'from', isoDay(hFrom > 0 ? hFrom : U.periodStart(2)), '', { type: 'date' }) + ui.field('Au', 'to', isoDay(hTo > 0 ? hTo : Date.now()), '', { type: 'date' }), 'Voir', function (sh) {
+        var a0 = dayMs(sh.val('from')), b0 = dayMs(sh.val('to'));
+        if (a0 <= 0 || b0 <= 0 || b0 < a0) { ui.toast('Choisissez deux dates, la première avant la deuxième.'); return false; }
+        hFrom = a0; hTo = b0; hPer = 4;
+        return function () { G.refresh(); };
+      });
+    });
+
+    /* Alertes et À faire, côte à côte */
+    var al = C.alerts(), toVerify = C.toVerifyCount(), relance = (has('clients') || has('compta')) ? C.clientsToChase() : 0, todo = [];
     var pb = C.pendingBons();
-    if (G.canApproveBons() && pb.length) tr.push(ui.row({ icon: 'fuel', color: '#B91C1C', title: pb.length + (pb.length > 1 ? ' bons à approuver' : ' bon à approuver'), sub: str(pb[0].byName) + ' · ' + str(pb[0].stationName), act: 'bonsPending' }));
-    if (toVerify > 0) tr.push(ui.row({ icon: 'receipt', color: '#92400E', title: toVerify + (toVerify > 1 ? ' reçus à vérifier' : ' reçu à vérifier'), sub: 'Saisies des chauffeurs', go: 'activity' }));
-    if (relance > 0) tr.push(ui.row({ icon: 'box', color: '#92400E', title: relance + (relance > 1 ? ' clients à relancer' : ' client à relancer'), sub: U.money(C.receivables()) + ' ' + G.cur() + ' à encaisser', go: 'clients/1' }));
-    var todo = ui.listHeader(tr.length ? "À faire aujourd'hui · " + tr.length : "À faire aujourd'hui");
-    if (!tr.length) tr.push(ui.row({ icon: 'check', color: '#047857', title: 'Tout est à jour' }));
-    todo = cadre(todo + ui.list(tr)) + goodNews();
+    if (has('inviter') && !is.viewer() && S.resets.length) todo.push([S.resets.length + (S.resets.length > 1 ? ' codes oubliés' : ' code oublié') + ' · ' + str(S.resets[0].driverName), 'Ouvrir', '#B91C1C', '', 'resets']);
+    if (G.canApproveBons() && pb.length) todo.push([pb.length + (pb.length > 1 ? ' bons à approuver' : ' bon à approuver') + ' · ' + str(pb[0].byName), 'Ouvrir', '#B91C1C', '', 'bonsPending']);
+    if (toVerify > 0) todo.push([toVerify + (toVerify > 1 ? ' reçus à vérifier' : ' reçu à vérifier'), 'Ouvrir', '#92400E', 'activity/0']);
+    if (relance > 0) todo.push([relance + (relance > 1 ? ' clients à relancer' : ' client à relancer') + ' · ' + G.cash(C.receivables()), 'Ouvrir', '#92400E', 'clients/1']);
+    h += '<div class="deux-b"><button type="button" class="boite' + (al.length ? ' rouge' : '') + '" data-go="alerts">' + IC('warning', 22) + '<span class="grow"><b>' + esc('Alertes · ' + al.length) + '</b><small>' +
+      esc(al.length ? al.slice(0, 2).map(function (x) { return x[0]; }).join(' · ') + (al.length > 2 ? '…' : '') : 'Rien à signaler') + '</small></span></button>' +
+      '<button type="button" class="boite" data-act="todo">' + IC('check', 22) + '<span class="grow"><b>' + esc('À faire · ' + todo.length) + '</b><small>' +
+      esc(todo.length ? todo.slice(0, 2).map(function (x) { return x[0]; }).join(' · ') + (todo.length > 2 ? '…' : '') : 'Tout est à jour') + '</small></span></button></div>';
+    ctx.on('todo', function () {
+      var sh = ui.sheet("À faire aujourd'hui", '<p class="small muted">' + esc(todo.length ? 'Touchez une ligne pour ouvrir sa page.' : 'Tout est à jour.') + '</p>' + todo.map(function (x, n) {
+        return '<button type="button" class="kv dt-l" data-td="' + n + '"><span style="color:' + x[2] + '">' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></button>';
+      }).join(''));
+      sh.el.classList.add('side');
+      /* la fenêtre se ferme d'abord (Retour), puis la page ou la fenêtre suivante s'ouvre */
+      sh.body.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-td]'); if (!b) return;
+        var x = todo[+b.getAttribute('data-td')];
+        sh.after = function () { if (x[4] && G.common[x[4]]) G.common[x[4]](); else G.go(x[3]); };
+        sh.close();
+      });
+    });
+
+    /* La grille des cases de chiffres, sur la période choisie */
+    var trips = S.trips.filter(function (t) { return inR(num(t.departAt), r); }), nv = 0;
+    S.trips.forEach(function (t) { if (str(t.status) === 'en_cours') nv++; });
+    var fg = C.periodFigures(r[0], r[1]), fuel = 0, fuelL = [], expL = [];
+    S.expenses.forEach(function (e) {
+      if (!inR(num(e.date), r)) return;
+      var line = [U.date(num(e.date)) + ' · ' + str(e.category) + (str(e.truckPlate) !== '' ? ' · ' + str(e.truckPlate) : ''), G.cash(num(e.amount)), '#B91C1C', 'expense/' + str(e.id)];
+      expL.push(line); if (str(e.category) === C.FUEL) { fuel += num(e.amount); fuelL.push(line); }
+    });
+    var tu = tuile('route', '#1E3A8A', 'Voyages', String(trips.length), 'v');
+    if (money) tu += tuile('receipt', '#1E3A8A', "Chiffre d'affaires · " + cur, U.money(fg[0]), 'ca');
+    if (money || has('clients')) tu += tuile('money', '#047857', 'Encaissé · ' + cur, U.money(fg[1]), 'enc', '', '#047857') + tuile('box', '#B91C1C', 'À encaisser · ' + cur, U.money(C.receivables()), '', 'clients/1', C.receivables() > 0 ? '#B91C1C' : '');
+    if (money) tu += tuile('receipt', '#92400E', 'Dépenses · ' + cur, U.money(fg[2]), 'dep') + tuile('fuel', '#2563EB', 'Carburant · ' + cur, U.money(fuel), 'fuel') +
+      tuile('trend_up', fg[0] - fg[2] >= 0 ? '#047857' : '#B91C1C', 'Bénéfice · ' + cur, (fg[0] - fg[2] > 0 ? '+' : '') + U.money(fg[0] - fg[2]), 'ben', '', fg[0] - fg[2] >= 0 ? '#047857' : '#B91C1C');
+    tu += tuile('receipt', '#92400E', 'Dépenses à vérifier', String(toVerify), '', 'activity/0');
+    h += '<div class="tuiles">' + tu + '</div>';
+    ctx.on('stat', function (a) {
+      var k = a.getAttribute('data-arg'), L = [], per = U.date(r[0]) + ' → ' + U.date(r[1] - 1);
+      if (k === 'v' || k === 'ca') {
+        trips.slice().sort(function (x, y) { return num(y.departAt) - num(x.departAt); }).forEach(function (t) { L.push([U.date(num(t.departAt)) + ' · ' + C.route(t) + (str(t.client) !== '' ? ' · ' + str(t.client) : ''), G.cash(num(t.price)), '', 'trip/' + str(t.id)]); });
+        ui.detail(k === 'v' ? 'Voyages' : "Chiffre d'affaires", k === 'v' ? String(trips.length) : G.cash(fg[0]), '', L, 'Les voyages partis du ' + per + '.');
+      } else if (k === 'enc') {
+        S.payments.forEach(function (p) { if (p.cancelled === true || !inR(num(p.date), r)) return; var c = U.find(S.clients, str(p.clientId)); L.push([U.date(num(p.date)) + ' · ' + U.dash(str(p.method)) + (c ? ' · ' + str(c.name) : ''), '+' + G.cash(num(p.amount)), '#047857', c ? 'client/' + str(c.id) : '']); });
+        ui.detail('Encaissé', G.cash(fg[1]), '#047857', L, 'Les paiements reçus du ' + per + '.');
+      } else if (k === 'dep') ui.detail('Dépenses', G.cash(fg[2]), '#B91C1C', expL, 'Les dépenses du ' + per + ' ; les salaires et les avances versés sont comptés dans le total.');
+      else if (k === 'fuel') ui.detail('Carburant', G.cash(fuel), '#2563EB', fuelL, 'Les pleins du ' + per + '.');
+      else if (k === 'ben') ui.detail('Bénéfice', G.cash(fg[0] - fg[2]), fg[0] - fg[2] >= 0 ? '#047857' : '#B91C1C', [["Chiffre d'affaires", G.cash(fg[0]), ''], ['Dépenses', '− ' + G.cash(fg[2]), '#B91C1C'], ['Bénéfice', G.cash(fg[0] - fg[2]), fg[0] - fg[2] >= 0 ? '#047857' : '#B91C1C']], 'Du ' + per + ' : le prix des voyages, moins les dépenses.');
+    });
+    if (is.owner()) h += setupProgress();
 
     /* Voyages en cours */
     var vr = [], st = C.sortedTrips();
@@ -133,24 +218,18 @@
     if (!vr.length) vr.push(ui.row({ icon: 'route', color: '#4B5563', title: 'Aucun voyage en cours' }));
     var voy = cadre(ui.listHeader('Voyages en cours', 'Tout voir', 'trips/0') + ui.list(vr));
 
-    /* Bénéfices du jour, de la semaine, du mois et de l'année */
+    /* Le bénéfice de chaque mois (les 4 derniers) */
     var ben = '';
-    if (has('compta')) {
-      var names = ["Aujourd'hui", 'Cette semaine', 'Ce mois', 'Cette année'], br = [];
-      for (var p = 0; p < 4; p++) {
-        var s0 = U.periodStart(p), rc = C.revenueSince(s0), dp = C.expensesSince(s0), bn = rc - dp;
-        if (p < 2 && rc === 0 && dp === 0) continue; /* pas de ligne à zéro */
-        if (p === 3 && rc === C.revenueSince(U.periodStart(2)) && dp === C.expensesSince(U.periodStart(2))) continue; /* année = mois */
-        br.push(ui.row({ title: names[p], sub: 'recettes ' + U.money(rc) + ' · dépenses ' + G.cash(dp), val: (bn > 0 ? '+' : '') + G.cash(bn), valCls: bn >= 0 ? 'pos' : 'neg', go: 'compta/0/' + p }));
+    if (money) {
+      var br = [], k = new Date(C.monthStart());
+      for (var m = 0; m < 4; m++) {
+        var ms = k.getTime(), f2 = C.periodFigures(ms, C.nextMonth(ms)), bn = f2[0] - f2[2];
+        if (m === 0 || f2[0] > 0 || f2[2] > 0) br.push(ui.row({ title: C.monthName(ms), sub: 'recettes ' + U.money(f2[0]) + ' · dépenses ' + G.cash(f2[2]), val: (bn > 0 ? '+' : '') + G.cash(bn), valCls: bn >= 0 ? 'pos' : 'neg', go: 'month/' + ms }));
+        k.setMonth(k.getMonth() - 1);
       }
-      if (br.length) ben = cadre(ui.listHeader('Bénéfices', 'Tout voir', 'compta/0') + ui.list(br));
+      ben = cadre(ui.listHeader('Bénéfice de chaque mois', 'Tout voir', 'compta/0') + ui.list(br));
     }
     ctx.on('support', G.openSupport || function () { });
-    /* Les cases du haut, encadrées comme dans Gestion SU : chacune ouvre sa page */
-    var nv = 0; st.forEach(function (t) { if (str(t.status) === 'en_cours') nv++; });
-    var tu = tuile('route', '#1E3A8A', 'Voyages en cours', String(nv), 'trips/0');
-    if (has('clients') || has('compta')) tu += tuile('money', '#047857', 'À encaisser · ' + G.cur(), U.money(C.receivables()), 'clients/1');
-    tu += tuile('receipt', '#92400E', 'Dépenses à vérifier', String(toVerify), 'activity/0') + tuile('warning', '#B91C1C', 'À surveiller', String(al.length), 'alerts');
-    return '<div class="accueil">' + h + '<div class="tuiles">' + tu + '</div><div class="cols"><div>' + todo + ben + '</div><div>' + voy + '</div></div></div>';
+    return '<div class="accueil">' + h + '<div class="cols"><div>' + voy + goodNews() + '</div><div>' + ben + '</div></div></div>';
   };
 })();

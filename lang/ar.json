@@ -2235,5 +2235,13 @@
  "Les dépenses que personne n'a encore validées.": "مصاريف لم يتحقق منها أحد بعد.",
  "Chaque dépense notée par un chauffeur sur la période choisie.": "كل مصروف سجّله سائق خلال الفترة المختارة.",
  "Comment ça marche : le chauffeur demande un bon dans l'application, avant de faire le plein. Vous l'approuvez ici avec le prix du litre et le montant. Il montre le code à la station, puis le plein arrive dans « Dépenses des chauffeurs ».": "الطريقة: يطلب السائق قسيمة في التطبيق قبل التزوّد بالوقود. توافق عليها هنا مع سعر اللتر والمبلغ. يعرض الرمز في المحطة ثم تظهر التعبئة في «مصاريف السائقين».",
- "Consommation moyenne (depuis le début, sur tous les pleins)": "متوسط الاستهلاك (منذ البداية، لكل التعبئات)"
+ "Consommation moyenne (depuis le début, sur tous les pleins)": "متوسط الاستهلاك (منذ البداية، لكل التعبئات)",
+ "Autres dates": "تواريخ أخرى",
+ "Hier": "أمس",
+ "Bénéfice de chaque mois": "ربح كل شهر",
+ "Rien à signaler": "لا شيء للإبلاغ",
+ "Touchez une ligne pour ouvrir sa page.": "اضغط على سطر لفتح صفحته.",
+ "Du": "من",
+ "Au": "إلى",
+ "Choisissez deux dates, la première avant la deuxième.": "اختر تاريخين، الأول قبل الثاني."
 }

@@ -2235,5 +2235,13 @@
  "Les dépenses que personne n'a encore validées.": "Gastos que nadie ha validado todavía.",
  "Chaque dépense notée par un chauffeur sur la période choisie.": "Cada gasto anotado por un conductor en el período elegido.",
  "Comment ça marche : le chauffeur demande un bon dans l'application, avant de faire le plein. Vous l'approuvez ici avec le prix du litre et le montant. Il montre le code à la station, puis le plein arrive dans « Dépenses des chauffeurs ».": "Cómo funciona: el conductor pide un vale en la aplicación antes de repostar. Usted lo aprueba aquí con el precio por litro y el importe. Muestra el código en la estación y el repostaje llega a «Gastos de los conductores».",
- "Consommation moyenne (depuis le début, sur tous les pleins)": "Consumo medio (desde el inicio, en todos los repostajes)"
+ "Consommation moyenne (depuis le début, sur tous les pleins)": "Consumo medio (desde el inicio, en todos los repostajes)",
+ "Autres dates": "Otras fechas",
+ "Hier": "Ayer",
+ "Bénéfice de chaque mois": "Beneficio de cada mes",
+ "Rien à signaler": "Nada que señalar",
+ "Touchez une ligne pour ouvrir sa page.": "Toque una línea para abrir su página.",
+ "Du": "Del",
+ "Au": "Al",
+ "Choisissez deux dates, la première avant la deuxième.": "Elija dos fechas, la primera antes de la segunda."
 }

@@ -458,3 +458,21 @@ details.pret > summary { list-style: none; cursor: pointer; display: grid; gap: 
 details.pret > summary::-webkit-details-marker { display: none; }
 details.pret .prog { display: block; }
 .item .grow .parts { display: flex; max-width: 260px; }
+
+/* Accueil rangé comme le tableau de bord de Gestion SU (v20) : une ligne de bonjour, les périodes, Alertes et À faire, la grille des cases */
+.salut { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #fff; border: 1.5px solid #C9D3E8; border-bottom: 3px solid var(--amber); border-radius: 16px; padding: 12px 14px; }
+.salut .grow { flex: 1; min-width: 200px; }
+.salut h2 { margin: 0; font-size: 19px; color: var(--navy); }
+.salut .small { color: #4B5563; }
+.salut .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.salut .acts .btn { min-height: 42px; padding: 6px 14px; }
+.salut .acts .btn.white { border: 1.5px solid #C9D3E8; }
+.accueil > .tabs.petits { margin-top: 10px; }
+.deux-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.boite { display: flex; align-items: center; gap: 10px; text-align: start; border: 0; border-radius: 16px; padding: 12px 14px; background: var(--blue); color: #fff; min-width: 0; }
+.boite.rouge { background: #991B1B; }
+.boite .grow { flex: 1; min-width: 0; }
+.boite b { display: block; font-size: 15px; }
+.boite small { display: block; font-size: 12.5px; color: #DBEAFE; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tuile i { display: block; font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--blue); }
+@media (max-width: 420px) { .tuile b { font-size: 17px; } .tuile { padding: 9px 10px; gap: 8px; } }
