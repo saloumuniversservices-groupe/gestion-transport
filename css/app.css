@@ -393,6 +393,7 @@ a.link { display: block; text-decoration: none; }
 button.stat.kpi { border: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; position: relative; overflow: hidden; }
 .cles button.stat.kpi { border: 1px solid var(--line); }
 button.stat.kpi i { color: var(--blue); }
+.tete button.stat.kpi i { color: var(--pale); }
 button.stat.kpi::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 3px; background: var(--amber); opacity: .8; }
 button.stat.kpi:hover { background: var(--blue-bg); }
 .row2 > button.stat.kpi { flex: 1; }
@@ -600,6 +601,15 @@ details.dt-g > summary .dt-ft { color: var(--ink); }
 .a-verif .grow { flex: 1; min-width: 0; }
 .a-verif .av-v { flex: none; font-weight: 600; font-size: 14px; color: var(--blue); }
 .m-sub .grow { flex: 1; min-width: 0; text-align: start; }
-/* Une seule rubrique dépliée à la fois, comme Gestion SU (v39) */
+/* Une seule rubrique dépliée à la fois (v39), dans son cadre, le nom en haut sur fond bleu, comme Gestion SU (v40) */
+.m-list { overflow-anchor: none; }
+.m-grp { margin-top: 7px; }
+.m-grp.open { border: 2px solid var(--navy); border-radius: 14px; background: #fff; overflow: clip; box-shadow: 0 3px 10px rgba(19, 33, 63, .16); }
+.m-grp.open > .m-item, .m-grp.open > .m-item:hover { position: sticky; top: 0; z-index: 1; background: linear-gradient(120deg, #13213F, #1E3A8A); color: #fff; border: 0; border-radius: 0; box-shadow: 0 3px 0 var(--amber); font-weight: 700; }
+.m-grp.open > .m-item > .ic:first-child { background: #fff; color: var(--blue); }
+.m-grp.open > .m-item > .m-chev { color: #fff; }
 .m-kids { overflow: hidden; transition: max-height .22s ease; }
-.m-list .m-kids .m-sub { margin-top: 5px; }
+.m-kids::after { content: ''; display: block; height: 9px; }
+.m-list .m-kids .m-sub { margin-top: 6px; margin-inline-start: 12px; width: calc(100% - 21px); }
+.m-list .m-kids .m-sub:first-child { margin-top: 12px; }
+.m-list .m-kids .m-sub.on { background: var(--blue-bg); border: 1px solid var(--blue); border-inline-start: 4px solid var(--blue); box-shadow: none; }

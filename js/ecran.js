@@ -7,12 +7,12 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '39';
+  var APP_V = G.APP_V = '40';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
      menuPick = { p: page, g: rubrique dépliée à la main ('' = tout fermé) } tient tant qu'on reste sur la même page. */
-  var menuPick = null, menuSubs = {};
+  var menuPick = null, menuSubs = {}, menuAt = '';
   function menuPage() { return cur.screen + '/' + cur.arg; }
   var ui = G.ui = {};
 
@@ -538,7 +538,7 @@
     app.innerHTML = '<div id="voile"></div><aside id="menu" aria-label="Menu"></aside><div id="main"><header id="top"></header><div id="sync" hidden></div><main id="content"></main></div>';
     document.getElementById('voile').onclick = closeMenu;
   }
-  function openMenu() { document.body.classList.add('menu-on'); }
+  function openMenu() { document.body.classList.add('menu-on'); menuPlace(); }
   function closeMenu() { document.body.classList.remove('menu-on'); }
   function closeSheets() { while (sheets.length) drop(sheets[sheets.length - 1]); }
 
@@ -547,33 +547,56 @@
       (badge ? '<span class="m-badge">' + esc(badge) + '</span>' : '') + '</button>';
   }
   function mGroup(key, icon, label, on, subs, badge) {
-    var open = menuPick && menuPick.p === menuPage() ? menuPick.g === key : on;
-    menuSubs[key] = subs.map(function (s) { return '<button type="button" class="m-item m-sub"' + (s[2] ? ' data-act="' + s[2] + '"' : ' data-go="' + esc(s[1]) + '"') + '><span class="grow">' + esc(s[0]) + '</span>' + (s[3] ? '<span class="m-badge">' + esc(String(s[3])) + '</span>' : '') + '</button>'; }).join('');
-    return '<button type="button" class="m-item' + (on ? ' on' : '') + '" data-grp="' + key + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + IC(icon, 22) + '<span class="grow">' + esc(label) + '</span>' + (badge ? '<span class="m-badge">' + esc(String(badge)) + '</span>' : '') + IC('chevron', 18, 'm-chev') + '</button>' +
-      (open ? '<div class="m-kids">' + menuSubs[key] + '</div>' : '');
+    var open = menuPick && menuPick.p === menuPage() ? menuPick.g === key : on, pg = cur.screen + (cur.arg ? '/' + cur.arg : '');
+    function here(to) { return on && (to === pg || to === pg + '/0' || pg.indexOf(to + '/') === 0); }   /* la sous-rubrique de la page ouverte */
+    menuSubs[key] = subs.map(function (s) { return '<button type="button" class="m-item m-sub' + (!s[2] && here(s[1]) ? ' on' : '') + '"' + (s[2] ? ' data-act="' + s[2] + '"' : ' data-go="' + esc(s[1]) + '"') + '><span class="grow">' + esc(s[0]) + '</span>' + (s[3] ? '<span class="m-badge">' + esc(String(s[3])) + '</span>' : '') + '</button>'; }).join('');
+    return '<div class="m-grp' + (open ? ' open' : '') + '"><button type="button" class="m-item' + (on ? ' on' : '') + '" data-grp="' + key + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + IC(icon, 22) + '<span class="grow">' + esc(label) + '</span>' + (badge ? '<span class="m-badge">' + esc(String(badge)) + '</span>' : '') + IC('chevron', 18, 'm-chev') + '</button>' +
+      (open ? '<div class="m-kids">' + menuSubs[key] + '</div>' : '') + '</div>';
+  }
+  /* La rubrique dépliée remonte en haut du menu, son nom d'abord et toutes ses lignes dessous, et elle y reste (v40).
+     Déjà tout en haut (Voyages, juste sous Accueil) : elle ne bouge pas. ms = durée du glissement (rien = tout de suite). */
+  function menuUp(l, g, ms) {
+    var t0 = Date.now(), stop = false;
+    function top() { return g.getBoundingClientRect().top - l.getBoundingClientRect().top; }
+    var y0 = top(), y1 = y0 + l.scrollTop <= 75 ? y0 + l.scrollTop : 8;
+    if (!ms) { l.scrollTop += y0 - y1; return; }
+    function halt() { stop = true; }
+    l.addEventListener('wheel', halt, { passive: true }); l.addEventListener('touchstart', halt, { passive: true });
+    (function step() {
+      if (stop || !document.body.contains(l)) return;
+      var k = Math.min(1, (Date.now() - t0) / ms), e = 1 - (1 - k) * (1 - k);
+      l.scrollTop += top() - (y0 + (y1 - y0) * e);
+      if (k < 1) requestAnimationFrame(step);
+      else { l.removeEventListener('wheel', halt); l.removeEventListener('touchstart', halt); }
+    })();
+  }
+  /* Une autre page, ou le menu du téléphone qui s'ouvre : la rubrique dépliée est montrée tout de suite */
+  function menuPlace() {
+    var l = document.querySelector('#menu .m-list'); if (!l) return;
+    var g = l.querySelector('.m-grp.open');
+    if (g) { menuUp(l, g); return; }
+    g = l.querySelector('.m-item.on'); if (!g) return;
+    var a = g.getBoundingClientRect(), r = l.getBoundingClientRect();
+    if (a.top < r.top || a.bottom > r.bottom) menuUp(l, g);
   }
   /* Une rubrique touchée : elle se déplie en glissant, celle qui était ouverte se referme ; touchée de nouveau, elle se referme */
   function menuTap(g) {
     var key = g.getAttribute('data-grp'), on = g.getAttribute('aria-expanded') !== 'true', l = g.closest('.m-list');
     menuPick = { p: menuPage(), g: on ? key : '' };
     if (!l) { buildMenu(); return; }
-    [].forEach.call(l.querySelectorAll('[data-grp][aria-expanded=true]'), function (o) { o.setAttribute('aria-expanded', 'false'); });
-    [].forEach.call(l.querySelectorAll('.m-kids'), function (k) {
+    [].forEach.call(l.querySelectorAll('.m-grp.open'), function (o) {
+      var k = o.querySelector('.m-kids'); o.classList.remove('open'); o.firstChild.setAttribute('aria-expanded', 'false');
+      if (!k) return;
       k.style.maxHeight = k.scrollHeight + 'px'; k.offsetHeight; k.style.maxHeight = '0';
       setTimeout(function () { if (k.parentNode) k.parentNode.removeChild(k); }, 230);
     });
     if (!on) return;
-    g.setAttribute('aria-expanded', 'true');
-    var n = document.createElement('div'); n.className = 'm-kids'; n.innerHTML = menuSubs[key] || ''; I.tree(n);
-    n.style.maxHeight = '0'; g.parentNode.insertBefore(n, g.nextSibling); n.offsetHeight; n.style.maxHeight = n.scrollHeight + 'px';
-    /* la rubrique en entier reste à l'écran : le menu défile tout seul s'il le faut */
-    setTimeout(function () {
-      n.style.maxHeight = '';
-      if (!n.parentNode) return;
-      var a = g.getBoundingClientRect(), b = n.getBoundingClientRect(), r = l.getBoundingClientRect(), d = 0;
-      if (a.top < r.top) d = a.top - r.top - 8; else if (b.bottom > r.bottom) d = Math.min(b.bottom - r.bottom + 12, a.top - r.top - 8);
-      if (d) l.scrollBy({ top: d, behavior: 'smooth' });
-    }, 250);
+    var box = g.parentNode, n = document.createElement('div');
+    n.className = 'm-kids'; n.innerHTML = menuSubs[key] || ''; I.tree(n); n.style.maxHeight = '0';
+    g.setAttribute('aria-expanded', 'true'); box.classList.add('open'); box.appendChild(n);
+    n.offsetHeight; n.style.maxHeight = n.scrollHeight + 'px';
+    setTimeout(function () { n.style.maxHeight = ''; }, 250);
+    menuUp(l, box, 300);
   }
   function buildMenu() {
     var m = document.getElementById('menu'); if (!m) return;
@@ -624,6 +647,7 @@
     var l = m.querySelector('.m-list'), y = l ? l.scrollTop : 0;
     m.innerHTML = h;
     l = m.querySelector('.m-list'); if (l) l.scrollTop = y;
+    if (menuAt !== menuPage()) { menuAt = menuPage(); menuPlace(); }
   }
 
   /* Fil d'Ariane affiché au-dessus du titre (comme crumbFor() de l'application) */

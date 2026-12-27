@@ -108,6 +108,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { name: 'menu-referme', w: 1536, h: 695, init: U1, hash: '#/home', menu: '', steps: [{ click: '[data-grp=clients]', wait: 400 }, { click: '[data-grp=clients]', wait: 500 }] },
     { name: 'menu-suit-la-page', w: 1536, h: 695, init: U1, hash: '#/trips/0', menu: 'money', steps: [{ click: '[data-grp=clients]', wait: 400 }, { click: '[data-grp=money]', wait: 500 }, { click: '#menu [data-go="activity"]', wait: 500 }] },
     { name: 'menu-retour', w: 1536, h: 695, init: U1, hash: '#/trips/0', menu: 'trips', steps: [{ click: '[data-grp=clients]', wait: 400 }, { click: '#menu [data-go="clients/1"]', wait: 500 }, { click: '[data-act=back]', wait: 500 }] },
+    { name: 'menu-remonte', w: 1536, h: 695, init: U1, hash: '#/trips/0', menu: 'money', steps: [{ click: '[data-grp=money]', wait: 700 }] },
+    { name: 'menu-page-du-bas', w: 1536, h: 695, init: U1, hash: '#/guide', menu: 'params' },
     { name: 'menu-tout-en-bas', w: 1536, h: 695, init: U1, hash: '#/home', menu: 'params', steps: [{ click: '[data-grp=params]', wait: 1100 }] },
     { ...TEL, name: 'menu-tel-une-seule', hash: '#/bons', full: 0, menu: 'money', steps: [{ click: '[data-act=menu]', wait: 400 }, { click: '[data-grp=trips]', wait: 500 }, { click: '[data-grp=money]', wait: 900 }] },
     { name: 'menu-ordi', w: 1366, h: 1100, init: U1, full: 1, hash: '#/invoices' }, { ...TEL, name: 'menu-tel', hash: '#/bons', full: 0, steps: [{ click: '[data-act=menu]', wait: 400 }] },
@@ -305,6 +307,9 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     /* menu: 'clients' : la seule rubrique du menu qui doit être dépliée ('' = aucune) */
     if (c.menu != null) {
       const ouv = await page.evaluate(() => [].map.call(document.querySelectorAll('#menu [data-grp][aria-expanded=true]'), x => x.getAttribute('data-grp')).join(',') + '/' + document.querySelectorAll('#menu .m-kids').length);
+      /* la rubrique dépliée en entier à l'écran : place de son nom sous la recherche, et ce qui dépasse en bas (0 = rien) */
+      const pl = await page.evaluate(() => { const g = document.querySelector('#menu .m-grp.open'), l = document.querySelector('#menu .m-list'); if (!g) return null; const a = g.getBoundingClientRect(), r = l.getBoundingClientRect(); return { haut: Math.round(a.top - r.top), depasse: Math.max(0, Math.round(a.bottom - r.bottom)) }; });
+      if (pl) { console.log('   place : ' + JSON.stringify(pl)); if (pl.haut < 0 || pl.depasse > 0) bad++; }
       const ok = ouv === c.menu + '/' + (c.menu ? 1 : 0);
       console.log('   menu déplié : ' + ouv + (ok ? '' : ' (attendu : ' + c.menu + ')')); if (!ok) bad++;
     }
