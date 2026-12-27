@@ -2254,5 +2254,13 @@
  "+ Un autre moyen de paiement": "+ وسيلة دفع أخرى",
  "2e moyen": "الوسيلة الثانية",
  "3e moyen": "الوسيلة الثالثة",
- "Total encaissé": "إجمالي المحصّل"
+ "Total encaissé": "إجمالي المحصّل",
+ "Recettes et dépenses": "الإيرادات والمصروفات",
+ "Meilleurs clients": "أفضل العملاء",
+ "Dépenses par type": "المصروفات حسب النوع",
+ "Voyages récents": "الرحلات الأخيرة",
+ "Encaissé et dépensé": "المحصَّل والمصروف",
+ "Argent reçu par moyen de paiement": "المال المستلم حسب وسيلة الدفع",
+ "Rien sur la période.": "لا شيء في هذه الفترة.",
+ "Autres": "أخرى"
 }

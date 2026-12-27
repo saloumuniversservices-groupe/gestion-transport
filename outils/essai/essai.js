@@ -17,7 +17,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   /* Début de ce mois et du mois d'avant, à l'heure de Dakar (comme le navigateur des essais) */
   const NOW = new Date(), MS0 = Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), 1), MSP = Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() - 1, 1);
   const COMPTA = 'window.FAUX_ROLE="gestionnaire";window.FAUX_PERMS={compta:true,supprimer:true};', CLOS = 'window.FAUX_CLOS=1;';
-  const tous = [{ name: 'connexion-tel', w: 390, h: 800 }, { name: 'accueil-tel', w: 390, h: 800, init: U1, full: 1 }, { name: 'accueil-ordi', w: 1366, h: 768, init: U1, full: 1 },
+  const tous = [{ name: 'connexion-tel', w: 390, h: 800 }, { name: 'accueil-tel', w: 390, h: 800, init: U1, full: 1 }, { name: 'accueil-ordi', w: 1366, h: 768, init: U1, full: 1 }, { name: 'accueil-bas', w: 1366, h: 1750, init: U1, full: 1 }, { name: 'accueil-bas-tel', w: 390, h: 3300, init: U1, full: 1 },
     { ...TEL, name: 'voyages-en-cours', hash: '#/trips/0' }, { ...TEL, name: 'voyages-termines', hash: '#/trips/1' }, { ...TEL, name: 'voyages-annules', hash: '#/trips/2' },
     { ...TEL, name: 'voyage-tel', hash: '#/trip/v1', wait: 1200 }, { name: 'voyage-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/trip/v1', wait: 1200 },
     { ...TEL, name: 'voyage-termine', hash: '#/trip/v2' }, { ...TEL, name: 'suivi', hash: '#/live', wait: 1200 }, { ...TEL, name: 'a-surveiller', hash: '#/alerts' },

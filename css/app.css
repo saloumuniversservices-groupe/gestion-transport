@@ -483,3 +483,36 @@ details.pret .prog { display: block; }
 .pv-pages { background: #E5E7EB; border-radius: 10px; padding: 8px; }
 .pv-pages img { display: block; width: 100%; height: auto; background: #fff; border: 1px solid #D1D5DB; }
 .pv-pages img + img { margin-top: 8px; }
+/* Bas des cartes décoré comme Gestion SU : filet bleu et orange, coin orange sur les cases de chiffres (v22) */
+#content .card { position: relative; border: 1.5px solid #C9D3E8; padding-bottom: 19px; }
+#content .card::after { content: ''; position: absolute; inset-inline: 14px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: linear-gradient(90deg, var(--blue) 0, var(--blue) 74%, var(--amber) 74%, var(--amber) 100%); }
+[dir=rtl] #content .card::after { background: linear-gradient(270deg, var(--blue) 0, var(--blue) 74%, var(--amber) 74%, var(--amber) 100%); }
+#content .card.vert, #content .card.rouge, #content .card.orange { border-width: 1.5px; }
+.tuile::after, button.stat.kpi::after, .cles .stat::after { content: ''; position: absolute; inset-inline: 12px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; opacity: 1; background: linear-gradient(90deg, var(--blue) 0, var(--blue) 74%, var(--amber) 74%, var(--amber) 100%); }
+.cadre::after { height: 3px; margin: 0 14px; border-radius: 3px 3px 0 0; background: linear-gradient(90deg, var(--blue) 0, var(--blue) 74%, var(--amber) 74%, var(--amber) 100%); }
+.cles .stat, button.stat.kpi { position: relative; overflow: hidden; border: 1.5px solid #C9D3E8; padding-bottom: 14px; }
+.cles .stat::before, button.stat.kpi::before { content: ''; position: absolute; top: 0; inset-inline-end: 0; width: 16px; height: 16px; background: var(--amber); clip-path: polygon(100% 0, 0 0, 100% 100%); }
+[dir=rtl] .cles .stat::before, [dir=rtl] button.stat.kpi::before { clip-path: polygon(0 0, 100% 0, 0 100%); }
+.tete .stats > .kpi::before { display: none; }
+.tete .stats > .kpi { border: 0; }
+/* Le bas de l'accueil comme Gestion SU : graphiques, anneaux, moyens de paiement (v22) */
+.g-in { padding: 12px 14px 10px; }
+.graf { display: block; width: 100%; height: auto; }
+.g-leg { display: flex; justify-content: center; gap: 18px; font-size: 13px; color: var(--grey); padding-top: 4px; }
+.g-leg i, .g-l i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-inline-end: 6px; flex: none; }
+.g-don { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.g-don svg { width: 150px; height: 150px; flex: none; margin: 0 auto; }
+.g-don > .grow { min-width: 200px; flex: 1; }
+.g-l { display: flex; align-items: center; gap: 4px; font-size: 13px; padding: 4px 0; }
+.g-l .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.g-l small, .g-m small { color: var(--grey); width: 40px; text-align: end; flex: none; }
+.g-m { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; }
+.g-m .grow { flex: 1; min-width: 0; }
+.g-m .prog { display: block; height: 4px; background: #E5E7EB; border-radius: 4px; margin-top: 5px; overflow: hidden; }
+.g-m .prog i { display: block; height: 100%; border-radius: 4px; }
+.g-vide { text-align: center; color: var(--grey); padding: 26px 0; margin: 0; }
+.cadre > .lh button { flex: none; }
+@media (min-width: 1000px) {
+  #content .accueil .cols .list > .item > span.grow { display: block; }
+  .g-2 { margin-top: 0; }
+}

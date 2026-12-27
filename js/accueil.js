@@ -119,6 +119,62 @@
   }
   function inR(v, r) { return v >= r[0] && v < r[1]; }
 
+  /* Le bas de l'accueil, comme le tableau de bord de Gestion SU : des graphiques dessinés à la main (SVG), en bleu et orange (v22) */
+  var PAL = ['#1E3A8A', '#F59E0B', '#13213F', '#FCD34D', '#93C5FD', '#9CA3AF'];
+  function nice(m) { if (m <= 0) return 4; var p = Math.pow(10, Math.floor(Math.log(m) / Math.LN10)), f = m / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 4 ? 4 : f <= 8 ? 8 : 10) * p; }
+  function axes(top) {
+    var g = '';
+    for (var i = 0; i <= 4; i++) { var y = 20 + 160 * (1 - i / 4); g += '<line x1="78" y1="' + y + '" x2="590" y2="' + y + '" stroke="#E5E7EB" stroke-width="1"/><text x="72" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="#6B7280">' + esc(U.money(top * i / 4)) + '</text>'; }
+    return g;
+  }
+  function legend(a, b) { return '<div class="g-leg"><span><i style="background:#1E3A8A"></i>' + esc(a) + '</span><span><i style="background:#F59E0B"></i>' + esc(b) + '</span></div>'; }
+  function bars(labels, A, B, la, lb) {
+    var top = nice(Math.max.apply(null, A.concat(B, [0]))), n = labels.length, w = 512 / n, g = axes(top);
+    for (var i = 0; i < n; i++) {
+      var x = 78 + w * i + w / 2, ha = 160 * A[i] / top, hb = 160 * B[i] / top;
+      g += '<rect x="' + (x - 17) + '" y="' + (180 - ha) + '" width="15" height="' + ha + '" rx="2" fill="#1E3A8A"/><rect x="' + (x + 2) + '" y="' + (180 - hb) + '" width="15" height="' + hb + '" rx="2" fill="#F59E0B"/>' +
+        '<text x="' + x + '" y="198" text-anchor="middle" font-size="11" fill="#6B7280">' + esc(labels[i]) + '</text>';
+    }
+    return '<svg class="graf" viewBox="0 0 600 206" data-notr dir="ltr">' + g + '</svg>' + legend(la, lb);
+  }
+  function lines(labels, A, B, la, lb) {
+    var top = nice(Math.max.apply(null, A.concat(B, [0]))), n = labels.length, w = 512 / n, g = axes(top), pa = [], pb = [];
+    for (var i = 0; i < n; i++) {
+      var x = 78 + w * i + w / 2; pa.push(x + ',' + (180 - 160 * A[i] / top)); pb.push(x + ',' + (180 - 160 * B[i] / top));
+      g += '<text x="' + x + '" y="198" text-anchor="middle" font-size="11" fill="#6B7280">' + esc(labels[i]) + '</text>';
+    }
+    g += '<polyline points="' + pb.join(' ') + '" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-linejoin="round"/><polyline points="' + pa.join(' ') + '" fill="none" stroke="#1E3A8A" stroke-width="2.5" stroke-linejoin="round"/>';
+    return '<svg class="graf" viewBox="0 0 600 206" data-notr dir="ltr">' + g + '</svg>' + legend(la, lb);
+  }
+  /* Un anneau et sa liste : items = [[nom, montant]], les 5 plus gros, le reste dans « Autres » */
+  function donut(items, vide) {
+    items = items.filter(function (x) { return x[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
+    if (!items.length) return '<p class="g-vide">' + esc(vide) + '</p>';
+    if (items.length > 5) { var rest = 0; items.slice(5).forEach(function (x) { rest += x[1]; }); items = items.slice(0, 5); items.push(['Autres', rest]); }
+    var tot = 0, off = 25, g = '', L = '';
+    items.forEach(function (x) { tot += x[1]; });
+    items.forEach(function (x, i) {
+      var p = x[1] * 100 / tot;
+      g += '<circle cx="21" cy="21" r="15.9155" fill="none" stroke="' + PAL[i] + '" stroke-width="6" stroke-dasharray="' + p + ' ' + (100 - p) + '" stroke-dashoffset="' + off + '"/>';
+      off -= p; if (off < 0) off += 100;
+      L += '<div class="g-l"><i style="background:' + PAL[i] + '"></i><span class="grow"' + (i < 5 ? ' data-notr' : '') + '>' + esc(x[0]) + '</span><b>' + esc(U.money(x[1])) + '</b><small>' + Math.round(p) + ' %</small></div>';
+    });
+    return '<div class="g-don"><svg viewBox="0 0 42 42">' + g + '</svg><div class="grow">' + L + '</div></div>';
+  }
+  /* L'argent reçu par moyen de paiement : une barre et un pourcentage par moyen */
+  function modes(items, vide) {
+    items = items.filter(function (x) { return x[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
+    if (!items.length) return '<p class="g-vide">' + esc(vide) + '</p>';
+    var tot = 0; items.forEach(function (x) { tot += x[1]; });
+    return items.map(function (x, i) {
+      var p = Math.round(x[1] * 100 / tot);
+      return '<div class="g-m">' + ui.badge('money', '#fff', PAL[i % 2 ? 1 : 0], 34) + '<span class="grow"><span>' + esc(x[0]) + '</span><span class="prog"><i style="width:' + Math.max(p, 3) + '%;background:' + PAL[i % 2 ? 1 : 0] + '"></i></span></span><b>' + esc(G.cash(x[1])) + '</b><small>' + p + ' %</small></div>';
+    }).join('');
+  }
+  function bloc(title, inner, link, go) { return '<section class="cadre"><div class="lh"><b>' + esc(title) + '</b>' + (link ? '<button type="button" data-go="' + esc(go) + '">' + esc(link) + '</button>' : '') + '</div><div class="g-in">' + inner + '</div></section>'; }
+  function addTo(map, k, v) { map[k] = (map[k] || 0) + v; }
+  function pairs(map) { return Object.keys(map).map(function (k) { return [k, map[k]]; }); }
+
   G.views.home = function (ctx) {
     G.homeHead();
     var has = G.has, is = G.is, money = has('compta'), cur = G.cur();
@@ -229,7 +285,33 @@
       }
       ben = cadre(ui.listHeader('Bénéfice de chaque mois', 'Tout voir', 'compta/0') + ui.list(br));
     }
+    /* Le bas de l'écran, comme Gestion SU : graphiques des 6 derniers mois, meilleurs clients, dépenses par type, moyens de paiement, voyages récents */
+    var bas = '', vide = 'Rien sur la période.';
+    if (money) {
+      var ml = [], mA = [], mB = [], mE = [], kk = new Date(C.monthStart()); kk.setMonth(kk.getMonth() - 5);
+      for (var q = 0; q < 6; q++) {
+        var m0 = kk.getTime(), f6 = C.periodFigures(m0, C.nextMonth(m0));
+        ml.push(('0' + (kk.getMonth() + 1)).slice(-2) + '/' + String(kk.getFullYear()).slice(-2)); mA.push(f6[0]); mE.push(f6[1]); mB.push(f6[2]);
+        kk.setMonth(kk.getMonth() + 1);
+      }
+      var byCl = {}, byCat = {};
+      trips.forEach(function (t) { if (t.cancelled === true) return; var c = U.find(S.clients, str(t.clientId)); addTo(byCl, c ? str(c.name) : (str(t.client) !== '' ? str(t.client) : 'Sans client'), num(t.price)); });
+      S.expenses.forEach(function (e) { if (e.cancelled === true || !inR(num(e.date), r)) return; addTo(byCat, U.dash(str(e.category)), num(e.amount)); });
+      bas += '<div class="cols g-2"><div>' + bloc('Recettes et dépenses', bars(ml, mA, mB, 'Recettes', 'Dépenses'), 'Tout voir', 'compta/0') + '</div><div>' + bloc('Meilleurs clients', donut(pairs(byCl), vide), 'Tout voir', 'clients/0') + '</div></div>' +
+        '<div class="cols g-2"><div>' + bloc('Encaissé et dépensé', lines(ml, mE, mB, 'Encaissé', 'Dépensé')) + '</div><div>' + bloc('Dépenses par type', donut(pairs(byCat), vide), 'Tout voir', 'activity/1') + '</div></div>';
+    }
+    var pm = '';
+    if (money || has('clients')) {
+      var byM = {};
+      S.payments.forEach(function (p) { if (p.cancelled === true || !inR(num(p.date), r)) return; addTo(byM, U.dash(str(p.method)), num(p.amount)); });
+      pm = bloc('Argent reçu par moyen de paiement', modes(pairs(byM), vide));
+    }
+    var rec = S.trips.filter(function (t) { return t.cancelled !== true; }).sort(function (x, y) { return num(y.departAt) - num(x.departAt); }).slice(0, 5).map(function (t) {
+      return ui.row({ icon: 'route', color: '#1E3A8A', title: C.route(t), sub: U.date(num(t.departAt)) + ' · ' + U.dash(str(t.truckPlate)) + (str(t.client) !== '' ? ' · ' + str(t.client) : ''), val: money ? G.cash(num(t.price)) : '', go: 'trip/' + str(t.id) });
+    });
+    var recent = rec.length ? cadre(ui.listHeader('Voyages récents', 'Tout voir', 'trips/1') + ui.list(rec)) : '';
+    bas += '<div class="cols g-2"><div>' + pm + '</div><div>' + recent + '</div></div>';
     ctx.on('support', G.openSupport || function () { });
-    return '<div class="accueil">' + h + '<div class="cols"><div>' + voy + goodNews() + '</div><div>' + ben + '</div></div></div>';
+    return '<div class="accueil">' + h + '<div class="cols"><div>' + voy + goodNews() + '</div><div>' + ben + '</div></div>' + bas + '</div>';
   };
 })();
