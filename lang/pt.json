@@ -2664,5 +2664,12 @@
  "Enregistrement impossible sur ce téléphone.": "Não é possível guardar neste telefone.",
  "Impression indisponible sur ce téléphone.": "A impressão não está disponível neste telefone.",
  "Ajouter ›": "Adicionar ›",
- "Ouvrir ›": "Abrir ›"
+ "Ouvrir ›": "Abrir ›",
+ "Plein écran": "Ecrã inteiro",
+ "Quitter le plein écran": "Sair do ecrã inteiro",
+ "Plein écran impossible sur cet appareil.": "O ecrã inteiro não é possível neste aparelho.",
+ "Plier ou déplier le menu": "Recolher ou abrir o menu",
+ "Choisir où chercher": "Escolher onde procurar",
+ "Voyage, client, véhicule…": "Viagem, cliente, veículo…",
+ "Voir tout ›": "Ver tudo ›"
 }

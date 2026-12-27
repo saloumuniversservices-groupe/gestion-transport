@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '49';
+  var APP_V = G.APP_V = '50';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -618,6 +618,8 @@
   /* Une rubrique touchée : elle se déplie en glissant, celle qui était ouverte se referme ; touchée de nouveau, elle se referme */
   function menuTap(g) {
     var key = g.getAttribute('data-grp'), on = g.getAttribute('aria-expanded') !== 'true', l = g.closest('.m-list');
+    /* menu plié (seulement les icônes) : il se déplie d'abord, avec cette rubrique ouverte */
+    if (G.bar.folded()) { on = true; menuPick = { p: menuPage(), g: key }; G.bar.setFold(false); buildMenu(); menuPlace(); return; }
     menuPick = { p: menuPage(), g: on ? key : '' };
     if (!l) { buildMenu(); return; }
     [].forEach.call(l.querySelectorAll('.m-grp.open'), function (o) {
@@ -639,7 +641,7 @@
     var sc = cur.screen, has = G.has, is = G.is, h = '';
     var lg = str(S.company && S.company.logo);
     h += '<div class="m-top">' + (lg !== '' ? '<img class="m-logo" alt="" src="data:image/jpeg;base64,' + esc(lg) + '">' : '') + '<b data-notr>' + esc(S.companyName || 'Mon entreprise') + '</b><span>Gestion Transport Pro</span>' +
-      '<button type="button" class="m-search" data-go="search">' + IC('search', 18) + '<span>Rechercher : voyage, client, véhicule…</span></button></div><div class="m-list">';
+      '</div><div class="m-list">';   /* la recherche est dans la barre du haut (v50) */
     h += mItem('home', 'Accueil', null, sc === 'home', 'home');
     /* Rangement du 26/12/2026 (le propriétaire : « séparer les factures, les bons de carburant et les dépenses des chauffeurs, revoir les rubriques et les ranger ») */
     var arg0 = String(cur.arg || '').split('/')[0], isInv = sc === 'invoices' || sc === 'invoice' || (sc === 'clients' && arg0 === '2') || (sc === 'compta' && arg0 === '1'), isConso = sc === 'conso' || (sc === 'compta' && arg0 === '6');
@@ -685,6 +687,7 @@
     var l = m.querySelector('.m-list'), y = l ? l.scrollTop : 0;
     m.innerHTML = h;
     l = m.querySelector('.m-list'); if (l) l.scrollTop = y;
+    G.bar.titles();
     if (menuAt !== menuPage()) { menuAt = menuPage(); menuPlace(); }
   }
 
@@ -726,19 +729,25 @@
   /* Barre du haut d'une page : { title, sub, action: { label, act }, back } */
   function setHead(o) {
     var t = document.getElementById('top'); if (!t) return;
-    var crumb = crumbFor(cur.screen);
-    t.innerHTML = '<div class="t-row">' + /* toutes les pages ont la flèche Retour (le propriétaire, 27/12/2026) ; les pages du menu gardent aussi les trois traits */
+    var crumb = crumbFor(cur.screen), key = cur.screen + '/' + cur.arg;
+    if (G.bar.busy(key)) return;
+    t.innerHTML = '<div class="t-row">' + G.bar.foldBtn() + /* toutes les pages ont la flèche Retour (le propriétaire, 27/12/2026) ; les pages du menu gardent aussi les trois traits */
       (o.back ? '' : menuBtn) + '<button type="button" class="t-ico t-back" data-act="back" aria-label="Retour">' + IC('back', 24) + '</button>' +
-      '<div class="t-tt">' + (crumb && crumb !== o.title ? '<small>' + esc(crumb) + '</small>' : '') + '<b>' + esc(o.title) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</div>' +
+      '<div class="t-tt">' + (crumb && crumb !== o.title ? '<small>' + esc(crumb) + '</small>' : '') + '<b>' + esc(o.title) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</div>' + (cur.screen === 'search' ? '' : '<span class="gs-ici"></span>') +
       (o.action && !G.is.viewer() ? '<button type="button" class="btn amber small" data-act="' + esc(o.action.act) + '">' + esc(o.action.label) + '</button>' : '') +
-      (cur.screen === 'search' ? '' : findBtn) + clockHTML() + whoHTML() + '</div>';
+      (cur.screen === 'search' ? '' : findBtn) + G.bar.fullBtn() + clockHTML() + whoHTML() + '</div>';
+    G.bar.put(t, key);
   }
   function homeHead() {
     var t = document.getElementById('top'); if (!t) return;
-    var unseen = C.toVerifyCount();
-    t.innerHTML = '<div class="t-row">' + menuBtn + '<div class="t-co" data-notr>' + esc(S.companyName || 'Mon entreprise') + '</div>' + clockHTML() +
+    var unseen = C.toVerifyCount(), key = cur.screen + '/' + cur.arg;
+    if (G.bar.busy(key)) return;
+    t.innerHTML = '<div class="t-row">' + G.bar.foldBtn() + menuBtn + '<div class="t-co" data-notr>' + esc(S.companyName || 'Mon entreprise') + '</div><span class="gs-ici"></span>' + findBtn + G.bar.fullBtn() + clockHTML() +
       '<button type="button" class="t-ico" data-go="activity/0" aria-label="Reçus des chauffeurs">' + IC('bell', 24) + (unseen > 0 ? '<i>' + Math.min(unseen, 99) + '</i>' : '') + '</button>' +
-      '<button type="button" class="t-ico t-acc" data-act="account" aria-label="Mon compte">' + IC('person', 24) + '</button>' + whoHTML() + '</div>';
+      '<button type="button" class="t-ico t-acc" data-act="account" aria-label="Mon compte">' + IC('person', 24) + '</button>' + whoHTML() + '</div>' +
+      /* sur téléphone : la case de recherche sous la barre ; elle ouvre la page Recherche (le Retour revient à l'accueil) */
+      '<button type="button" class="t-cherche" data-go="search">' + IC('search', 18) + '<span>Rechercher : voyage, client, véhicule…</span></button>';
+    G.bar.put(t, key);
     /* un nom long : les lettres se serrent un peu jusqu'à tenir sur deux lignes */
     var co = t.querySelector('.t-co'), px = parseFloat(getComputedStyle(co).fontSize) || 16;
     while (px > 12.5 && co.scrollHeight > co.clientHeight + 2) { px -= 0.5; co.style.fontSize = px + 'px'; }
@@ -864,6 +873,7 @@
         (S.role === 'gestionnaire' ? '<p class="small muted">Vos tâches : ' + esc(G.permSummary(S.myMember.perms)) + '</p>' : '') +
         '<p class="small muted">Version ' + esc(APP_V) + '</p>' +
         '<div class="row2"><button type="button" class="btn ghost" data-x="lang">Langue</button><button type="button" class="btn" data-x="out">Se déconnecter</button></div>' +
+        (G.bar.can() ? '<button type="button" class="link" data-act="full">' + (G.bar.isFull() ? 'Quitter le plein écran' : 'Plein écran') + '</button>' : '') +
         '<button type="button" class="link" data-x="reload">Tout recharger</button>' + (G.appli ? G.appli.account() : ''));
       if (G.appli) G.appli.wire(sh);
       sh.body.querySelector('[data-x=reload]').onclick = function () { location.reload(); };
@@ -959,6 +969,7 @@
     if (upTimer) { clearInterval(upTimer); upTimer = 0; }
     try { sessionStorage.setItem('gtp_up', newV + ':' + Date.now()); } catch (e) { }
     /* une adresse neuve, pour que le serveur ne rende pas une ancienne page gardée ; le numéro est retiré de l'adresse au démarrage */
+    G.keepFull();
     location.replace(location.pathname + '?v=' + encodeURIComponent(newV) + location.hash);
   }
   function checkUpdate() {

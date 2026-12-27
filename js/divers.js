@@ -64,39 +64,46 @@
   };
 
   /* ---------- Recherche du haut (renderSearch, fillSearch) ---------- */
-  function group(title, rows) { return rows.length ? ui.listHeader(title + ' (' + rows.length + ')') + ui.list(rows) : ''; }
-  function fillSearch(raw) {
-    var q = U.norm(raw || '');
+  /* Où chercher : la même liste dans la barre du haut (js/barre.js) et sur la page Recherche */
+  G.searchKinds = function () {
+    var cl = G.has('clients') || G.has('compta');
+    return [['', 'Tout'], ['trips', 'Voyages']].concat(cl ? [['clients', 'Clients'], ['invoices', 'Factures']] : []).concat([['trucks', 'Véhicules'], ['drivers', 'Chauffeurs']]);
+  };
+  /* Les résultats rangés par genre ; « tout » montre les 6 premiers de chaque genre, « Voir tout › » montre tout le genre */
+  G.searchHTML = function (raw, kind) {
+    var q = U.norm(raw || '').trim(), ok = {}, h = '', max = kind ? 200 : 6;
     if (q.length < 2) return '<p class="small muted">Tapez au moins 2 lettres.</p>';
-    function hit(key) { return U.norm(key).indexOf(q) >= 0; }
-    var r = [], h = '';
-    C.sortedTrips().some(function (t) {
-      if (!hit(C.route(t) + ' ' + str(t.client) + ' ' + str(t.driverName) + ' ' + str(t.truckPlate) + ' ' + str(t.invoiceNo) + ' ' + str(t.cargo))) return false;
-      r.push(ui.row({ icon: 'route', color: BLUE, title: C.route(t), sub: U.date(num(t.departAt)) + ' · ' + dash(str(t.driverName)) + (str(t.invoiceNo) === '' ? '' : ' · ' + str(t.invoiceNo)), go: 'trip/' + str(t.id) }));
-      return r.length >= 8;
+    G.searchKinds().forEach(function (k) { if (k[0] && (!kind || k[0] === kind)) ok[k[0]] = 1; });
+    /* tous les mots écrits, dans n'importe quel ordre */
+    var words = q.split(/\s+/);
+    function hit(key) { key = U.norm(key); return words.every(function (w) { return key.indexOf(w) >= 0; }); }
+    function group(k, title, list, row) {
+      if (!ok[k] || !list.length) return;
+      h += '<div class="lh"><b>' + esc(title + ' (' + list.length + ')') + '</b>' + (list.length > max ? '<button type="button" data-act="gsKind" data-arg="' + k + '">' + 'Voir tout ›' + '</button>' : '') + '</div>' + ui.list(list.slice(0, max).map(row));
+    }
+    var trips = ok.trips || ok.invoices ? C.sortedTrips() : [];
+    group('trips', 'Voyages', trips.filter(function (t) { return hit(C.route(t) + ' ' + str(t.client) + ' ' + str(t.driverName) + ' ' + str(t.truckPlate) + ' ' + str(t.invoiceNo) + ' ' + str(t.cargo)); }), function (t) {
+      return ui.row({ icon: 'route', color: BLUE, title: C.route(t), sub: U.date(num(t.departAt)) + ' · ' + dash(str(t.driverName)) + (str(t.invoiceNo) === '' ? '' : ' · ' + str(t.invoiceNo)), go: 'trip/' + str(t.id) });
     });
-    h += group('Voyages', r); r = [];
-    if (G.has('clients') || G.has('compta')) S.clients.forEach(function (c) {
-      if (hit(str(c.name) + ' ' + str(c.phone))) r.push(ui.row({ icon: 'box', color: BLUE, title: str(c.name), sub: dash(str(c.phone)), go: 'client/' + str(c.id) }));
+    group('clients', 'Clients', S.clients.filter(function (c) { return hit(str(c.name) + ' ' + str(c.phone)); }), function (c) { return ui.row({ icon: 'box', color: BLUE, title: str(c.name), sub: dash(str(c.phone)), go: 'client/' + str(c.id) }); });
+    group('invoices', 'Factures', trips.filter(function (t) { return str(t.invoiceNo) !== '' && hit(str(t.invoiceNo) + ' ' + str(t.client) + ' ' + C.route(t)); }).sort(function (a, b) { return num(b.invoiceAt) - num(a.invoiceAt); }), function (t) {
+      return ui.row({ icon: 'receipt', color: BLUE, title: str(t.invoiceNo), sub: U.date(num(t.invoiceAt)) + ' · ' + dash(str(t.client)) + ' · ' + G.cash(num(t.price)), go: 'invoice/' + str(t.id) });
     });
-    h += group('Clients', r); r = [];
-    S.trucks.forEach(function (t) {
-      if (hit(str(t.plate) + ' ' + str(t.type))) r.push(ui.row({ icon: C.vtypeIcon(C.vtypeOf(t)), color: BLUE, title: str(t.plate), sub: C.vtypeLabel(t), go: 'truck/' + str(t.id) }));
-    });
-    h += group('Véhicules', r); r = [];
-    S.drivers.forEach(function (d) {
-      if (hit(str(d.name) + ' ' + str(d.phone))) r.push(ui.row({ icon: 'person', color: BLUE, title: str(d.name), sub: dash(str(d.phone)), go: 'driverView/' + str(d.id) }));
-    });
-    h += group('Chauffeurs', r);
+    group('trucks', 'Véhicules', S.trucks.filter(function (t) { return hit(str(t.plate) + ' ' + str(t.type)); }), function (t) { return ui.row({ icon: C.vtypeIcon(C.vtypeOf(t)), color: BLUE, title: str(t.plate), sub: C.vtypeLabel(t), go: 'truck/' + str(t.id) }); });
+    group('drivers', 'Chauffeurs', S.drivers.filter(function (d) { return hit(str(d.name) + ' ' + str(d.phone)); }), function (d) { return ui.row({ icon: 'person', color: BLUE, title: str(d.name), sub: dash(str(d.phone)), go: 'driverView/' + str(d.id) }); });
     return h || '<p class="muted">' + esc('Aucun résultat pour « ' + String(raw).trim() + ' ».') + '</p>';
-  }
+  };
+  var sKind = 0;
   G.views.search = function (ctx) {
+    var K = G.searchKinds(); if (sKind >= K.length) sKind = 0;
     ctx.head({ title: 'Recherche', sub: 'Voyages, clients, véhicules, chauffeurs', back: true });
+    ctx.on('sKind', function (a) { sKind = +a.getAttribute('data-arg'); G.refresh(); });
+    ctx.on('gsKind', function (a) { K.forEach(function (k, i) { if (k[0] === a.getAttribute('data-arg')) sKind = i; }); G.refresh(); });
     ctx.after(function (el) {
       var i = el.querySelector('[data-area=global]');
       if (i && document.activeElement !== i) { try { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } catch (e) { } }
     });
-    return ui.searchArea('global', 'Tapez un nom, une ville, une plaque…', fillSearch);
+    return ui.chips(K.map(function (k) { return k[1]; }), sKind, 'sKind') + ui.searchArea('global', 'Tapez un nom, une ville, une plaque…', function (q) { return G.searchHTML(q, K[sKind][0]); });
   };
 
   /* ---------- Coordonnées de l'éditeur (addContactRows) ---------- */

@@ -2664,5 +2664,12 @@
  "Enregistrement impossible sur ce téléphone.": "تعذّر الحفظ على هذا الهاتف.",
  "Impression indisponible sur ce téléphone.": "الطباعة غير متاحة على هذا الهاتف.",
  "Ajouter ›": "إضافة ›",
- "Ouvrir ›": "فتح ›"
+ "Ouvrir ›": "فتح ›",
+ "Plein écran": "ملء الشاشة",
+ "Quitter le plein écran": "الخروج من ملء الشاشة",
+ "Plein écran impossible sur cet appareil.": "ملء الشاشة غير ممكن على هذا الجهاز.",
+ "Plier ou déplier le menu": "طي القائمة أو فتحها",
+ "Choisir où chercher": "اختر مكان البحث",
+ "Voyage, client, véhicule…": "رحلة، عميل، مركبة…",
+ "Voir tout ›": "عرض الكل ›"
 }
