@@ -2273,5 +2273,9 @@
  "Dépannage": "Breakdown service",
  "Lieu de la panne, dépanneur (facultatif)": "Breakdown place, tow service (optional)",
  "Chaque dépense de la période choisie.": "Every expense in the chosen period.",
- "Aucune dépense pour l'instant. Touchez « + Dépense » pour en noter une ; celles de vos chauffeurs arrivent ici toutes seules.": "No expenses yet. Tap \"+ Expense\" to record one; your drivers' expenses arrive here on their own."
+ "Aucune dépense pour l'instant. Touchez « + Dépense » pour en noter une ; celles de vos chauffeurs arrivent ici toutes seules.": "No expenses yet. Tap \"+ Expense\" to record one; your drivers' expenses arrive here on their own.",
+ "Pour les voyages": "For trips",
+ "Hors voyage": "Outside trips",
+ "Les dépenses faites pendant un voyage : carburant, péage, repas…": "Expenses made during a trip: fuel, tolls, meals…",
+ "Les dépenses sans voyage : entretien, dépannage, frais généraux…": "Expenses with no trip: maintenance, breakdown service, overheads…"
 }

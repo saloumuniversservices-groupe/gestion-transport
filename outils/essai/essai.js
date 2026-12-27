@@ -38,7 +38,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     /* Partie 3 : reçus, dépenses, comptes station, bons */
     { ...TEL, name: 'recus-a-verifier', hash: '#/activity', txt: 1 }, { ...TEL, name: 'recus-toutes', hash: '#/activity/1' }, { name: 'recus-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/activity' },
     { ...TEL, name: 'recus-par-type', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=actGroup][data-arg="3"]', wait: 400 }] }, { ...TEL, name: 'recus-par-chauffeur', hash: '#/activity/1', steps: [{ click: '[data-act=actGroup][data-arg="1"]', wait: 400 }] },
-    { ...TEL, name: 'recus-mois', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=actPeriod][data-arg="2"]', wait: 400 }] }, { ...TEL, name: 'recus-detail-carburant', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=stat][data-arg="c"]', wait: 400 }] },
+    { ...TEL, name: 'recus-mois', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=actPeriod][data-arg="2"]', wait: 400 }] }, { ...TEL, name: 'recus-detail-voyages', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=stat][data-arg="m"]', wait: 400 }] },
     { ...TEL, name: 'recus-recherche', hash: '#/activity/1', txt: 1, steps: [{ fill: ['[data-area=act]', 'péage'] }] },
     { ...TEL, name: 'recus-ligne-mission', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=actGroup][data-arg="0"]', wait: 400 }, { click: '[data-act=grp]', wait: 400 }] }, { name: 'recus-ligne-ordi', w: 1366, h: 900, init: U1, hash: '#/activity/1', steps: [{ click: '[data-act=grp]', wait: 400 }] },
     { ...TEL, name: 'recus-categorie', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=actCat]', wait: 400 }] },

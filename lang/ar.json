@@ -2273,5 +2273,9 @@
  "Dépannage": "خدمة الأعطال",
  "Lieu de la panne, dépanneur (facultatif)": "مكان العطل، خدمة السحب (اختياري)",
  "Chaque dépense de la période choisie.": "كل مصروف في الفترة المختارة.",
- "Aucune dépense pour l'instant. Touchez « + Dépense » pour en noter une ; celles de vos chauffeurs arrivent ici toutes seules.": "لا توجد مصروفات بعد. اضغط « + مصروف » لتسجيل واحد؛ مصروفات سائقيك تصل هنا تلقائيًا."
+ "Aucune dépense pour l'instant. Touchez « + Dépense » pour en noter une ; celles de vos chauffeurs arrivent ici toutes seules.": "لا توجد مصروفات بعد. اضغط « + مصروف » لتسجيل واحد؛ مصروفات سائقيك تصل هنا تلقائيًا.",
+ "Pour les voyages": "للرحلات",
+ "Hors voyage": "خارج الرحلات",
+ "Les dépenses faites pendant un voyage : carburant, péage, repas…": "المصروفات أثناء الرحلة: وقود، رسوم الطريق، وجبات…",
+ "Les dépenses sans voyage : entretien, dépannage, frais généraux…": "المصروفات بدون رحلة: صيانة، خدمة الأعطال، مصاريف عامة…"
 }

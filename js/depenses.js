@@ -134,24 +134,25 @@
     ctx.on('actCatAll', function () { actCat = ''; G.refresh(); });
     ctx.on('grp', function (a) { groupDetail(l, actGroup, str(a.getAttribute('data-arg'))); });
     if (!all.length) return h + '<div class="card"><p class="muted">' + esc("Aucune dépense pour l'instant. Touchez « + Dépense » pour en noter une ; celles de vos chauffeurs arrivent ici toutes seules.") + '</p></div>';
-    /* Les 4 cases du haut : total, à vérifier, carburant, sans reçu ; chacune ouvre son détail */
-    var tot = 0, chk = 0, chkN = 0, fuel = 0, lit = 0, noR = 0, noN = 0;
+    /* Les 4 cases du haut (v30) : total, pour les voyages, hors voyage, sans reçu ; plus de case Carburant (elle est déjà dans « Par catégorie ») */
+    var tot = 0, chk = 0, chkN = 0, voy = 0, voyN = 0, hors = 0, horsN = 0, noR = 0, noN = 0;
     l.forEach(function (e) {
       var a = num(e.amount); tot += a;
       if (C.toCheck(e)) { chk += a; chkN++; }
-      if (dbl(e.liters) > 0) { fuel += a; lit += dbl(e.liters); }
+      if (str(e.tripId) !== '') { voy += a; voyN++; } else { hors += a; horsN++; }
       if (e.hasPhoto !== true) { noR += a; noN++; }
     });
-    h += '<div class="tete"><div class="stats deux">' + ui.kpi('Total dépensé · ' + cur(), U.money(tot), '', 't') + ui.kpi('À vérifier · ' + cur(), U.money(chk), chkN ? '#FCD34D' : '#86EFAC', 'v') +
-      ui.kpi('Carburant · ' + cur(), U.money(fuel), '', 'c') + ui.kpi('Sans reçu', noN + ' saisie' + (noN > 1 ? 's' : ''), noN ? '#FCA5A5' : '#86EFAC', 'r') + '</div></div>';
+    h += '<div class="tete"><div class="stats deux">' + ui.kpi('Total dépensé · ' + cur(), U.money(tot), '', 't') + ui.kpi('Pour les voyages · ' + cur(), U.money(voy), '', 'm') +
+      ui.kpi('Hors voyage · ' + cur(), U.money(hors), '', 'h') + ui.kpi('Sans reçu', noN + ' saisie' + (noN > 1 ? 's' : ''), noN ? '#FCA5A5' : '#86EFAC', 'r') + '</div></div>';
     ctx.on('stat', function (a) {
-      var k = a.getAttribute('data-arg'), m = l.filter(function (e) { return k === 't' || (k === 'v' && C.toCheck(e)) || (k === 'c' && dbl(e.liters) > 0) || (k === 'r' && e.hasPhoto !== true); });
+      var k = a.getAttribute('data-arg'), m = l.filter(function (e) { return k === 't' || (k === 'v' && C.toCheck(e)) || (k === 'm' && str(e.tripId) !== '') || (k === 'h' && str(e.tripId) === '') || (k === 'r' && e.hasPhoto !== true); });
       var L = m.map(function (e) {
-        return [U.date(whenOf(e)) + ' · ' + str(e.category) + (str(e.byName) !== '' ? ' · ' + str(e.byName) : '') + (k === 'c' ? ' · ' + C.fmtLiters(dbl(e.liters)) + ' L · ' + priceText(e) + ' / L' : ''), cash(num(e.amount)), RED, 'expense/' + str(e.id)];
+        return [U.date(whenOf(e)) + ' · ' + str(e.category) + (str(e.byName) !== '' ? ' · ' + str(e.byName) : '') + '', cash(num(e.amount)), RED, 'expense/' + str(e.id)];
       });
       if (k === 't') ui.detail('Total dépensé', cash(tot), RED, L, 'Chaque dépense de la période choisie.');
       else if (k === 'v') ui.detail('À vérifier', cash(chk), chkN ? ORANGE : GREEN, L, 'Les dépenses que personne n\'a encore validées.');
-      else if (k === 'c') ui.detail('Carburant', cash(fuel), BLUE, L, lit > 0 ? C.fmtLiters(lit) + ' L · ' + C.fmtPrice(fuel / lit) + ' ' + cur() + ' le litre en moyenne' : '');
+      else if (k === 'm') ui.detail('Pour les voyages', cash(voy), RED, L, 'Les dépenses faites pendant un voyage : carburant, péage, repas…');
+      else if (k === 'h') ui.detail('Hors voyage', cash(hors), RED, L, 'Les dépenses sans voyage : entretien, dépannage, frais généraux…');
       else ui.detail('Sans reçu', cash(noR), noN ? RED : GREEN, L, 'Les dépenses sans photo de reçu.');
     });
     h += '<p class="small muted filtre-t">Période</p>' + ui.chips(["Aujourd'hui", '7 jours', 'Ce mois', 'Tout'], actPeriod, 'actPeriod');
