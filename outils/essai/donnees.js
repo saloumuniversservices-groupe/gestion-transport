@@ -85,6 +85,15 @@
       m1: mv('transfert', 100000, 'a1', now - 5 * D, 'Dépôt à la banque', { to: 'a3' }), m2: mv('apport', 50000, 'a1', now - 4 * D, 'Argent mis par le PDG'), m3: mv('retrait', 20000, 'a2', now - 3 * D, 'Pris par le PDG'),
       m4: mv('ecart', -2000, 'a1', now - 1 * D, 'Monnaie perdue'), m5: mv('apport', 70000, 'a4', now - 2 * D, 'Erreur', { cancelled: true, cancelledAt: now - 1 * D, cancelledBy: 'Mamadou Sarr (PDG)', cancelReason: 'Saisi deux fois' }),
       r_expenses_e1: mv('range', 0, 'a1', now - 1 * H, '', { ref: 'expenses_e1', was: '' }) };
+    /* Paiements des clients qui attendent, et un versement Wave en partie avec ses frais (v44) */
+    if (window.FAUX_VERSE) {
+      var pay = function (cl, nom, amount, method, at) { return { clientId: cl, clientName: nom, tripId: '', amount: amount, method: method, note: '', date: at, createdAt: at, byName: 'Mamadou Sarr', updatedAt: now }; };
+      F[C + 'payments'].q1 = pay('k1', 'Ciments du Sahel', 150000, 'Espèces', now - 3 * D); F[C + 'payments'].q2 = pay('k2', 'SENICO', 250000, 'Chèque', now - 1 * D); F[C + 'payments'].q3 = pay('k3', 'Lagos Cement Ltd', 70000, 'Orange Money', now - 1 * D - H);
+      F[C + 'payments'].q4 = pay('k1', 'Ciments du Sahel', 90000, 'Wave', now - 2 * H);
+      F[C + 'cashMoves'].w1 = mv('transfert', 60000, 'cli:Wave', now - 1 * D, 'Bordereau 77', { to: 'a3', parts: [{ p: 'p1', a: 60000 }], fee: 600, feeExp: 'xf1', hasPhoto: true });
+      F[C + 'expenses'].xf1 = { category: 'Autre', amount: 600, note: 'Frais de versement : Wave → CBAO', date: now - 1 * D, tripId: '', truckId: '', account: 'a3', byUid: 'u1', byName: 'Mamadou Sarr', byRole: 'patron', verified: true, createdAt: now - 1 * D, updatedAt: now };
+      F[C + 'receipts'] = F[C + 'receipts'] || {}; F[C + 'receipts'].w1 = { img: window.FAUX_IMG || '', byUid: 'u1', createdAt: now };
+    }
   }
   /* Frais du chauffeur (v33) : repas et primes de deux chauffeurs, et un frais sans chauffeur */
   if (window.FAUX_FRAIS) {

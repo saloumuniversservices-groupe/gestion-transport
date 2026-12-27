@@ -319,6 +319,7 @@
 
   /* ---------- Paiements ---------- */
   function cancelPayment(p) {
+    if (G.cpt.versedStop(p)) return;   /* déjà versé à la banque : le versement s'annule d'abord */
     ui.askReason('Annuler ce paiement ?', cash(num(p.amount)) + ' · ' + str(p.method), function (reason) {
       G.update('payments', str(p.id), G.cancelFields(reason, ''), 'Annulation refusée');
       G.audit('Paiement annulé', cash(num(p.amount)) + ' · motif : ' + reason);
@@ -333,11 +334,11 @@
     var cid = clientId || '', suggested = t ? Math.max(0, num(t.price) - C.paidForTrip(tid)) : 0, date0 = p ? num(p.date) : Date.now(), overOk = false;
     var methods = C.payMethods(), m0 = p ? str(p.method) : methods[0];
     if (methods.indexOf(m0) < 0) methods = methods.concat([m0]);
-    var h = ui.moneyField('Montant reçu (' + cur() + ')', 'amount', p ? num(p.amount) : suggested, C.exMoney(400000)) + ui.select('Mode de paiement', 'method', methods.map(function (x) { return [x, x]; }), m0) + G.cpt.field('account', 'method') +
+    var h = ui.moneyField('Montant reçu (' + cur() + ')', 'amount', p ? num(p.amount) : suggested, C.exMoney(400000)) + ui.select('Mode de paiement', 'method', methods.map(function (x) { return [x, x]; }), m0) + G.cpt.field('account', 'method', 1) +
       /* Plusieurs moyens pour le même encaissement, comme « Plusieurs moyens » de Gestion SU : un paiement est enregistré par moyen (v21) */
       (isNew ? '<button type="button" class="link" data-plus>+ Un autre moyen de paiement</button><div data-more hidden>' +
-        ui.moneyField('2e montant (' + cur() + ')', 'amount2', 0, '') + ui.select('2e moyen', 'method2', methods.map(function (x) { return [x, x]; }), methods[Math.min(1, methods.length - 1)]) + G.cpt.field('account2', 'method2') +
-        ui.moneyField('3e montant (' + cur() + ')', 'amount3', 0, '') + ui.select('3e moyen', 'method3', methods.map(function (x) { return [x, x]; }), methods[Math.min(2, methods.length - 1)]) + G.cpt.field('account3', 'method3') +
+        ui.moneyField('2e montant (' + cur() + ')', 'amount2', 0, '') + ui.select('2e moyen', 'method2', methods.map(function (x) { return [x, x]; }), methods[Math.min(1, methods.length - 1)]) + G.cpt.field('account2', 'method2', 1) +
+        ui.moneyField('3e montant (' + cur() + ')', 'amount3', 0, '') + ui.select('3e moyen', 'method3', methods.map(function (x) { return [x, x]; }), methods[Math.min(2, methods.length - 1)]) + G.cpt.field('account3', 'method3', 1) +
         '<p class="small muted" data-tot></p></div>' : '') +
       ui.field('Référence de la transaction ou note (facultatif)', 'note', p ? str(p.note) : '', C.ex(C.X.REF)) + ui.field('Date', 'date', G.dayValue(date0), '', { type: 'date' }) +
       (isNew || !canCancelPayment(p) ? '' : '<button type="button" class="btn rougep full sous" data-extra>Annuler ce paiement</button>');
@@ -355,6 +356,7 @@
         ui.alert('Montant trop élevé', (rem <= 0 ? "Ce client n'a plus rien à payer." : 'Il reste seulement ' + cash(rem) + ' à payer.') + "\n\nVérifiez le montant. Pour l'enregistrer quand même, touchez encore « Enregistrer ».");
         return false;
       }
+      if (!isNew && G.cpt.versedStop(p, a, method)) return false;
       var m = p ? copyOf(p) : {}, cl = find(S.clients, cid);
       m.amount = a1; m.method = method; if (parts[0][2]) m.account = parts[0][2]; else delete m.account; m.note = sh.val('note'); m.date = date; m.tripId = tid || ''; m.clientId = cid;
       m.clientName = cl ? str(cl.name) : t ? str(t.client) : '';

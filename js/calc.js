@@ -432,6 +432,7 @@
     if (!en.length) l = l.concat(C.payCatalog(G.country()));
     else en.forEach(function (h) { if (l.indexOf(h[0]) < 0) l.push(h[0]); });
     if (l.indexOf('Virement bancaire') < 0) l.push('Virement bancaire');
+    if (l.indexOf('Chèque') < 0) l.push('Chèque');   /* v44 : un client peut payer par chèque */
     return l;
   };
 

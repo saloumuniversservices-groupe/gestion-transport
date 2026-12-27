@@ -712,3 +712,36 @@ details.dt-g > summary .dt-ft { color: var(--ink); }
 @media (hover: hover) { .cal-g button:hover:not(.on) { background: #DBEAFE; } }
 #impression { display: none; }
 @media print { body > #impression { display: block; } body:has(> #impression) > :not(#impression) { display: none !important; } #impression img { display: block; width: 100%; page-break-after: always; break-after: page; } #impression img:last-child { page-break-after: auto; break-after: auto; } @page { margin: 0; } }
+
+/* « Paiements des clients », le compte de départ, et les versements (v44) */
+.cpt-b { padding-bottom: 16px; }
+.cpt-t { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0 0 12px; text-align: start; font: inherit; color: inherit; }
+.cpt-t .grow { min-width: 0; }
+.cpt-t .grow b { display: block; font-size: 16px; color: #13213F; }
+.cpt-t .grow small { display: block; font-size: 13px; color: #4B5563; }
+.cpt-n { font-size: 19px; white-space: nowrap; }
+#content .cpt-b .tuiles { margin: 0; }
+.vers-l { border: 1px solid #CBD5E1; border-radius: 12px; overflow: hidden; background: #fff; }
+.vers { padding: 10px 12px; margin: 0; border-top: 1px solid #E5E7EB; cursor: pointer; }
+.vers:first-child { border-top: 0; }
+.vers[hidden] { display: none; }
+.vers .grow { min-width: 0; }
+.vers .grow b { display: block; }
+.vers .grow small { display: block; font-size: 13px; color: #4B5563; }
+.vers > b { white-space: nowrap; }
+.vers-l + *, [data-vq] { margin-bottom: 8px; }
+.apercu { background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 12px; padding: 4px 12px; margin: 4px 0 14px; }
+.apercu[hidden] { display: none; }
+.apercu .kv:last-child { border-bottom: 0; }
+.trace { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid #E5E7EB; }
+.trace b { display: block; }
+.trace small { display: block; font-size: 13px; color: #4B5563; }
+.trace .link { padding: 4px 0; }
+.vers .grow { flex: 1; }
+@media (max-width: 699px) {
+  .cpt-b .tuile { padding-left: 10px; padding-right: 8px; gap: 8px; }
+  .cpt-b .tuile .badge { width: 30px !important; height: 30px !important; }
+  .cpt-b .tuile .badge svg { width: 17px; height: 17px; }
+  .cpt-b .tuiles.cpt .tuile b { font-size: 16px; white-space: nowrap; }
+}
+.cpt-t .grow { flex: 1; }

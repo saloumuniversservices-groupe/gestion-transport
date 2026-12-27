@@ -515,7 +515,8 @@
 
   /* Annuler un voyage : ses dépenses et ses paiements sont annulés avec lui (cancelTrip) */
   function cancelTrip(t) {
-    var tid = str(t.id);
+    var tid = str(t.id), done = S.payments.filter(function (p) { return str(p.tripId) === tid; });
+    for (var q = 0; q < done.length; q++) if (G.cpt.versedStop(done[q])) return;   /* un de ses paiements est déjà versé à la banque */
     ui.askReason('Annuler ce voyage ?', C.route(t) + ' : ses dépenses et paiements seront annulés avec lui. Le suivi GPS et les preuves restent consultables.', function (reason) {
       var b = G.batch(), tu = G.cancelFields(reason, tid);
       tu.statusBefore = str(t.status); tu.status = 'annule';
@@ -570,7 +571,7 @@
     h += ui.select('Chauffeur', 'driver', [['', 'Choisir un chauffeur']].concat(drivers.map(function (x) { return [str(x.id), str(x.name)]; })), t ? str(t.driverId) : '');
     h += '<div data-box="load"></div>';
     h += ui.moneyField('Prix du transport (' + cur() + ')', 'price', t ? num(t.price) : 0, C.exMoney(850000));
-    if (isNew) h += '<div data-box="dep">' + ui.moneyField('Acompte versé par le client (' + cur() + ')', 'deposit', 0, '0') + '</div>' + ui.select("Mode de paiement de l'acompte", 'depMethod', pm.map(function (m) { return [m, m]; }), pm[0]) + G.cpt.field('depAcc', 'depMethod');
+    if (isNew) h += '<div data-box="dep">' + ui.moneyField('Acompte versé par le client (' + cur() + ')', 'deposit', 0, '0') + '</div>' + ui.select("Mode de paiement de l'acompte", 'depMethod', pm.map(function (m) { return [m, m]; }), pm[0]) + G.cpt.field('depAcc', 'depMethod', 1);
     h += ui.moneyField('Frais de voyage remis au chauffeur (' + cur() + ')', 'advance', t ? num(t.advance) : 0, '0');
     if (G.cpt.on()) h += '<div data-box="advAcc" hidden>' + G.cpt.spend('advAcc', t ? G.cpt.advAcc(t) : '', 'Ces frais sortent de quel compte') + '</div>';
     h += ui.moneyField('Carburant autorisé pour ce voyage (litres, facultatif)', 'fuelAl', t ? num(t.fuelAllowedL) : 0, 'Ex. 150');
