@@ -10,6 +10,9 @@
   var RUNS = /[+-]?\d(?:[\d\u00a0\u202f ,.:\/]*\d)?|[()\[\]\u00ab\u00bb"\u201c\u201d;,?!\u2026\/+=\u2022\u2192\u203a\u2039\u22ee\u2630\u2713%*]+/g;
   var TIDY = / ([:;?!])(?=\s|$)/g;
   var I = { CODES: CODES, NAMES: NAMES, lang: 'fr' };
+  /* Petits changements de nom en français aussi : la fiche garde l'ancien mot (le même que l'application), l'écran et les PDF montrent le nouveau (v23) */
+  var FR = { 'Police / route': 'Amendes et contrôles routiers' };
+  function frFix(s) { s = String(s); for (var k in FR) if (s.indexOf(k) >= 0) s = s.split(k).join(FR[k]); return s; }
   var dict = null, memo = {}, produced = {}, others = {}, otherMemo = {}, nMemo = 0, VER = '';
 
   function known(l) { return CODES.indexOf(l) >= 0; }
@@ -82,6 +85,7 @@
   I.t = function (s) {
     if (s == null || s === '' || !dict) return s;
     s = String(s);
+    if (I.lang === 'fr') return frFix(s);
     if (produced[s]) return s;
     if (has(memo, s)) return memo[s];
     var r = tidy(whole(s, dict), I.lang);
@@ -91,7 +95,9 @@
   };
   /* Traduit vers une langue précise (factures et messages d'un client) ; le dictionnaire doit être chargé (I.need). */
   I.tr = function (s, l) {
-    if (s == null || s === '' || !l || l === 'fr' || !known(l)) return s;
+    if (s == null || s === '' || !l) return s;
+    if (l === 'fr') return frFix(s);
+    if (!known(l)) return s;
     if (l === I.lang) return I.t(s);
     var d = others[l]; if (!d) return s;
     var mm = otherMemo[l] || (otherMemo[l] = {});
@@ -127,8 +133,8 @@
   };
   function load(l) {
     memo = {}; produced = {}; nMemo = 0;
-    if (l === 'fr') { I.lang = 'fr'; dict = null; applyDir(); return Promise.resolve(); }
-    return fetchDict(l).then(function (d) { I.lang = l; dict = d; applyDir(); }, function () { I.lang = 'fr'; dict = null; applyDir(); });
+    if (l === 'fr') { I.lang = 'fr'; dict = FR; applyDir(); return Promise.resolve(); }
+    return fetchDict(l).then(function (d) { I.lang = l; dict = d; applyDir(); }, function () { I.lang = 'fr'; dict = FR; applyDir(); });
   }
   I.init = function (ver) {
     VER = ver || '';
