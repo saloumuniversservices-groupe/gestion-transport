@@ -25,6 +25,21 @@
       case 'Prime chauffeur': return '#16A34A'; case 'Chargement': return '#A16207'; case 'Dépannage': return '#BE123C'; default: return '#6B7280';
     }
   };
+  /* Les familles de dépenses (v32) : les catégories qui vont ensemble ont une seule case sur la page Dépenses.
+     La fiche d'une dépense garde sa catégorie (la même que l'application) : seule la page les regroupe. */
+  C.FAMS = [
+    { k: 'carb', n: 'Carburant', cats: [FUEL], icon: 'fuel', col: '#2563EB' },
+    { k: 'ent', n: 'Entretien et réparation', cats: [OIL, 'Pneus', 'Réparation', 'Dépannage'], icon: 'wrench', col: '#DC2626' },
+    { k: 'route', n: 'Frais de route', cats: ['Péage', 'Police / route'], icon: 'toll', col: '#0891B2' },
+    { k: 'chauf', n: 'Frais du chauffeur', cats: ['Repas / hébergement', 'Prime chauffeur'], icon: 'food', col: '#EA580C' },
+    { k: 'charg', n: 'Chargement', cats: ['Chargement'], icon: 'box', col: '#A16207' },
+    { k: 'autre', n: 'Autre', cats: ['Autre'], icon: 'receipt', col: '#6B7280' }
+  ];
+  C.famOf = function (cat) {
+    cat = cat === 'Entretien' ? 'Réparation' : (cat || '');
+    for (var i = 0; i < C.FAMS.length; i++) if (C.FAMS[i].cats.indexOf(cat) >= 0) return C.FAMS[i];
+    return C.FAMS[C.FAMS.length - 1];
+  };
   C.needsKm = function (cat) { return cat === FUEL || cat === OIL; };
 
   function inR(v, s, e) { return v >= s && v < e; }

@@ -553,3 +553,11 @@ details.pret .prog { display: block; }
 .tuile.vide { background: #F8FAFC; border-style: dashed; }
 .tuile.vide b { color: #94A3B8; }
 .tuile.vide::before { background: #CBD5E1; }
+/* Familles de dépenses (v32) : les catégories de la famille sous son nom, et le détail rangé par catégorie */
+.tuile .fam-c { display: block; margin: 2px 0; font-style: normal; font-size: 11.5px; line-height: 1.35; color: var(--grey); }
+.dt-fam { margin-top: 12px; }
+.dt-fh { display: flex; align-items: center; gap: 10px; padding: 4px 2px 8px; }
+.dt-fh .grow { flex: 1; min-width: 0; }
+.dt-fh .grow b { display: block; font-size: 15px; }
+.dt-fh .grow small { display: block; font-size: 12px; color: var(--grey); }
+.dt-fh .dt-ft { flex: none; font-size: 15px; color: #94A3B8; }

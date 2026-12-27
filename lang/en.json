@@ -2279,5 +2279,8 @@
  "Les dépenses faites pendant un voyage : carburant, péage, repas…": "Expenses made during a trip: fuel, tolls, meals…",
  "Les dépenses sans voyage : entretien, dépannage, frais généraux…": "Expenses with no trip: maintenance, breakdown service, overheads…",
  "Aucune dépense": "No expense",
- "+ Ajouter ›": "+ Add ›"
+ "+ Ajouter ›": "+ Add ›",
+ "Entretien et réparation": "Maintenance and repairs",
+ "Frais de route": "Road costs",
+ "Frais du chauffeur": "Driver costs"
 }

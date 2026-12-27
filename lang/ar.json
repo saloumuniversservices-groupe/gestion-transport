@@ -2279,5 +2279,8 @@
  "Les dépenses faites pendant un voyage : carburant, péage, repas…": "المصروفات أثناء الرحلة: وقود، رسوم الطريق، وجبات…",
  "Les dépenses sans voyage : entretien, dépannage, frais généraux…": "المصروفات بدون رحلة: صيانة، خدمة الأعطال، مصاريف عامة…",
  "Aucune dépense": "لا مصروف",
- "+ Ajouter ›": "+ إضافة ›"
+ "+ Ajouter ›": "+ إضافة ›",
+ "Entretien et réparation": "الصيانة والإصلاح",
+ "Frais de route": "مصاريف الطريق",
+ "Frais du chauffeur": "مصاريف السائق"
 }
