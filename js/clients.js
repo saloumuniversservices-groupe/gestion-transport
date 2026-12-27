@@ -35,9 +35,9 @@
   }
   G.invRow = invRow;
   /* ---------- Clients : Liste, Créances, Factures ---------- */
-  var invPeriod = 4, invStatus = 0;   /* la page s'ouvre sur « Tout » : sur « Semaine » elle paraissait vide (v19) */
+  var invShown = [], invPeriod = 4, invStatus = 0;   /* la page s'ouvre sur « Tout » : sur « Semaine » elle paraissait vide (v19) */
   function invoicesBody(q) {
-    var h = ui.chips(["Aujourd'hui", 'Semaine', 'Mois', 'Année', 'Tout'], invPeriod, 'invPeriod') + ui.chips(['Toutes', 'Payées', 'Partielles', 'Impayées'], invStatus, 'invStatus');
+    var h = ui.filters([['Période', ui.chips(["Aujourd'hui", 'Semaine', 'Mois', 'Année', 'Tout'], invPeriod, 'invPeriod')], ['État', ui.chips(['Toutes', 'Payées', 'Partielles', 'Impayées'], invStatus, 'invStatus')]]);
     var from = invPeriod === 4 ? 0 : periodStart(invPeriod), l = [], billed = 0, cashed = 0, rows = [];
     S.trips.forEach(function (t) {
       if (str(t.invoiceNo) === '' || D.invoiceDate(t) < from) return;
@@ -46,8 +46,9 @@
       l.push(t); billed += price; cashed += paid;
     });
     l.sort(function (a, b) { return str(a.invoiceNo) < str(b.invoiceNo) ? 1 : str(a.invoiceNo) > str(b.invoiceNo) ? -1 : 0; });
-    h += '<div class="card">' + ui.kv(l.length + ' facture' + (l.length > 1 ? 's' : '') + ' · facturé', cash(billed), { bold: true }) + ui.kv('Encaissé', cash(cashed), { color: GREEN }) +
-      ui.kv('Reste à encaisser', cash(billed - cashed), { color: billed - cashed > 0 ? RED : GREEN, bold: true }) + '</div>';
+    /* Les trois cases en haut, comme les autres pages (v41 ; avant : trois lignes sous les filtres). Elles suivent la période et l'état choisis. */
+    invShown = l;
+    var top = ui.band([['Facturé · ' + cur(), U.money(billed), '', 'f'], ['Encaissé · ' + cur(), U.money(cashed), '#86EFAC', 'e'], ['Reste à encaisser · ' + cur(), U.money(billed - cashed), billed - cashed > 0 ? '#FCA5A5' : '#86EFAC', 'r']]);
     l.forEach(function (t) {
       var price = num(t.price), paid = C.paidForTrip(str(t.id));
       if (!U.found(q, str(t.invoiceNo) + ' ' + str(t.client) + ' ' + C.route(t) + ' ' + U.date(D.invoiceDate(t)))) return;
@@ -57,18 +58,26 @@
       D.avoirsOf(t).forEach(function (a) {
         var ia = num(a.invoiceAt) > 0 ? num(a.invoiceAt) : num(a.at);
         if (ia < from || !U.found(q, str(a.invoiceNo) + ' ' + str(a.avoirNo) + ' ' + str(t.client) + ' ' + C.route(t))) return;
-        rows.push('<button type="button" class="item annule" data-go="trip/' + esc(str(t.id)) + '"><span class="grow"><b class="barree">' + esc(str(a.invoiceNo) + ' · ' + U.money(num(a.amount))) + '</b><span class="neg">' +
-          esc("Annulée par l'avoir " + str(a.avoirNo) + ' le ' + U.date(num(a.at)) + ' · ' + str(a.reason)) + '</span></span></button>');
+        rows.push('<button type="button" class="item annule" data-go="trip/' + esc(str(t.id)) + '">' + ui.badge('receipt', RED, ui.tint(RED, 0.88), 36) + '<span class="grow"><b class="barree">' + esc(str(a.invoiceNo)) + '</b><span class="neg">' +
+          esc("Annulée par l'avoir " + str(a.avoirNo) + ' le ' + U.date(num(a.at)) + ' · ' + str(a.reason)) + '</span></span><span class="val barree">' + esc(U.money(num(a.amount))) + '</span>' + ui.pill('Annulée', '#FEE2E2', RED) + IC('chevron', 18, 'chev') + '</button>');
       });
     });
-    return h + '<div class="card">' + (rows.length ? '<div class="list plat">' + rows.join('') + '</div>'
-      : '<p class="muted">' + (q.trim() === '' ? 'Aucune facture pour ces filtres. Une facture se valide depuis un voyage, avec « Valider la facture ».' : 'Aucune facture ne correspond à la recherche.') + '</p>') + '</div>';
+    return { top: top, body: h + (rows.length ? ui.box(rows, ui.th('Date et numéro', 'Client et trajet', { badge: 36, val: 'Montant', pill: 'État' }))
+      : '<div class="card"><p class="muted">' + (q.trim() === '' ? 'Aucune facture pour ces filtres. Une facture se valide depuis un voyage, avec « Valider la facture ».' : 'Aucune facture ne correspond à la recherche.') + '</p></div>') };
   }
 
   /* L'onglet « Factures », montré aussi dans la Comptabilité (renderInvoices) */
   G.invoicesArea = function (ctx) {
     ctx.on('invPeriod', function (a) { invPeriod = +a.getAttribute('data-arg'); ui.areaRefresh('inv'); });
     ctx.on('invStatus', function (a) { invStatus = +a.getAttribute('data-arg'); ui.areaRefresh('inv'); });
+    ctx.on('stat', function (a) {
+      var k = a.getAttribute('data-arg'), s = 0, L = [];
+      invShown.forEach(function (t) {
+        var price = num(t.price), paid = Math.min(price, C.paidForTrip(str(t.id))), v = k === 'f' ? price : k === 'e' ? paid : price - paid;
+        s += v; if (v > 0) L.push([U.date(D.invoiceDate(t)) + ' · ' + str(t.invoiceNo) + ' · ' + C.route(t), cash(v), k === 'r' ? RED : k === 'e' ? GREEN : '', 'invoice/' + str(t.id), str(t.client) !== '' ? str(t.client) : 'Sans client', v]);
+      });
+      ui.detail(k === 'f' ? 'Facturé' : k === 'e' ? 'Encaissé' : 'Reste à encaisser', cash(s), k === 'e' || s === 0 ? GREEN : k === 'r' ? RED : '', L, k === 'f' ? 'Le montant de chaque facture de la liste.' : k === 'e' ? 'Ce qui est déjà payé sur chaque facture de la liste.' : 'Ce qui reste à payer sur chaque facture de la liste.');
+    });
     return ui.searchArea('inv', 'Chercher une facture (numéro, client, ville)', invoicesBody);
   };
 
@@ -88,7 +97,7 @@
     ctx.on('attach', function (a) { var t = find(S.trips, a.getAttribute('data-arg')); if (t) attachClient(t); });
     ctx.on('invPeriod', function (a) { invPeriod = +a.getAttribute('data-arg'); ui.areaRefresh('inv'); });
     ctx.on('invStatus', function (a) { invStatus = +a.getAttribute('data-arg'); ui.areaRefresh('inv'); });
-    var h = ui.tabs(['Liste', 'Créances'], tab, 'clients');
+    var h = ui.tabs(['Liste des clients', 'Créances'], tab, 'clients'), sans = '';
     var orphan = C.unlinkedTrips();
     if (orphan.length && tab === 1) {
       var sum = 0, oc = '';
@@ -99,10 +108,10 @@
         oc += '<div class="item"><button type="button" class="grow nu" data-go="trip/' + esc(str(t.id)) + '"><b>' + esc(C.route(t)) + '</b><span class="neg fort">' + esc(U.date(num(t.departAt)) + ' · reste ' + U.money(rest)) + '</span></button>' +
           (C.canEditTrip(t) ? ui.link('Rattacher', 'attach', str(t.id)) : '') + '</div>';
       });
-      h += ui.section('Voyages sans client', 'warning', ORANGE, oc + '</div>');
+      sans = ui.section('Voyages sans client', 'warning', ORANGE, oc + '</div>');   /* montré après la liste des clients qui doivent */
     }
-    if (orphan.length && tab === 0) h += '<div class="card orange"><button type="button" class="link fort" style="color:' + ORANGE + '" data-go="clients/1">' + esc(orphan.length + " voyage(s) sans client · voir l'onglet Créances") + '</button></div>';
-    if (!S.clients.length) return h + '<div class="card"><p class="muted">Ajoutez vos clients pour suivre ce qu\'ils vous doivent et leur envoyer des factures.</p></div>';
+    if (orphan.length && tab === 0) h += ui.notice('warning', orphan.length + (orphan.length > 1 ? ' voyages sans client' : ' voyage sans client'), 'Voir', 'data-go="clients/1"');
+    if (!S.clients.length) return h + sans + '<div class="card"><p class="muted">Ajoutez vos clients pour suivre ce qu\'ils vous doivent et leur envoyer des factures.</p></div>';
     var l = S.clients.slice(), bals = {};
     l.forEach(function (c) { bals[str(c.id)] = C.clientBalance(str(c.id)); });
     if (tab === 0) l.sort(function (a, b) { return str(a.name).localeCompare(str(b.name), undefined, { sensitivity: 'base' }); });
@@ -111,7 +120,7 @@
     if (tab === 0) {
       var tf = 0, tp = 0, trr = 0;
       l.forEach(function (c) { var b = bals[str(c.id)]; tf += b[0]; tp += b[1]; trr += Math.max(0, b[2]); });
-      h += '<div class="tete"><div class="stats">' + ui.stat('Facturé · ' + cur(), U.money(tf), '', 'f') + ui.stat('Payé · ' + cur(), U.money(tp), '#86EFAC', 'p') + ui.stat('Reste · ' + cur(), U.money(trr), trr > 0 ? '#FCA5A5' : '#86EFAC', 'r') + '</div></div>';
+      h += ui.band([['Facturé · ' + cur(), U.money(tf), '', 'f'], ['Payé · ' + cur(), U.money(tp), '#86EFAC', 'p'], ['Reste · ' + cur(), U.money(trr), trr > 0 ? '#FCA5A5' : '#86EFAC', 'r']]);
       /* Chaque case se touche et montre son détail, client par client (v26) */
       ctx.on('stat', function (a) {
         /* Comme toutes les fenêtres de détail (v37) : une ligne par client (son nom et son total) ; touchée, elle montre ses voyages ou ses paiements */
@@ -141,7 +150,19 @@
       });
     }
     if (tab === 1) {
-      var due = C.receivables(); h += '<div class="card">' + ui.kv('Total à encaisser', cash(due), { color: due > 0 ? RED : GREEN, bold: true }) + '</div>';
+      /* Les mêmes cases qu'ailleurs (v41) : tout ce qui est à encaisser, ce que doivent les clients, et les voyages sans client */
+      var due = C.receivables(), dl = l.filter(function (c) { return bals[str(c.id)][2] > 0; }), ds = 0, os = 0;
+      dl.forEach(function (c) { ds += bals[str(c.id)][2]; });
+      orphan.forEach(function (t) { os += num(t.price) - C.paidForTrip(str(t.id)); });
+      var LC = dl.map(function (c) { return [str(c.name), cash(bals[str(c.id)][2]), RED, 'client/' + str(c.id)]; });
+      var LO = orphan.map(function (t) { return [U.date(num(t.departAt)) + ' · ' + C.route(t), cash(num(t.price) - C.paidForTrip(str(t.id))), RED, 'trip/' + str(t.id)]; });
+      h += ui.band([['Total à encaisser · ' + cur(), U.money(due), due > 0 ? '#FCA5A5' : '#86EFAC', 't'], ['Clients qui doivent', String(dl.length), '', 'c'], ['Voyages sans client · ' + cur(), U.money(os), os > 0 ? '#FCD34D' : '#86EFAC', 'o']]);
+      ctx.on('stat', function (a) {
+        var k = a.getAttribute('data-arg');
+        if (k === 't') ui.detail('Total à encaisser', cash(due), due > 0 ? RED : GREEN, LC.concat(LO), 'Ce que chaque client doit encore, et les voyages sans client.');
+        else if (k === 'c') ui.detail('Clients qui doivent', cash(ds), ds > 0 ? RED : GREEN, LC, 'Ce que chaque client doit encore.');
+        else ui.detail('Voyages sans client', cash(os), os > 0 ? RED : GREEN, LO, 'Rattachez ces voyages à un client, en bas de cette page.');
+      });
       if (due > 0) h += '<button type="button" class="btn full orange sous" data-act="remindAll">Relancer tous les clients qui doivent</button>';
     }
     var rows = [];
@@ -162,9 +183,9 @@
         (late >= 0 ? '<span class="neg fort">' + esc('Doit depuis ' + late + ' jour(s)') + '</span>' : '') + '</span>' +
         (bal[2] > 0 ? ui.pill('Doit ' + U.money(bal[2]), RED_BG, '#991B1B') : ui.pill('À jour', GREEN_BG, DGREEN)) + IC('chevron', 18, 'chev') + '</button>');
     });
-    if (rows.length) h += ui.search('Chercher un client (nom, téléphone)', rows.length) + '<div class="card"><div class="list plat">' + rows.join('') + '</div></div>';
+    if (rows.length) h += ui.search('Chercher un client (nom, téléphone)', rows.length) + ui.box(rows, ui.th('Client', 'Voyages, téléphone et dernier paiement', { badge: 36, pill: 'État' }));
     if (tab === 1 && !rows.length && !orphan.length) h += '<div class="card"><p class="note fort pos">Aucune créance : tous les clients sont à jour.</p></div>';
-    return h;
+    return h + sans;
   };
 
   /* ---------- La fiche d'un client ---------- */

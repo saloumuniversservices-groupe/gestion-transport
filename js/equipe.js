@@ -71,8 +71,8 @@
     ctx.on('codeCancel', function (a) { var i = find(S.invites, a.getAttribute('data-arg')); if (i) G.cancelCode(i); });
     ctx.on('codeShow', function (a) { var i = find(S.invites, a.getAttribute('data-arg')); if (i) G.showCodeDialog(str(i.id), str(i.role), find(S.drivers, str(i.driverId)), num(i.expiresAt) - num(i.createdAt)); });
     if (owner) {
-      h += '<div class="row2"><button type="button" class="btn" data-act="invMgr">+ Gestionnaire</button><button type="button" class="btn ghost" data-act="invDrv">+ Chauffeur</button></div>' +
-        ui.link('+ Observateur (voit tout, ne modifie rien)', 'invObs');
+      h += '<div class="row3"><button type="button" class="btn" data-act="invMgr">+ Gestionnaire</button><button type="button" class="btn ghost" data-act="invDrv">+ Chauffeur</button><button type="button" class="btn ghost" data-act="invObs">+ Observateur</button></div>' +
+        '<p class="small muted">Un observateur voit tout, mais ne modifie rien.</p>';
     } else if (S.role === 'gestionnaire') {
       h += ui.section('Mes tâches', 'check', GREEN, '<p class="fort">' + esc(G.permSummary(S.myMember.perms)) + '</p><p class="small muted">Fixées par le PDG.</p>');
     }
@@ -83,8 +83,7 @@
           ui.badge(rev ? 'lock' : 'person', rev ? RED : BLUE, rev ? RED_BG : BLUE_BG, 36) + '<span class="grow"><b><span data-notr>' + esc(str(m.name)) + '</span>' + (me ? ' (vous)' : '') + '</b><span>' + esc(G.roleLabel(str(m.role))) +
           ' · <span data-notr>' + esc(dash(str(m.contact))) + '</span></span></span>' + (rev ? ui.pill('Retiré', RED_BG, DRED) : ui.pill('Actif', GREEN_BG, DGREEN)) + (act ? IC('chevron', 18, 'chev') : '') + '</button>';
       });
-      h += ui.search('Chercher une personne (nom, rôle, téléphone)', rows.length) + ui.section('Votre équipe', 'person', BLUE,
-        rows.length ? '<div class="list plat">' + rows.join('') + '</div>' : '<p class="small muted">La liste se remplit quand chacun ouvre la nouvelle version de l\'application.</p>');
+      h += ui.search('Chercher une personne (nom, rôle, téléphone)', rows.length) + (rows.length ? ui.box(rows, ui.th('Votre équipe', 'Rôle et contact', { badge: 36, pill: 'Accès' })) : '<div class="card"><p class="small muted">La liste se remplit quand chacun ouvre la nouvelle version de l\'application.</p></div>');
       var pend = S.invites.filter(function (i) { return i.used !== true && num(i.expiresAt) > Date.now(); });
       if (pend.length) h += ui.section("Codes d'accès en attente", 'key', ORANGE, '<div class="list plat">' + pend.map(function (i) {
         return '<div class="item"><button type="button" class="grow nu" data-act="codeShow" data-arg="' + esc(str(i.id)) + '"><b><span data-notr>' + esc(G.fmtCode(str(i.id))) + '</span> · ' + esc(G.roleLabel(str(i.role))) + '</b><span>' +
@@ -118,7 +117,7 @@
     if (!G.is.owner() && !G.is.viewer()) return '<div class="card"><p class="muted">L\'historique des actions est réservé au PDG.</p></div>';
     ctx.on('auditDays', function (a) { var i = +a.getAttribute('data-arg'); auditDays = i === 0 ? 7 : i === 1 ? 30 : 0; G.refresh(); });
     loadAudit();
-    var h = ui.chips(['7 jours', '30 jours', 'Tout (300 dernières)'], auditDays === 7 ? 0 : auditDays === 30 ? 1 : 2, 'auditDays');
+    var h = ui.filters([['Période', ui.chips(['7 jours', '30 jours', 'Tout (300 dernières)'], auditDays === 7 ? 0 : auditDays === 30 ? 1 : 2, 'auditDays')]]);
     if (!auditList) return h + '<div class="card"><p class="muted">Chargement…</p></div>';
     var since = auditDays === 0 ? 0 : Date.now() - auditDays * U.DAY, lastDay = '', n = 0, rows = '';
     auditList.forEach(function (a) {
@@ -131,7 +130,7 @@
         '<span class="grow"><b>' + esc(act) + (str(a.detail) === '' ? '' : ' · <span data-notr>' + esc(str(a.detail)) + '</span>') + '</b><span>' + esc(U.time(num(a.at))) + ' · <span data-notr>' + esc(str(a.byName)) + '</span> (' +
         esc(G.roleLabel(str(a.role))) + ')</span></span></div>';
     });
-    return h + (n >= 4 ? ui.search('Chercher : action, personne, montant…', n) : '') + '<div class="card">' + (n ? '<div class="list plat">' + rows + '</div>' : '<p class="muted">Aucune action sur cette période.</p>') + '</div>';
+    return (n >= 4 ? ui.search('Chercher : action, personne, montant…', n) : '') + h + (n ? ui.box(rows, ui.th('Action', 'Heure et personne', { badge: 32, chev: 0 })) : '<div class="card"><p class="muted">Aucune action sur cette période.</p></div>');
   };
 
   /* ---------- Infos de l'entreprise (editSettings) ---------- */

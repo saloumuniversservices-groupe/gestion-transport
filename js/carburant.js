@@ -16,7 +16,7 @@
   /* Touche « Voir les bons » en haut de Comptes station (addBonsCard) */
   function bonsCard() {
     var n = C.pendingBons().length;
-    return '<button type="button" class="btn full sous' + (n > 0 ? ' red' : '') + '" data-go="bons">' + esc(n > 0 ? 'Voir les bons (' + n + ' à approuver)' : 'Voir les bons') + '</button>';
+    return n > 0 ? ui.notice('fuel', n + (n > 1 ? ' bons à approuver' : ' bon à approuver'), 'Voir', 'data-go="bons"', 'rouge') : '';
   }
 
   /* ---------- Comptes station : la liste ---------- */
@@ -29,10 +29,16 @@
       return '<div class="card"><b>Aucune station pour l\'instant.</b><p class="muted">Ajoutez la station où l\'entreprise dépose de l\'argent. Les chauffeurs pourront alors faire le plein avec un bon, et chaque plein sera déduit automatiquement du solde.</p>' +
         (G.canEditStations() ? '<button type="button" class="btn full sous" data-act="stationNew">Ajouter une station</button>' : '') + '</div>';
     }
-    var list = S.stations.slice().sort(function (a, b) { return str(a.name).localeCompare(str(b.name), undefined, { sensitivity: 'base' }); }), total = 0;
-    list.forEach(function (s) { total += C.stationBalance(str(s.id))[2]; });
-    var h = '<div class="tete"><div class="stats">' + ui.kpi('Solde total · ' + cur(), U.money(total), total >= 0 ? '#86EFAC' : '#FCA5A5', 't') + '</div></div>' + bonsCard();
-    ctx.on('stat', function () {
+    var list = S.stations.slice().sort(function (a, b) { return str(a.name).localeCompare(str(b.name), undefined, { sensitivity: 'base' }); }), total = 0, tdep = 0, tsrv = 0;
+    list.forEach(function (s) { var b = C.stationBalance(str(s.id)); tdep += b[0]; tsrv += b[1]; total += b[2]; });
+    var h = bonsCard() + ui.band([['Déposé · ' + cur(), U.money(tdep), '', 'd'], ['Servi · ' + cur(), U.money(tsrv), '#FCA5A5', 's'], ['Solde total · ' + cur(), U.money(total), total >= 0 ? '#86EFAC' : '#FCA5A5', 't']]);
+    ctx.on('stat', function (a) {
+      var k = a.getAttribute('data-arg');
+      if (k !== 't') {
+        ui.detail(k === 'd' ? 'Déposé' : 'Servi', U.money(k === 'd' ? tdep : tsrv) + ' ' + cur(), k === 'd' ? GREEN : RED, list.map(function (s) { var b = C.stationBalance(str(s.id)); return [str(s.name) + ' · ' + dash(str(s.city)), U.money(b[k === 'd' ? 0 : 1]) + ' ' + cur(), k === 'd' ? GREEN : RED, 'station/' + str(s.id)]; }),
+          k === 'd' ? "L'argent déposé dans chaque station." : 'Le carburant servi par chaque station.');
+        return;
+      }
       ui.detail('Solde total', U.money(total) + ' ' + cur(), total >= 0 ? GREEN : RED, list.map(function (s) { var b = C.stationBalance(str(s.id))[2]; return [str(s.name) + ' · ' + dash(str(s.city)), U.money(b) + ' ' + cur(), b >= 0 ? GREEN : RED, 'station/' + str(s.id)]; }), 'Le solde de chaque station : ce qui est déposé, moins ce qui est servi.');
     });
     var rows = list.map(function (s) {
@@ -46,7 +52,7 @@
       return '<button type="button" class="item" data-go="station/' + esc(sid) + '" data-k="' + esc(str(s.name) + ' ' + str(s.city) + ' ' + str(s.phone)) + '">' + ui.badge('fuel', FUELC, BLUE_BG, 38) +
         '<span class="grow"><b>' + esc(str(s.name)) + '</b><span class="multi">' + sub + '</span></span><span class="val ' + (bal[2] >= 0 ? 'pos' : 'neg') + '">' + esc(U.money(bal[2])) + '</span>' + IC('chevron', 18, 'chev') + '</button>';
     });
-    return h + ui.search('Chercher une station (nom, ville, téléphone)', rows.length) + '<div class="card"><div class="list plat">' + rows.join('') + '</div></div>' +
+    return h + ui.search('Chercher une station (nom, ville, téléphone)', rows.length) + ui.box(rows, ui.th('Station', 'Ville, pleins, dépôts', { badge: 38, val: 'Solde' })) +
       '<p class="small muted">Touchez une station pour voir son solde, ses pleins et ses dépôts. Les chauffeurs ne voient jamais le solde.</p>';
   };
 
@@ -76,7 +82,7 @@
     ctx.on('deposit', function () { editDeposit(s); });
     ctx.on('statement', function () { statementDialog(s); });
 
-    var h = '<div class="card"><div class="small muted">Solde disponible</div><b class="gros2" style="color:' + (bal[2] >= 0 ? GREEN : RED) + '">' + esc(U.money(bal[2]) + ' ' + cur()) + '</b>';
+    var top = ui.band([['Solde disponible · ' + cur(), U.money(bal[2]), bal[2] >= 0 ? '#86EFAC' : '#FCA5A5', 'sol'], ['Déposé · ' + cur(), U.money(bal[0]), '', 'dep'], ['Servi · ' + cur(), U.money(bal[1]), '#FCA5A5', 'srv']]), h = '<div class="card">';
     if (avg > 0 && bal[2] > 0) { var left = Math.floor(bal[2] / avg); h += '<div class="small muted">' + esc('≈ ' + left + ' plein' + (left > 1 ? 's' : '') + ' restant' + (left > 1 ? 's' : '')) + '</div>'; }
     if (bal[2] < 0) h += ui.note('Solde négatif : la station a servi plus que l\'argent déposé. Faites un dépôt ou vérifiez les pleins.', RED, true);
     else if (avg > 0 && bal[2] < avg) h += ui.note('Solde bas : pensez à faire un dépôt.', ORANGE, true);
@@ -86,14 +92,15 @@
       h += '<button type="button" class="dernier" data-go="deposit/' + esc(str(ld.id)) + '">' + (ld.hasPhoto === true ? '<img class="thumb" alt="" data-photo="' + esc(str(ld.id)) + '">' : ui.badge('money', GREEN, '#fff', 40)) +
         '<span class="grow"><small>Dernier dépôt</small><b>' + esc(U.date(num(ld.date))) + '</b><small>' + esc(str(ld.method)) + '</small></span><b class="pos">' + esc('+' + U.money(num(ld.amount))) + '</b>' + IC('chevron', 18, 'chev') + '</button>';
     }
-    h += '<div class="row2 sous">' + ui.stat('Déposé', U.money(bal[0]), INK, 'dep') + ui.stat('Servi', U.money(bal[1]), RED, 'srv') + '</div>';
     ctx.on('stat', function (a) {
+      if (a.getAttribute('data-arg') === 'sol') { ui.detail('Solde disponible', U.money(bal[2]) + ' ' + cur(), bal[2] >= 0 ? GREEN : RED, [['Déposé', U.money(bal[0]) + ' ' + cur(), GREEN], ['Servi', '− ' + U.money(bal[1]) + ' ' + cur(), RED]], "L'argent déposé, moins le carburant servi."); return; }
       if (a.getAttribute('data-arg') === 'dep') ui.detail('Déposé', U.money(bal[0]) + ' ' + cur(), GREEN, C.stationDeposits(sid).filter(function (d) { return d.cancelled !== true; }).map(function (d) {
         return [U.date(num(d.date)) + ' · ' + dash(str(d.method)), '+' + U.money(num(d.amount)), GREEN, 'deposit/' + str(d.id)]; }), "Chaque dépôt d'argent fait à cette station, le plus récent en haut.");
       else ui.detail('Servi', U.money(bal[1]) + ' ' + cur(), RED, C.stationFills(sid).map(function (e) {
         return [U.date(num(e.date)) + ' · ' + dash(str(e.byName)), U.money(num(e.amount)), RED, 'expense/' + str(e.id)]; }), 'Chaque plein servi par cette station, le plus récent en haut.');
     });
     h += '<div class="row2 sous">' + (G.canDeposit() ? '<button type="button" class="btn vert" data-act="deposit">+ Dépôt</button>' : '') + '<button type="button" class="btn ghost" data-act="statement">Relevé WhatsApp</button></div></div>';
+    h = top + h;
 
     var fills = C.stationFills(sid), chk = 0;
     fills.forEach(function (e) { if (C.toCheck(e)) chk++; });
@@ -318,12 +325,16 @@
     all.forEach(function (b) { n[C.bonTab(b)]++; });
     if (q.trim() !== '' && bonLastQ.trim() === '') bonFilter = 0;   /* une recherche qui commence repasse sur « Tous » */
     bonLastQ = q;
-    h += ui.chips(['Tous ' + all.length, 'À approuver ' + n[0], 'En cours ' + n[1], 'Utilisés ' + n[2], 'Refusés ' + n[3]], bonFilter, 'bonFilter');
+    var filtres = [['État', ui.chips(['Tous ' + all.length, 'À approuver ' + n[0], 'En cours ' + n[1], 'Utilisés ' + n[2], 'Refusés ' + n[3]], bonFilter, 'bonFilter')]];
     S.bons.forEach(function (b) { if (sts.indexOf(str(b.stationName)) < 0) sts.push(str(b.stationName)); if (drs.indexOf(str(b.byName)) < 0) drs.push(str(b.byName)); });
     if (bonStation > sts.length) bonStation = 0;
     if (bonDriver > drs.length) bonDriver = 0;
-    if (sts.length > 1) h += ui.chips(['Toutes les stations'].concat(sts), bonStation, 'bonStation');
-    if (drs.length > 1) h += ui.chips(['Tous les chauffeurs'].concat(drs), bonDriver, 'bonDriver');
+    if (sts.length > 1) filtres.push(['Station', ui.chips(['Toutes les stations'].concat(sts), bonStation, 'bonStation')]);
+    if (drs.length > 1) filtres.push(['Chauffeur', ui.chips(['Tous les chauffeurs'].concat(drs), bonDriver, 'bonDriver')]);
+    h += ui.filters(filtres);
+    /* Les cases en haut (v41) : à approuver, montant des bons en cours, montant des bons utilisés */
+    var am = [0, 0, 0, 0]; S.bons.forEach(function (b) { am[C.bonTab(b)] += num(b.amount); });
+    var na = C.pendingBons().length, top = ui.band([['À approuver', String(na), na ? '#FCA5A5' : '#86EFAC', '0'], ['En cours · ' + cur(), U.money(am[1]), '#86EFAC', '1'], ['Utilisés · ' + cur(), U.money(am[2]), '', '2']]);
     var l = all.filter(function (b) {
       if (bonFilter > 0 && C.bonTab(b) !== bonFilter - 1) return false;
       if (bonStation > 0 && sts[bonStation - 1] !== str(b.stationName)) return false;
@@ -332,12 +343,12 @@
     });
     function rank(b) { return str(b.status) === 'urgence' ? 0 : C.bonTab(b) === 0 ? 1 : 2; }
     l.sort(function (a, b) { var ua = rank(a), ub = rank(b); return ua !== ub ? ua - ub : num(b.createdAt) - num(a.createdAt); });
-    if (!l.length) return h + '<div class="card">' + ui.list([ui.row({ icon: 'fuel', color: GREY, title: q.trim() === '' ? 'Aucun bon ici' : 'Aucun bon ne correspond à la recherche' })]) +
-      (q.trim() === '' && !S.bons.length ? '<p class="small muted sous">' + esc("Comment ça marche : le chauffeur demande un bon dans l'application, avant de faire le plein. Vous l'approuvez ici avec le prix du litre et le montant. Il montre le code à la station, puis le plein arrive dans « Dépenses des chauffeurs ».") + '</p>' : '') + '</div>';
+    if (!l.length) return { top: top, body: h + '<div class="card">' + ui.list([ui.row({ icon: 'fuel', color: GREY, title: q.trim() === '' ? 'Aucun bon ici' : 'Aucun bon ne correspond à la recherche' })]) +
+      (q.trim() === '' && !S.bons.length ? '<p class="small muted sous">' + esc("Comment ça marche : le chauffeur demande un bon dans l'application, avant de faire le plein. Vous l'approuvez ici avec le prix du litre et le montant. Il montre le code à la station, puis le plein arrive dans « Dépenses ».") + '</p>' : '') + '</div>' };
     var now = Date.now(), lab = ['À approuver', 'En cours', 'Utilisé', 'Refusé'], bg = [RED_BG, GREEN_BG, '#F3F4F6', ORANGE_BG], fg = [RED, DGREEN, GREY, ORANGE];
     var rows = l.map(function (b) {
       var st = str(b.status), amt = num(b.amount), pr = dbl(b.price), id = str(b.id);
-      var money = amt > 0 ? U.money(amt) + ' ' + cur() + (pr > 0 ? ' (' + C.fmtLiters(amt / pr) + ' L)' : '') : '';
+      var money = amt > 0 && pr > 0 ? C.fmtLiters(amt / pr) + ' L' : '';   /* le montant est dans sa colonne */
       var title = str(b.byName) + ' · ' + str(b.stationName), sub, col, act = '', plate = str(b.truckPlate) === '' ? '' : ' · ' + str(b.truckPlate);
       if (st === 'urgence') {
         var ready = num(b.urgentAt) + C.EMERG_MS;
@@ -368,10 +379,10 @@
         sub = (st === 'abandonne' ? 'Abandonné par le chauffeur' : 'Annulé par le chauffeur') + ' · ' + U.dateTime(num(b.updatedAt)); col = GREY;
       }
       var tb = C.bonTab(b), lb = tb === 3 && st !== 'refuse' ? (st === 'abandonne' ? 'Abandonné' : 'Annulé') : lab[tb], tag = act ? 'button type="button"' : 'div';
-      return '<' + tag + ' class="item"' + act + '>' + ui.badge('fuel', col, ui.tint(col, 0.86), 36) + '<span class="grow"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span><span class="etat">' + ui.pill(lb, bg[tb], fg[tb]) + '</span></span>' +
+      return '<' + tag + ' class="item"' + act + '>' + ui.badge('fuel', col, ui.tint(col, 0.86), 36) + '<span class="grow"><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></span>' + '<span class="val">' + (amt > 0 ? esc(U.money(amt)) : '') + '</span>' + ui.pill(lb, bg[tb], fg[tb]) +
         (act ? IC('chevron', 18, 'chev') : '') + '</' + (act ? 'button' : 'div') + '>';
     });
-    return h + '<div class="card"><div class="list plat">' + rows.join('') + '</div></div>';
+    return { top: top, body: h + ui.box(rows, ui.th('Chauffeur et station', 'Demande, code et litres', { badge: 36, val: 'Montant', pill: 'État' })) };
   }
   G.views.bons = function (ctx) {
     ctx.head({ title: 'Bons de carburant', sub: '30 derniers jours' });
@@ -379,6 +390,16 @@
     ctx.on('bonFilter', pick('f')); ctx.on('bonStation', pick('s')); ctx.on('bonDriver', pick('d'));
     ctx.on('bonApprove', function (a) { var b = find(S.bons, a.getAttribute('data-arg')); if (b) approveBon(b); });
     ctx.on('bonShow', function (a) { var b = find(S.bons, a.getAttribute('data-arg')); if (b) bonSheet(b); });
+    ctx.on('stat', function (a) {
+      var k = +a.getAttribute('data-arg'), s = 0, L = [];
+      S.bons.slice().sort(function (x, y) { return num(y.createdAt) - num(x.createdAt); }).forEach(function (b) {
+        if (C.bonTab(b) !== k) return;
+        s += num(b.amount);
+        L.push([U.dateTime(num(b.createdAt)) + ' · ' + str(b.stationName), k === 0 ? 'À approuver' : U.money(num(b.amount)) + ' ' + cur(), k === 0 ? RED : '', str(b.expenseId) !== '' ? 'expense/' + str(b.expenseId) : '', str(b.byName), num(b.amount)]);
+      });
+      if (k === 0) L = L.map(function (x) { return [x[4] + ' · ' + x[0], x[1], x[2], x[3]]; });
+      ui.detail(['À approuver', 'En cours', 'Utilisés'][k], k === 0 ? String(L.length) : U.money(s) + ' ' + cur(), k === 0 && L.length ? RED : '', L, ['Les bons demandés par les chauffeurs, pas encore approuvés.', 'Les bons approuvés, pas encore utilisés à la station.', 'Les bons déjà utilisés à la station, par chauffeur.'][k]);
+    });
     return ui.searchArea('bons', 'Rechercher : nom, code, station…', bonsBody);
   };
 

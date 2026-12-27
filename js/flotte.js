@@ -44,7 +44,7 @@
     if (!n) return h + '<div class="card"><p class="muted">Ajoutez votre premier véhicule avec « + Véhicule ».</p></div>';
     var nd = 0, nr = 0, ng = 0;
     S.trucks.forEach(function (t) { var st = str(t.status); if (st === 'en_route') nr++; else if (st === 'garage') ng++; else nd++; });
-    h += ui.chips(['Tous ' + n, 'Disponibles ' + nd, 'En route ' + nr, 'Au garage ' + ng], truckFilter, 'truckFilter');
+    var filtre = ui.filters([['État', ui.chips(['Tous ' + n, 'Disponibles ' + nd, 'En route ' + nr, 'Au garage ' + ng], truckFilter, 'truckFilter')]]);
     var rows = [];
     S.trucks.slice().sort(byName('plate')).forEach(function (t) {
       var st = str(t.status), f = st === 'en_route' ? 'r' : st === 'garage' ? 'g' : 'd';
@@ -62,8 +62,8 @@
         '<span>' + esc(sub) + '</span>' + (more.length ? '<span>' + esc(more.join(' · ')) + '</span>' : '') + (problem ? '<span class="neg fort">● ' + esc(problem) + '</span>' : '') + '</span>' +
         (f === 'r' ? ui.pill('En route', BLUE_BG, BLUE) : f === 'g' ? ui.pill('Au garage', ORANGE_BG, ORANGE) : ui.pill('Disponible', GREEN_BG, DGREEN)) + IC('chevron', 18, 'chev') + '</button>');
     });
-    return h + ui.search('Chercher une plaque, un type ou un chauffeur', rows.length) +
-      '<div class="card">' + (rows.length ? '<div class="list plat">' + rows.join('') + '</div>' : '<p class="muted">Aucun véhicule dans cet état.</p>') + '</div>';
+    return h + ui.search('Chercher une plaque, un type ou un chauffeur', rows.length) + filtre +
+      (rows.length ? ui.box(rows, ui.th('Véhicule', 'Type, chauffeur, kilométrage et papiers', { badge: 36, pill: 'État' })) : '<div class="card"><p class="muted">Aucun véhicule dans cet état.</p></div>');
   };
 
   /* Fiche d'un véhicule : état, entretien, bilan du mois, historique (renderTruck) */
@@ -76,10 +76,25 @@
     ctx.on('oil', function () { G.editExpense(null, null, 'Vidange', id); });
     ctx.on('repair', function () { ui.choose('Entretien', [{ label: 'Pneus', value: 'Pneus' }, { label: 'Réparation', value: 'Réparation' }], function (v) { G.editExpense(null, null, v, id); }); });
     S.trips.forEach(function (x) { if (str(x.truckId) === id && str(x.status) === 'en_cours') curT = x; });
-    var h = '<div class="card"><div class="pills">' +
-      (st === 'en_route' ? ui.pill(curT ? 'En route : ' + C.route(curT) : 'En route', BLUE_BG, BLUE) : st === 'garage' ? ui.pill('Au garage', ORANGE_BG, ORANGE) : ui.pill('Disponible', GREEN_BG, DGREEN)) +
-      docPill('Assurance', num(t.insuranceEnd)) + docPill('Visite', num(t.inspectionEnd)) + '</div>' +
-      (curT ? '<button type="button" class="link" data-go="trip/' + esc(str(curT.id)) + '">Voir le voyage en cours  ›</button>' : '') + '</div>';
+    /* Le même bandeau que la fiche d'un chauffeur (v41) : l'état et les papiers, puis recettes, dépenses et bénéfice du mois, qui se touchent */
+    var n = 0, rec = 0, mt = [];
+    C.sortedTrips().forEach(function (x) { if (str(x.truckId) === id && num(x.departAt) >= month) { n++; rec += num(x.price); mt.push(x); } });
+    var p = C.truckProfit(id, month);
+    ctx.on('stat', function (a) {
+      var k = a.getAttribute('data-arg'), L = [];
+      if (k === 'rec') { mt.forEach(function (x) { L.push([U.date(num(x.departAt)) + ' · ' + C.route(x), cash(num(x.price)), GREEN, 'trip/' + str(x.id)]); }); ui.detail('Recettes', cash(rec), GREEN, L, 'Le prix de chaque voyage de ce véhicule, ce mois.'); }
+      else if (k === 'dep') {
+        S.expenses.slice().sort(function (x, y) { return num(y.date) - num(x.date); }).forEach(function (e) {
+          if (num(e.date) < month || str(e.truckId) !== id) return;
+          L.push([U.date(num(e.date)) + (str(e.byName) !== '' ? ' · ' + str(e.byName) : ''), cash(num(e.amount)), RED, 'expense/' + str(e.id), str(e.category) !== '' ? str(e.category) : 'Autre', num(e.amount)]);
+        });
+        ui.detail('Dépenses', cash(rec - p), RED, L, 'Les dépenses de ce véhicule, ce mois.', { gtr: 1 });
+      } else ui.detail('Bénéfice', cash(p), p >= 0 ? GREEN : RED, [['Recettes', cash(rec), GREEN], ['Dépenses', '− ' + cash(rec - p), RED]], 'Les recettes, moins les dépenses du mois.');
+    });
+    var h = ui.band(G.has('compta') ? [['Recettes · ' + cur(), U.money(rec), '#86EFAC', 'rec'], ['Dépenses · ' + cur(), U.money(rec - p), '#FCA5A5', 'dep'], ['Bénéfice · ' + cur(), U.money(p), p >= 0 ? '' : '#FCA5A5', 'ben']] : [], '<div class="pills">' +
+      (st === 'en_route' ? ui.pill('En route', BLUE_BG, BLUE) : st === 'garage' ? ui.pill('Au garage', ORANGE_BG, ORANGE) : ui.pill('Disponible', GREEN_BG, DGREEN)) +
+      docPill('Assurance', num(t.insuranceEnd)) + docPill('Visite', num(t.inspectionEnd)) + '</div><div class="small pale">' + esc('Ce mois · ' + n + ' voyage' + (n > 1 ? 's' : '')) + '</div>') +
+      (curT ? ui.notice('route', 'En route : ' + C.route(curT), 'Voir', 'data-go="trip/' + esc(str(curT.id)) + '"', 'bleu') : '');
 
     var dr = find(S.drivers, str(t.driverId)), km = C.truckKm(t), last = C.lastOilKm(id), ev = C.oilEvery(t), od = C.lastOilDate(id);
     var c = ui.kv('Chauffeur habituel', dr ? str(dr.name) : 'aucun', dr ? { go: 'driverView/' + str(dr.id), color: BLUE } : null);
@@ -97,12 +112,6 @@
     var cons = C.consumption(id);
     if (cons > 0) c += ui.kv('Consommation', C.f1(cons) + ' L / 100 km');
     h += ui.section('État', C.vtypeIcon(C.vtypeOf(t)), BLUE, c);
-
-    var n = 0, rec = 0;
-    S.trips.forEach(function (x) { if (str(x.truckId) === id && num(x.departAt) >= month) { n++; rec += num(x.price); } });
-    var p = C.truckProfit(id, month), m = ui.kv('Voyages', String(n));
-    if (G.has('compta')) m += ui.kv('Recettes', cash(rec)) + ui.kv('Dépenses', cash(rec - p)) + ui.kv('Bénéfice', cash(p), { color: p >= 0 ? GREEN : RED, bold: true });
-    h += ui.section('Ce mois', 'chart', '#7C3AED', m);
 
     var ev2 = [];
     S.trips.forEach(function (x) { if (str(x.truckId) === id) ev2.push([num(x.departAt), x, 'trip']); });
@@ -335,13 +344,12 @@
     ctx.head({ title: 'Chauffeurs', sub: n + ' chauffeur' + (n > 1 ? 's' : ''), action: G.has('flotte') ? { label: '+ Chauffeur', act: 'driverNew' } : null });
     ctx.on('driverNew', function () { editDriver(null); });
     ctx.on('driverFilter', function (a) { driverFilter = +a.getAttribute('data-arg'); G.refresh(); });
-    var h = G.fleetTabs(1);
+    var h = '';
     if (!n) return h + '<div class="card"><p class="muted">Ajoutez vos chauffeurs, puis donnez à chacun un code d\'accès pour qu\'il saisisse ses dépenses depuis son téléphone.</p></div>';
-    if (G.has('inviter') && !G.is.viewer() && S.resets.length) h += '<div class="card orange"><button type="button" class="link fort" style="color:' + RED + '" data-act="resets">' +
-      esc(S.resets.length + (S.resets.length > 1 ? ' codes oubliés' : ' code oublié') + ' · ' + str(S.resets[0].driverName) + ' demande un nouveau code') + '</button></div>';
+    if (G.has('inviter') && !G.is.viewer() && S.resets.length) h += ui.notice('key', S.resets.length + (S.resets.length > 1 ? ' codes oubliés' : ' code oublié') + ' · ' + str(S.resets[0].driverName) + ' demande un nouveau code', 'Ouvrir', 'data-act="resets"', 'rouge');
     var nm = 0, rows = [];
     S.drivers.forEach(function (d) { if (C.currentTripOf(str(d.id))) nm++; });
-    h += ui.chips(['Tous ' + n, 'En mission ' + nm, 'Libres ' + (n - nm)], driverFilter, 'driverFilter');
+    var filtre = ui.filters([['État', ui.chips(['Tous ' + n, 'En mission ' + nm, 'Libres ' + (n - nm)], driverFilter, 'driverFilter')]]);
     S.drivers.slice().sort(byName('name')).forEach(function (d) {
       var id = str(d.id), curT = C.currentTripOf(id);
       if ((driverFilter === 1 && !curT) || (driverFilter === 2 && curT)) return;
@@ -352,8 +360,8 @@
         '<span>' + esc(ACCL[accessState(d)] || 'Sans accès') + '</span><span>' + esc(monthOf(id)) + '</span></span>' +
         (curT ? ui.pill('En mission', BLUE_BG, BLUE) : ui.pill('Libre', GREEN_BG, DGREEN)) + IC('chevron', 18, 'chev') + '</button>');
     });
-    return h + ui.search('Chercher un chauffeur (nom, téléphone)', rows.length) +
-      '<div class="card">' + (rows.length ? '<div class="list plat">' + rows.join('') + '</div>' : '<p class="muted">Aucun chauffeur dans cet état.</p>') + '</div>';
+    return h + ui.search('Chercher un chauffeur (nom, téléphone)', rows.length) + filtre +
+      (rows.length ? ui.box(rows, ui.th('Chauffeur', 'Mission ou téléphone, accès et chiffres du mois', { badge: 36, pill: 'État' })) : '<div class="card"><p class="muted">Aucun chauffeur dans cet état.</p></div>');
   };
 
   /* Pastille « Frais réglés / Frais à régler » d'une mission (settlePill) */

@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '40';
+  var APP_V = G.APP_V = '41';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -175,7 +175,7 @@
   function applyFilter(box) {
     if (!box) return;
     var q = U.norm(box.value), rows = document.querySelectorAll('#content [data-k]'), shown = 0, i;
-    for (i = 0; i < rows.length; i++) { var ok = q === '' || rows[i].getAttribute('data-k').indexOf(q) >= 0; rows[i].hidden = !ok; if (ok) shown++; }
+    for (i = 0; i < rows.length; i++) { var ok = q === '' || U.norm(rows[i].getAttribute('data-k')).indexOf(q) >= 0; rows[i].hidden = !ok; if (ok) shown++; }
     var c = box.parentNode.querySelector('[data-count]');
     if (c) c.textContent = I.t('Affichage ' + shown + ' sur ' + rows.length);
   }
@@ -189,11 +189,14 @@
   ui.searchArea = function (key, hint, fill) {
     areas[key] = fill;
     var q = queries['zone:' + key] || '';
-    return '<div class="lsearch"><input class="input" type="search" data-area="' + esc(key) + '" placeholder="' + esc(hint) + '" value="' + esc(q) + '"></div><div data-area-body="' + esc(key) + '">' + fill(q) + '</div>';
+    var r = fill(q), o = typeof r === 'string' ? { body: r } : r;   /* { top, body } : top = les cases de chiffres, au-dessus de la recherche */
+    return (o.top != null ? '<div data-area-top="' + esc(key) + '">' + o.top + '</div>' : '') + '<div class="lsearch"><input class="input" type="search" data-area="' + esc(key) + '" placeholder="' + esc(hint) + '" value="' + esc(q) + '"></div><div data-area-body="' + esc(key) + '">' + o.body + '</div>';
   };
   ui.areaRefresh = function (key) {
     var body = document.querySelector('[data-area-body="' + key + '"]'); if (!body || !areas[key]) return;
-    body.innerHTML = areas[key](queries['zone:' + key] || ''); loadPhotos(body);
+    var r = areas[key](queries['zone:' + key] || ''), o = typeof r === 'string' ? { body: r } : r, top = document.querySelector('[data-area-top="' + key + '"]');
+    if (top && o.top != null) top.innerHTML = o.top;
+    body.innerHTML = o.body; loadPhotos(body);
   };
   document.addEventListener('input', function (e) {
     var t = e.target; if (!t || !t.getAttribute || !t.hasAttribute('data-area')) return;
@@ -213,6 +216,31 @@
   ui.kpi = function (label, value, color, arg) {
     return '<button type="button" class="kpi" data-act="stat" data-arg="' + esc(arg) + '"><small>' + esc(label) + '</small><b' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</b><i>Voir le détail ›</i></button>';
   };
+  /* L'ordre d'une page de liste, le même partout (v41, comme Gestion SU) : les onglets de la rubrique, ce qui attend (ui.notice), les cases de chiffres
+     (ui.band), la recherche, les filtres dans un seul cadre avec leur nom (ui.filters), puis la liste dans son cadre avec le nom des colonnes (ui.th, ordinateur). */
+  /* Les cases de chiffres : cases = [[nom, valeur, couleur, arg]] ; chacune se touche (ctx.on('stat', …)). avant = ce qui est écrit au-dessus (pastilles, phrase) */
+  ui.band = function (cases, avant) {
+    var c = cases.filter(Boolean);
+    return '<div class="tete">' + (avant || '') + (c.length ? '<div class="stats n' + c.length + '">' + c.map(function (x) { return ui.kpi(x[0], x[1], x[2] || '', x[3]); }).join('') + '</div>' : '') + '</div>';
+  };
+  /* Les filtres : rows = [[nom du filtre, ui.chips(…)]] */
+  ui.filters = function (rows) {
+    var r = rows.filter(Boolean);
+    return r.length ? '<div class="filtres">' + r.map(function (x) { return '<div class="f-r"><span class="f-n">' + esc(x[0]) + '</span>' + x[1] + '</div>'; }).join('') + '</div>' : '';
+  };
+  /* Une ligne qui attend quelque chose, en haut d'une page : at = 'data-go="…"' ou 'data-act="…"' ; cls : 'rouge', 'bleu' */
+  ui.notice = function (icon, text, link, at, cls) {
+    var col = cls === 'rouge' ? '#B91C1C' : cls === 'bleu' ? '#1E3A8A' : '#92400E';
+    return '<button type="button" class="a-verif' + (cls ? ' ' + cls : '') + '" ' + at + '>' + ui.badge(icon, col, ui.tint(col, 0.85), 32) + '<b class="grow">' + esc(text) + '</b><span class="av-v">' + esc(link) + '</span><span class="dt-ch">›</span></button>';
+  };
+  /* Le nom des colonnes d'une liste (ordinateur seulement) : o = { badge: largeur de l'icône, val: 'Montant', pill: 'État', droite: 'Bénéfice', chev: 0 si la ligne n'a pas de flèche } */
+  ui.th = function (nom, detail, o) {
+    o = o || {};
+    return '<div class="item th">' + (o.badge ? '<span class="th-b" style="width:' + o.badge + 'px"></span>' : '') + '<span class="grow"><b>' + esc(nom) + '</b><span>' + esc(detail) + '</span></span>' +
+      (o.val ? '<span class="val">' + esc(o.val) + '</span>' : '') + (o.droite ? '<span class="droite">' + esc(o.droite) + '</span>' : '') + (o.pill ? '<span class="pill">' + esc(o.pill) + '</span>' : '') + (o.chev === 0 ? '' : '<span class="chev"></span>') + '</div>';
+  };
+  /* Une liste dans son cadre */
+  ui.box = function (rows, th) { return '<div class="card"><div class="list plat">' + (th || '') + (typeof rows === 'string' ? rows : rows.join('')) + '</div></div>'; };
   /* Les périodes des fenêtres de détail et de la page Dépenses : aujourd'hui, cette semaine (depuis lundi), ce mois, cette année, tout */
   ui.PERIODS = ["Aujourd'hui", 'Cette semaine', 'Ce mois', 'Cette année', 'Tout'];
   ui.since = function (p) {
@@ -242,7 +270,7 @@
       if (typeof lines !== 'string' && o.per) {
         var since = ui.since(per), sum = 0;
         L = lines.filter(function (l) { return since === 0 || num(l[6]) >= since; });
-        L.forEach(function (l) { sum += num(l[5]); });
+        L.forEach(function (l) { sum += +l[5] || 0; });
         val = o.count ? String(L.length) : fmt(sum);
         h += '<div class="tabs petits dt-per">' + ui.PERIODS.map(function (x, i) { return '<button type="button" class="tab' + (i === per ? ' on' : '') + '" data-fp="' + i + '">' + esc(x) + '</button>'; }).join('') + '</div>';
       }
@@ -254,7 +282,7 @@
         L.forEach(function (l) {
           if (l[4] == null || l[4] === '') { solo.push(l); return; }
           var g = String(l[4]); if (!(g in gl)) { gk.push(g); gl[g] = []; gs[g] = 0; }
-          gl[g].push(l); gs[g] += num(l[5]);
+          gl[g].push(l); gs[g] += +l[5] || 0;
         });
         if (o.groupTotal) gk.forEach(function (g) { if (g in o.groupTotal) gs[g] = o.groupTotal[g]; });
         gk.sort(function (x, y) { return Math.abs(gs[y]) - Math.abs(gs[x]); });
@@ -611,7 +639,7 @@
     if (has('voyages') || is.seesAll()) {
       var s = [];
       if (has('voyages') && !is.viewer()) s.push(['+ Nouveau voyage', '', 'tripNew']);
-      s.push(['En cours', 'trips/0'], ['Terminés', 'trips/1'], ['Annulés', 'trips/2'], ['Archivés', 'trips/3'], ['Suivi en direct', 'live']);
+      s.push(['En cours', 'trips/0'], ['Terminés', 'trips/1'], ['Annulés', 'trips/2'], ['Archivés', 'trips/3'], ['Suivi en direct', 'live']);   /* les mêmes onglets que la page (G.tripTabs) */
       h += mGroup('trips', 'route', 'Voyages', sc === 'trips' || sc === 'trip' || sc === 'live', s);
     }
     if (has('clients') || has('compta')) {
@@ -690,7 +718,7 @@
     var crumb = crumbFor(cur.screen);
     t.innerHTML = '<div class="t-row">' + /* toutes les pages ont la flèche Retour (le propriétaire, 27/12/2026) ; les pages du menu gardent aussi les trois traits */
       (o.back ? '' : menuBtn) + '<button type="button" class="t-ico t-back" data-act="back" aria-label="Retour">' + IC('back', 24) + '</button>' +
-      '<div class="t-tt">' + (crumb ? '<small>' + esc(crumb) + '</small>' : '') + '<b>' + esc(o.title) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</div>' +
+      '<div class="t-tt">' + (crumb && crumb !== o.title ? '<small>' + esc(crumb) + '</small>' : '') + '<b>' + esc(o.title) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</div>' +
       (o.action && !G.is.viewer() ? '<button type="button" class="btn amber small" data-act="' + esc(o.action.act) + '">' + esc(o.action.label) + '</button>' : '') +
       (cur.screen === 'search' ? '' : findBtn) + clockHTML() + whoHTML() + '</div>';
   }
@@ -714,7 +742,7 @@
       if (L.getAttribute('data-hz') === key) continue;
       L.setAttribute('data-hz', key); L.classList.remove('it-w');
       if (!narrow) continue;
-      var its = L.querySelectorAll('.item'), tight = false;
+      var its = L.querySelectorAll('.item:not(.th)'), tight = false;
       for (var j = 0; j < its.length && !tight; j++) {
         var g = its[j].querySelector('.grow'); if (!g || its[j].children.length < 3 || !its[j].offsetParent) continue;
         var b = g.querySelector('b'), lh = b ? parseFloat(getComputedStyle(b).lineHeight) || 20 : 20;

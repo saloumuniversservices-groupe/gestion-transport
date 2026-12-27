@@ -10,25 +10,37 @@
   var BLUE = '#1E3A8A', BLUE_BG = '#EFF6FF', GREEN = '#047857', GREEN_BG = '#ECFDF5', RED = '#B91C1C', RED_BG = '#FEE2E2', ORANGE = '#92400E', ORANGE_BG = '#FEF3C7',
     GREY = '#4B5563', DGREEN = '#065F46', DRED = '#991B1B', LINE = '#E5E7EB', VIOLET = '#7C3AED', FUELB = '#2563EB';
   var DAY = 86400000;
-  var COMPTA_TABS = ['Performance', 'Factures', 'Par chauffeur', 'Par véhicule', 'Performance', 'Salaires', 'Carburant'];
+  var COMPTA_TABS = ['Par mois', 'Factures', 'Par chauffeur', 'Par véhicule', 'Performance', 'Salaires', 'Carburant'];
   var PERIODS = ["aujourd'hui", 'cette semaine', 'ce mois', 'cette année'];
   function cur() { return G.cur(); }
   function cash(v) { return U.money(v) + ' ' + cur(); }
   function plus(v) { return (v >= 0 ? '+' : '') + cash(v); }
   function inR(v, s, e) { return v >= s && v < e; }
   function periodLabel() { return PERIODS[G.tabs.period] || PERIODS[2]; }
-  function periodChips() { return ui.chips(['Jour', 'Semaine', 'Mois', 'Année'], G.tabs.period, 'period'); }
+  function periodChips() { return ui.filters([['Période', ui.chips(['Jour', 'Semaine', 'Mois', 'Année'], G.tabs.period, 'period')]]); }
   function onPeriod(ctx) { ctx.on('period', function (a) { G.tabs.period = +a.getAttribute('data-arg'); G.refresh(); }); }
   function companyRef() { return G.db.collection('companies').doc(S.companyId); }
-  function comptaTabIds() { return G.canPay() ? [0, 2, 3, 5] : [0, 2, 3]; }   /* Factures (1) et Carburant (6) ont leur propre rubrique depuis la v13 */
+  function comptaTabIds() { return [0, 2, 3]; }   /* les lignes de la rubrique Performance ; Salaires (5) est une page de la rubrique Argent (v41) */   /* Factures (1) et Carburant (6) ont leur propre rubrique depuis la v13 */
   function card(inner) { return '<div class="card">' + inner + '</div>'; }
   function list(rows) { return '<div class="list plat">' + rows.join('') + '</div>'; }
 
   /* Case de chiffre clé (keyStat) et ligne du résumé (sumRow) */
-  function keyStat(label, value, color, arg) { return ui.stat(label + ' · ' + cur(), value, color, arg); }
+  /* Recettes, dépenses et bénéfice d'une liste (mois, chauffeurs, véhicules) : rows = [[nom, page, recettes, dépenses]] ; chaque case montre une ligne par nom (v41) */
+  function perfBand(ctx, rows, note) {
+    var r = 0, d = 0;
+    rows.forEach(function (x) { r += x[2]; d += x[3]; });
+    ctx.on('stat', function (a) {
+      var k = a.getAttribute('data-arg'), L = [];
+      rows.forEach(function (x) { var v = k === 'rec' ? x[2] : k === 'dep' ? x[3] : x[2] - x[3]; if (v !== 0) L.push([x[0], cash(v), k === 'dep' || v < 0 ? RED : GREEN, x[1]]); });
+      if (k === 'rec') ui.detail('Recettes', cash(r), GREEN, L, note);
+      else if (k === 'dep') ui.detail('Dépenses', cash(d), RED, L, note);
+      else ui.detail('Bénéfice', cash(r - d), r - d >= 0 ? GREEN : RED, L, note);
+    });
+    return ui.band([['Recettes · ' + cur(), U.money(r), '#86EFAC', 'rec'], ['Dépenses · ' + cur(), U.money(d), '#FCA5A5', 'dep'], ['Bénéfice · ' + cur(), U.money(r - d), r - d >= 0 ? '' : '#FCA5A5', 'ben']]);
+  }
   function keyStats(fg) {
     var ben = fg[0] - fg[2];
-    return '<div class="cles">' + keyStat('Recettes', U.money(fg[0]), GREEN, 'rec') + keyStat('Dépenses', U.money(fg[2]), RED, 'dep') + keyStat('Bénéfice', U.money(ben), ben >= 0 ? GREEN : RED, 'ben') + keyStat('Encaissé', U.money(fg[1]), BLUE, 'enc') + '</div>';
+    return ui.band([['Recettes · ' + cur(), U.money(fg[0]), '#86EFAC', 'rec'], ['Dépenses · ' + cur(), U.money(fg[2]), '#FCA5A5', 'dep'], ['Bénéfice · ' + cur(), U.money(ben), ben >= 0 ? '#86EFAC' : '#FCA5A5', 'ben'], ['Encaissé · ' + cur(), U.money(fg[1]), '', 'enc']]);
   }
   function sumRow(icon, color, title, sub, value, valCls, to) {
     var o = { icon: icon, color: color, title: title, sub: sub, val: value === '' ? null : value, valCls: valCls || '' };
@@ -48,57 +60,61 @@
     ctx.head({ title: 'Consommation de carburant', sub: 'Par véhicule et par chauffeur' });
     if (!G.has('compta')) return card('<p class="muted">La comptabilité n\'est pas dans vos tâches. Demandez au PDG si vous en avez besoin.</p>');
     onPeriod(ctx);
-    return periodChips() + fuel(ctx, U.periodStart(G.tabs.period));
+    return fuel(ctx, U.periodStart(G.tabs.period));
   };
   G.views.compta = function (ctx) {
     var tab = parseInt(String(ctx.arg || '').split('/')[0], 10) || 0;
-    ctx.head({ title: 'Comptabilité', sub: 'Recettes, dépenses et bénéfice', action: G.has('depenses') ? { label: '+ Dépense', act: 'expenseNew' } : null });
+    var paie = tab === 5 && G.has('compta') && G.canPay();
+    if (paie) ctx.head({ title: 'Salaires', sub: payMonthLabel(), action: !G.is.viewer() ? { label: '+ Employé', act: 'staffNew' } : null });
+    else ctx.head({ title: 'Performance', sub: 'Recettes, dépenses et bénéfice', action: G.has('depenses') ? { label: '+ Dépense', act: 'expenseNew' } : null });
     if (!G.has('compta')) {
       return card('<p class="muted">La comptabilité n\'est pas dans vos tâches. Demandez au PDG si vous en avez besoin.</p>') +
         (G.has('clients') ? '<button type="button" class="btn full" data-go="clients/0">Clients et créances</button>' : '');
     }
     if (tab === 1) return G.views.invoices(ctx);
     if (tab === 6) return G.views.conso(ctx);
+    if (paie) { G.tabs.compta = 5; return salaries(ctx); }
     var ids = comptaTabIds();
     if (tab === 4 || ids.indexOf(tab) < 0) tab = 0;
     G.tabs.compta = tab;
     onPeriod(ctx);
     var h = ui.tabs(ids.map(function (i) { return COMPTA_TABS[i]; }), ids.indexOf(tab), 'compta/', ids.map(String));
-    if (tab === 1) return h + G.invoicesArea(ctx);
-    if (tab === 5) return h + salaries(ctx);
     var start = U.periodStart(G.tabs.period);
-    if (tab === 6) return h + periodChips() + fuel(ctx, start);
-    if (tab === 2) return h + periodChips() + driversCard(start);
-    if (tab === 3) return h + periodChips() + trucksCard(start);
+    if (tab === 2) return h + driversCard(ctx, start);
+    if (tab === 3) return h + trucksCard(ctx, start);
     return h + months(ctx);
   };
 
   /* Par chauffeur (addDriversCard) */
-  function driversCard(start) {
-    var rows = [];
+  function driversCard(ctx, start) {
+    var rows = [], P = [];
     S.drivers.slice().sort(function (a, b) { return str(a.name).localeCompare(str(b.name), undefined, { sensitivity: 'base' }); }).forEach(function (d) {
       var id = str(d.id), n = 0, rec = 0, dep = 0;
       S.trips.forEach(function (t) { if (str(t.driverId) === id && num(t.departAt) >= start) { n++; rec += num(t.price); } });
       S.expenses.forEach(function (e) { if (num(e.date) >= start && C.expenseOfDriver(e, id)) dep += num(e.amount); });
       if (n === 0 && dep === 0) return;
       var ben = rec - dep;
+      P.push([str(d.name), 'driverView/' + id, rec, dep]);
       rows.push('<button type="button" class="item" data-go="driverView/' + esc(id) + '">' + ui.badge('person', BLUE, BLUE_BG, 36) + '<span class="grow"><b data-notr>' + esc(str(d.name)) + '</b><span>' +
-        esc(n + ' mission' + (n > 1 ? 's' : '') + ' · dépenses ' + U.money(dep)) + '</span></span><span class="val ' + (ben >= 0 ? 'pos' : 'neg') + '">' + esc(plus(ben)) + '</span>' + IC('chevron', 18, 'chev') + '</button>');
+        esc(n + ' mission' + (n > 1 ? 's' : '') + ' · recettes ' + U.money(rec) + ' · dépenses ' + U.money(dep)) + '</span></span><span class="val ' + (ben >= 0 ? 'pos' : 'neg') + '">' + esc(plus(ben)) + '</span>' + IC('chevron', 18, 'chev') + '</button>');
     });
-    return ui.section('Par chauffeur', 'person', BLUE, rows.length ? '<p class="small muted">Touchez un nom pour ouvrir sa fiche.</p>' + list(rows) : '<p class="small muted">Aucune mission sur cette période.</p>');
+    return perfBand(ctx, P, 'Chaque chauffeur, ' + periodLabel() + '.') + periodChips() + (rows.length ? ui.box(rows, ui.th('Chauffeur', 'Missions, recettes et dépenses', { badge: 36, val: 'Bénéfice' })) + '<p class="small muted">Touchez un nom pour ouvrir sa fiche.</p>'
+      : card('<p class="muted">Aucune mission sur cette période.</p>'));
   }
   /* Par véhicule */
-  function trucksCard(start) {
+  function trucksCard(ctx, start) {
     if (!S.trucks.length) return card('<p class="muted">Ajoutez votre premier véhicule avec « + Véhicule ».</p>');
-    var rows = S.trucks.map(function (tr) {
-      var p = C.truckProfit(str(tr.id), start);
-      return ui.kv(str(tr.plate) + ' · ' + C.vtypeLabel(tr), plus(p), { go: 'truck/' + str(tr.id), color: p >= 0 ? GREEN : RED, bold: true });
+    var P = [], rows = S.trucks.slice().sort(function (a, b) { return str(a.plate).localeCompare(str(b.plate), undefined, { sensitivity: 'base' }); }).map(function (tr) {
+      var id = str(tr.id), p = C.truckProfit(id, start), n = 0, rec = 0;
+      S.trips.forEach(function (t) { if (str(t.truckId) === id && num(t.departAt) >= start) { n++; rec += num(t.price); } });
+      P.push([str(tr.plate), 'truck/' + id, rec, rec - p]);
+      return '<button type="button" class="item" data-go="truck/' + esc(id) + '">' + ui.badge(C.vtypeIcon(C.vtypeOf(tr)), BLUE, BLUE_BG, 36) + '<span class="grow"><b data-notr>' + esc(str(tr.plate)) + '</b><span>' + esc(C.vtypeLabel(tr)) + '</span><span>' +
+        esc(n + ' voyage' + (n > 1 ? 's' : '') + ' · recettes ' + U.money(rec) + ' · dépenses ' + U.money(rec - p)) + '</span></span><span class="val ' + (p >= 0 ? 'pos' : 'neg') + '">' + esc(plus(p)) + '</span>' + IC('chevron', 18, 'chev') + '</button>';
     });
-    return ui.section('Bénéfice par véhicule', 'truck', BLUE, '<p class="small muted">Touchez un véhicule pour ouvrir sa fiche.</p>' + rows.join(''));
+    return perfBand(ctx, P, 'Chaque véhicule, ' + periodLabel() + '.') + periodChips() + ui.box(rows, ui.th('Véhicule', 'Type, voyages, recettes et dépenses', { badge: 36, val: 'Bénéfice' })) + '<p class="small muted">Touchez un véhicule pour ouvrir sa fiche.</p>';
   }
 
   /* Carburant (addFuelCard, renderFuel) */
-  function miniStat(value, label) { return '<div class="stat bleu"><b>' + esc(value) + '</b><small>' + esc(label) + '</small></div>'; }
   function fuel(ctx, start) {
     ctx.on('fuelPrice', function () { G.editSettings(); });
     var liters = 0, amount = 0, count = 0, h = '';
@@ -107,15 +123,21 @@
       liters += dbl(e.liters); amount += num(e.amount); count++;
     });
     if (count > 0 || S.trucks.length) {
-      var c = count === 0 ? '<p class="muted">Aucun plein enregistré sur cette période.</p>'
-        : '<div class="cles trois">' + miniStat(U.money(amount), cur()) + miniStat(liters > 0 ? U.money(Math.round(liters)) : '-', 'litres') + miniStat(liters > 0 ? U.money(Math.round(amount / liters)) : '-', cur() + ' / litre') + '</div>';
-      var any = false;
-      S.trucks.forEach(function (t) {
-        var cons = C.consumption(str(t.id));
-        if (cons <= 0) return;
-        if (!any) { c += '<p class="small muted fort sous">Consommation moyenne (depuis le début, sur tous les pleins)</p>'; any = true; }
-        c += ui.kv(str(t.plate), C.f1(cons) + ' L / 100 km');
+      var c = count === 0 ? '<p class="muted">Aucun plein enregistré sur cette période.</p>' : '';
+      /* Les cases en haut, comme les autres pages (v41) ; la moyenne de chaque véhicule est dans « Classement des véhicules » */
+      ctx.on('stat', function (a) {
+        var k = a.getAttribute('data-arg'), L = [];
+        S.expenses.slice().sort(function (x, y) { return num(y.date) - num(x.date); }).forEach(function (e) {
+          if (str(e.category) !== C.FUEL || num(e.date) < start) return;
+          var tr = find(S.trucks, str(e.truckId)), li = dbl(e.liters), am = num(e.amount), pl = tr ? str(tr.plate) : str(e.truckPlate) !== '' ? str(e.truckPlate) : 'Véhicule pas noté', d = U.date(num(e.date)) + (str(e.byName) !== '' ? ' · ' + str(e.byName) : '');
+          if (k === 'am') L.push([d, cash(am), RED, 'expense/' + str(e.id), pl, am]);
+          else if (li > 0) L.push(k === 'li' ? [d, C.fmtLiters(li) + ' L', '', 'expense/' + str(e.id), pl, li] : [d + ' · ' + pl, U.money(Math.round(am / li)) + ' ' + cur(), '', 'expense/' + str(e.id)]);
+        });
+        if (k === 'am') ui.detail('Carburant', cash(amount), RED, L, 'Chaque plein de la période, par véhicule.');
+        else if (k === 'li') ui.detail('Litres', C.fmtLiters(liters) + ' L', '', L, 'Chaque plein de la période, par véhicule.', { money: function (v) { return C.fmtLiters(v) + ' L'; } });
+        else ui.detail('Prix moyen du litre', liters > 0 ? U.money(Math.round(amount / liters)) + ' ' + cur() : '-', '', L, 'Le prix du litre de chaque plein.');
       });
+      h += ui.band([['Carburant · ' + cur(), U.money(amount), '#FCA5A5', 'am'], ['Litres', liters > 0 ? U.money(Math.round(liters)) : '0', '', 'li'], ['Prix moyen du litre · ' + cur(), liters > 0 ? U.money(Math.round(amount / liters)) : '-', '', 'px']]) + periodChips();
       /* Chaque véhicule sur la période choisie : pleins, litres, coût, kilomètres et coût au kilomètre (v19) */
       var per = '';
       S.trucks.forEach(function (t) {
@@ -130,8 +152,7 @@
           esc(n + ' plein(s) · ' + C.fmtLiters(li) + ' L' + (km > 0 ? ' · ' + U.money(km) + ' km' : '')) + '</span>' + (km > 0 ? '<span>' + esc(U.money(Math.round(am / km)) + ' ' + cur() + ' par km') + '</span>' : '') +
           '</span><span class="val neg">' + esc(U.money(am)) + '</span>' + IC('chevron', 18, 'chev') + '</button>';
       });
-      if (per) c += '<p class="small muted fort sous">' + esc('Par véhicule · ' + periodLabel()) + '</p><div class="list plat">' + per + '</div>';
-      h += ui.section('Carburant · ' + periodLabel(), 'fuel', FUELB, c);
+      h += per ? ui.box(per, ui.th('Véhicule', 'Pleins, litres, kilomètres et coût au kilomètre', { badge: 34, val: 'Carburant' })) : card(c);
     }
     var rank = [];
     S.trucks.forEach(function (t) {
@@ -143,7 +164,7 @@
     });
     if (rank.length) {
       rank.sort(function (a, b) { return a[1] - b[1]; });
-      h += ui.section('Classement des véhicules', 'truck', BLUE, '<p class="small muted">Du plus économe au plus gourmand.</p>' + rank.map(function (r, k) {
+      h += ui.section('Classement des véhicules', 'truck', BLUE, '<p class="small muted">Du plus économe au plus gourmand (moyenne depuis le début, sur tous les pleins).</p>' + rank.map(function (r, k) {
         return ui.kv((k + 1) + '. ' + str(r[0].plate) + ' · ' + C.f1(r[1]) + ' L/100', r[2] > 0 ? U.money(Math.round(r[2])) + ' ' + cur() + '/km' : '', { go: 'truck/' + str(r[0].id) });
       }).join(''));
     }
@@ -161,18 +182,20 @@
   function statePill(st) { return st === 'clos' ? ui.pill('Clôturé', GREEN_BG, DGREEN) : st === 'cours' ? ui.pill('En cours', BLUE_BG, BLUE) : ui.pill('À clôturer', ORANGE_BG, ORANGE); }
   function months(ctx) {
     ctx.on('older', function () { allMonths = true; if (!S.fullHistory) G.loadFullHistory(); else G.refresh(); });
-    var first = C.monthStart(), k = new Date(C.monthStart()), rows = [], more = false;
+    var first = C.monthStart(), k = new Date(C.monthStart()), rows = [], more = false, P = [];
     S.trips.forEach(function (t) { var d = num(t.departAt); if (d > 0) first = Math.min(first, d); });
     S.expenses.forEach(function (x) { var d = num(x.date); if (d > 0) first = Math.min(first, d); });
     while (k.getTime() + 31 * DAY > first) {
       if (rows.length >= 12 && !allMonths) { more = true; break; }
       var ms = k.getTime(), me = C.nextMonth(ms), fg = C.periodFigures(ms, me), st = C.monthState(ms, me), ben = fg[0] - fg[2];
       var col = st === 'clos' ? GREEN : st === 'cours' ? BLUE : ORANGE;
+      P.push([C.monthName(ms), 'month/' + ms, fg[0], fg[2]]);
       rows.push('<button type="button" class="item" data-go="month/' + ms + '">' + ui.badge(st === 'clos' ? 'lock' : 'history', col, ui.tint(col, 0.85), 36) + '<span class="grow"><b>' + esc(C.monthName(ms)) + '</b><span>' + esc('Recettes ' + cash(fg[0]) + ' · dépenses ' + cash(fg[2])) + '</span><span class="fort ' + (ben >= 0 ? 'pos' : 'neg') + '">' +
         esc('Bénéfice ' + cash(ben)) + '</span>' + (fg[0] > 0 || fg[2] > 0 ? '<span class="parts"><i style="width:' + (fg[0] * 100 / Math.max(1, fg[0] + fg[2])).toFixed(1) + '%;background:#047857"></i><i style="width:' + (fg[2] * 100 / Math.max(1, fg[0] + fg[2])).toFixed(1) + '%;background:#DC2626"></i></span>' : '') + '</span>' + statePill(st) + IC('chevron', 18, 'chev') + '</button>');
       k.setMonth(k.getMonth() - 1);
     }
-    return '<p class="small muted">Touchez un mois pour son rapport PDF, l\'export Excel et la clôture. Un mois clôturé ne peut plus être modifié.</p>' + noPayNote() + card(list(rows)) +
+    return perfBand(ctx, P, 'Chaque mois de la liste.') + ui.box(rows, ui.th('Mois', 'Recettes, dépenses et bénéfice', { badge: 36, pill: 'État' })) + noPayNote() +
+      '<p class="small muted">Touchez un mois pour son rapport PDF, l\'export Excel et la clôture. Un mois clôturé ne peut plus être modifié.</p>' +
       (more || !S.fullHistory ? ui.link('Afficher les mois anciens', 'older') : '');
   }
 
@@ -337,8 +360,18 @@
       tDue += st[0] + st[1] - st[2]; tPaid += st[3] + st[4]; tRest += Math.max(0, st[5]);
       if (!none) { if (st[5] <= 0) nPaid++; else nDue++; }
     });
-    h += card(ui.kv('Masse salariale du mois', cash(tDue), { bold: true }) + ui.kv('Déjà versé (avances comprises)', cash(tPaid), { color: GREEN }) + ui.kv('Reste à payer', cash(tRest), { color: tRest > 0 ? RED : GREEN, bold: true }));
-    h += ui.chips(['Tous ' + ppl.length, 'À payer ' + nDue, 'Payés ' + nPaid], salaryFilter, 'salFilter');
+    h += ui.band([['Masse salariale · ' + cur(), U.money(tDue), '', 'm'], ['Déjà versé · ' + cur(), U.money(tPaid), '#86EFAC', 'v'], ['Reste à payer · ' + cur(), U.money(tRest), tRest > 0 ? '#FCA5A5' : '#86EFAC', 'r']]);
+    ctx.on('stat', function (a) {
+      var k = a.getAttribute('data-arg'), L = [];
+      ppl.forEach(function (p) {
+        var st = C.payState(p[0], month), v = k === 'm' ? st[0] + st[1] - st[2] : k === 'v' ? st[3] + st[4] : Math.max(0, st[5]);
+        if (v > 0) L.push([p[1] + ' · ' + p[2], cash(v), k === 'r' ? RED : k === 'v' ? GREEN : '', 'salary/' + p[0]]);
+      });
+      if (k === 'm') ui.detail('Masse salariale', cash(tDue), '', L, 'Le salaire de chaque personne, avec ses primes et ses retenues.');
+      else if (k === 'v') ui.detail('Déjà versé', cash(tPaid), GREEN, L, 'Les salaires et les avances déjà versés ce mois-là.');
+      else ui.detail('Reste à payer', cash(tRest), tRest > 0 ? RED : GREEN, L, 'Ce qui reste à payer à chaque personne.');
+    });
+    var filtre = ui.filters([['État', ui.chips(['Tous ' + ppl.length, 'À payer ' + nDue, 'Payés ' + nPaid], salaryFilter, 'salFilter')]]);
     ppl.forEach(function (p) {
       var st = C.payState(p[0], month), none = st[0] + st[1] - st[2] <= 0 && st[3] + st[4] === 0;
       if ((salaryFilter === 1 && (none || st[5] <= 0)) || (salaryFilter === 2 && (none || st[5] > 0))) return;
@@ -347,8 +380,7 @@
         '<span class="grow"><b data-notr>' + esc(p[1]) + '</b><span>' + esc(p[2] + (st[0] <= 0 ? ' · salaire non fixé : touchez pour le fixer' : st[5] > 0 ? ' · reste ' + U.money(st[5]) : '')) + '</span></span>' + pill + IC('chevron', 18, 'chev') + '</button>');
     });
     if (!ppl.length) h += card('<p class="muted">Ajoutez vos chauffeurs, invitez vos gestionnaires, ou ajoutez un autre employé pour gérer les salaires.</p>');
-    else h += ui.search('Chercher une personne (nom, poste)', rows.length) + card(rows.length ? list(rows) : '<p class="muted">Personne dans ce filtre.</p>');
-    if (G.canPay() && !G.is.viewer()) h += ui.link('+ Autre employé (mécanicien, gardien…)', 'staffNew');
+    else h += ui.search('Chercher une personne (nom, poste)', rows.length) + filtre + (rows.length ? ui.box(rows, ui.th('Personne', 'Poste et reste à payer', { badge: 36, pill: 'État' })) : card('<p class="muted">Personne dans ce filtre.</p>'));
     return h + '<p class="small muted">Les salaires versés et les avances comptent dans les dépenses et le bénéfice. Une avance est déduite automatiquement du salaire du mois.</p>';
   }
 

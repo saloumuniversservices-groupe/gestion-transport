@@ -41,7 +41,7 @@
       var m = find(coll === 'trucks' ? S.dTrucks : coll === 'drivers' ? S.dDrivers : S.dClients, p.substring(i + 1));
       if (m) restoreDeleted(coll, m, str(coll === 'trucks' ? m.plate : m.name));
     });
-    var h = card('<p class="small muted">Rien n\'est effacé : chaque annulation garde son motif, sa date et son auteur. Une saisie se rétablit pendant ' + C.TRASH_DAYS + ' jours.</p>');
+    var h = '<p class="small muted">Rien n\'est effacé : chaque annulation garde son motif, sa date et son auteur. Une saisie se rétablit pendant ' + C.TRASH_DAYS + ' jours.</p>', sup = '';
     if (S.dTrucks.length || S.dDrivers.length || S.dClients.length) {
       var dc = '<b>Véhicules, chauffeurs et clients supprimés</b><p class="small muted">Touchez une ligne pour le rétablir.</p>';
       [['trucks', S.dTrucks, 'plate', 'Véhicule'], ['drivers', S.dDrivers, 'name', 'Chauffeur'], ['clients', S.dClients, 'name', 'Client']].forEach(function (g) {
@@ -52,15 +52,15 @@
             esc(U.date(num(m.deletedAt))) + ' · <span data-notr>' + esc(str(m.deletedBy)) + '</span></b></' + tag + '>';
         });
       });
-      h += card(dc);
+      sup = card(dc);
     }
-    if (!all.length) return h;
+    if (!all.length) return h + sup;
     var rows = all.map(function (it) {
       var coll = it[0], m = it[1], lab = C.trashLabel(coll, m), when = U.date(num(m.cancelledAt));
       return '<button type="button" class="item annule" data-act="trashOpen" data-arg="' + esc(coll + '/' + str(m.id)) + '" data-k="' + esc(U.norm(lab + ' ' + when + ' ' + str(m.cancelReason))) + '"><span class="grow"><b class="barree une">' + esc(lab) +
         '</b><span class="neg une">' + esc(when) + ' · <span data-notr>' + esc(str(m.cancelReason)) + '</span></span></span>' + IC('chevron', 18, 'chev') + '</button>';
     });
-    return h + ui.search('Chercher une saisie annulée (montant, motif, date)', rows.length) + card('<div class="list plat">' + rows.join('') + '</div>');
+    return h + ui.search('Chercher une saisie annulée (montant, motif, date)', rows.length) + ui.box(rows, ui.th('Saisie annulée', 'Date et motif', {})) + sup;
   };
 
   /* ---------- Recherche du haut (renderSearch, fillSearch) ---------- */

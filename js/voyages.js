@@ -114,14 +114,17 @@
   G.paymentRow = paymentRow;
 
   /* ---------- La liste ---------- */
+  /* Les onglets de la rubrique Voyages, les mêmes que ses lignes du menu (« Suivi en direct » compris) */
+  G.tripTabs = function (active) {
+    var a = 0, b = 0, ar = 0;
+    S.trips.forEach(function (t) { if (open(t)) a++; else b++; if (C.isArchived(t)) ar++; });
+    return ui.tabs(['En cours (' + a + ')', 'Terminés (' + (b - ar) + ')', 'Annulés (' + S.cTrips.length + ')', 'Archivés (' + ar + ')', 'Suivi en direct'], active, '', ['trips/0', 'trips/1', 'trips/2', 'trips/3', 'live']);
+  };
   G.views.trips = function (ctx) {
     var tab = parseInt(ctx.arg, 10) || 0; if (tab < 0 || tab > 3) tab = 0;
     G.tabs.trips = tab;
-    var a = 0, b = 0, ar = 0;
-    S.trips.forEach(function (t) { if (open(t)) a++; else b++; if (C.isArchived(t)) ar++; });
-    b -= ar;
     ctx.head({ title: 'Voyages', sub: S.trips.length + ' voyage' + (S.trips.length > 1 ? 's' : ''), action: G.has('voyages') ? { label: '+ Nouveau', act: 'tripNew' } : null });
-    var h = ui.tabs(['En cours (' + a + ')', 'Terminés (' + b + ')', 'Annulés (' + S.cTrips.length + ')', 'Archivés (' + ar + ')'], tab, 'trips');
+    var h = G.tripTabs(tab);
     if (tab === 2) {
       var cs = U.newest(S.cTrips, 'cancelledAt');
       return h + '<div class="card">' + (cs.length ? cs.map(function (t) { return cancelledRow('trips', t, true); }).join('') : '<p class="muted">Aucun voyage annulé.</p>') + '</div>';
@@ -135,8 +138,8 @@
     });
     /* Trois cases en haut : prix des voyages de l'onglet, encaissé, reste à encaisser (v19) */
     if (rows.length && (G.has('clients') || G.has('compta'))) {
-      h += '<div class="tete"><div class="stats">' + ui.stat('Prix des voyages · ' + G.cur(), U.money(ca), '', 'ca') + ui.stat('Encaissé · ' + G.cur(), U.money(enc), '#86EFAC', 'enc') +
-        ui.stat('Reste · ' + G.cur(), U.money(Math.max(0, ca - enc)), ca - enc > 0 ? '#FCA5A5' : '#86EFAC', 'rest') + '</div></div>';
+      h += ui.band([['Prix des voyages · ' + G.cur(), U.money(ca), '', 'ca'], ['Encaissé · ' + G.cur(), U.money(enc), '#86EFAC', 'enc'],
+        ['Reste · ' + G.cur(), U.money(Math.max(0, ca - enc)), ca - enc > 0 ? '#FCA5A5' : '#86EFAC', 'rest']]);
       /* Chaque case se touche et montre son détail, voyage par voyage (v26) */
       ctx.on('stat', function (a) {
         var k = a.getAttribute('data-arg'), L = [];
@@ -151,7 +154,7 @@
       });
     }
     h += ui.search('Chercher : ville, client, chauffeur, plaque…', rows.length);
-    h += rows.length ? ui.list(rows) : '<div class="card"><p class="muted">' + esc(tab === 0 ? 'Aucun voyage en cours. Appuyez sur « + Nouveau ».'
+    h += rows.length ? ui.box(rows, ui.th('Voyage', 'Date, véhicule, chauffeur et client', { badge: 38, droite: G.has('compta') ? 'Bénéfice et paiement' : 'Paiement' })) : '<div class="card"><p class="muted">' + esc(tab === 0 ? 'Aucun voyage en cours. Appuyez sur « + Nouveau ».'
       : tab === 3 ? "Aucun voyage archivé. L'archivage range la liste sans toucher aux comptes." : 'Aucun voyage terminé.') + '</p></div>';
     if (tab === 1 && G.has('voyages') && !G.is.viewer() && rows.length) h += '<button type="button" class="btn ghost full sous" data-act="archive">Archiver les voyages terminés et payés</button>';
     if (tab === 3 && rows.length) h += '<p class="small muted sous">Les voyages archivés restent dans la Comptabilité et les factures. Ouvrez-en un pour le désarchiver.</p>';

@@ -344,7 +344,7 @@ a.link { display: block; text-decoration: none; }
 #top .t-tt ~ .t-clock { display: none; }
 .item .grow .multi > span { display: block; }
 .list.it-w > .item, .list.it-w .item { flex-wrap: wrap; position: relative; padding-inline-end: 36px; row-gap: 4px; }
-.list.it-w .item > .grow { flex: 1 1 calc(100% - 52px); }
+.list.it-w .item > .grow { flex: 1 1 calc(100% - 70px); }
 .list.it-w .item > .grow:first-child { flex-basis: 100%; }
 .list.it-w .item > .val, .list.it-w .item > .droite, .list.it-w .item > .pill { margin-inline-start: auto; }
 .list.it-w .item > .val ~ .pill, .list.it-w .item > .val ~ .val { margin-inline-start: 0; }
@@ -613,3 +613,68 @@ details.dt-g > summary .dt-ft { color: var(--ink); }
 .m-list .m-kids .m-sub { margin-top: 6px; margin-inline-start: 12px; width: calc(100% - 21px); }
 .m-list .m-kids .m-sub:first-child { margin-top: 12px; }
 .m-list .m-kids .m-sub.on { background: var(--blue-bg); border: 1px solid var(--blue); border-inline-start: 4px solid var(--blue); box-shadow: none; }
+
+/* ---------- Toutes les pages rangées dans le même ordre, comme Gestion SU (v41) : onglets, ce qui attend, cases de chiffres,
+   recherche, filtres dans un cadre avec leur nom, puis la liste dans son cadre ; le même écart partout ---------- */
+#content > :first-child:not(.tete):not(.accueil):not([data-area-top]) { margin-top: 12px; }
+#content > .tabs:first-child { margin-top: 0; }
+#content > .lsearch, #content > [data-area-body] > .filtres:first-child { margin-top: 12px; }
+.a-verif.rouge { background: #FEF2F2; border-color: #FCA5A5; color: var(--red); }
+.a-verif.bleu { background: var(--blue-bg); border-color: #93B4F5; color: var(--blue); }
+/* cases de chiffres : une rangée bien pleine, quel que soit leur nombre */
+.tete .stats.n1 { grid-template-columns: 1fr; }
+.tete .stats.n2, .tete .stats.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tete .stats.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tete .stats > .kpi { display: flex; flex-direction: column; align-items: stretch; }
+.tete .stats > .kpi i { margin-top: auto; padding-top: 3px; }
+.tete > .pale { margin-top: 8px; }
+.tete .stats:first-child { margin-top: 10px; }
+@media (max-width: 999px) {
+  #content > .tete:not(:first-child), #content > [data-area-top]:not(:first-child) > .tete { margin-top: 10px; }
+  #content > [data-area-top]:first-child { margin-top: 0; }
+  #content > :not(.tete):not([data-area-top]) + .tete { margin-inline: 0; border-radius: 18px; padding: 6px 12px 14px; }
+}
+/* filtres */
+.filtres { background: #fff; border: 1.5px solid #C9D3E8; border-radius: 14px; margin-top: 10px; padding: 4px 12px; }
+.f-r { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.f-r + .f-r { border-top: 1px solid var(--line); }
+.f-n { flex: none; width: 74px; font-size: 13px; font-weight: 700; color: var(--navy); }
+.f-r > .tabs.petits { flex: 1; min-width: 0; padding: 0; margin: 0; }
+.filtres + .lh, .filtres + .card, .lsearch + .card, .lsearch + .filtres { margin-top: 10px; }
+.filtres + .lsearch { margin-top: 10px; }
+/* listes : le cadre touche les lignes, toutes les colonnes tombent au même endroit */
+#content .card:has(> .list.plat:only-child) { padding: 0 0 9px; overflow: hidden; }
+#content .card > .list.plat:only-child { margin: 0; border-radius: 0; }
+#content .card > .list.plat:only-child > .item { padding-inline: 14px; }
+#content .card > .list.plat:only-child > .jour { padding: 12px 14px 4px; }
+.item.th { display: none; }
+.item > .val:empty { display: none; }
+.list.it-w .item > .val:empty ~ .pill { margin-inline-start: auto; }
+.item .grow > small.un > span { display: inline; }
+.row3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.row3 > :first-child:nth-last-child(3) { grid-column: 1 / -1; }
+@media (min-width: 1000px) {
+  .row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .row3 > :first-child:nth-last-child(3) { grid-column: auto; }
+  .tete .stats.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tete { margin-top: 12px; padding: 12px 18px 18px; }
+  .tete .stats { margin-top: 0; gap: 12px; }
+  .tete .pills + .stats, .tete .pale + .stats, .tete .tabs + .stats { margin-top: 12px; }
+  .tete .stats > .kpi { padding: 10px 14px 12px; }
+  .tete .stats > .kpi small { font-size: 13px; }
+  .tete .stats > .kpi b { font-size: 20px; margin-top: 2px; }
+  .f-n { width: 92px; }
+  #content { max-width: 1100px; }
+  #content:has(> .list), #content:has(> .lsearch), #content:has(> .tabs), #content:has(> .zone), #content:has(> .card > .list > .th), #content:has(> .filtres) { max-width: 1280px; }
+  #content .item.th { display: flex; min-height: 38px; padding-block: 6px; background: #EAF0FB !important; border-bottom: 1.5px solid #C9D3E8; }
+  #content .item.th .grow b, #content .item.th .grow > span, #content .item.th > .val, #content .item.th > .droite, #content .item.th > .pill { font-size: 13px; font-weight: 700; color: var(--navy); background: none; padding-block: 0; }
+  #content .list > .item > .val:empty { display: block; }
+  .item.th > .th-b { flex: none; }
+  .item.th > .droite { text-align: end; }
+  .item.th > .chev { width: 18px; flex: none; }
+  .item.th + .item { border-top: 0; }
+  #content .list > .item > .pill { min-width: 108px; text-align: center; flex: none; }
+  #content .list > .item > .val { min-width: 140px; flex: none; }
+  #content .list > .item > .droite { min-width: 190px; flex: none; }
+  #content .list:has(> .th > .chev) > .item:not(:has(> .chev)) { padding-inline-end: 44px; }
+}

@@ -103,8 +103,7 @@
     /* Une seule page « Dépenses » (v38) : toutes les dépenses, sans onglets ; s'il y en a à vérifier, une ligne en haut les montre (« activity/0 ») */
     var only = ctx.arg === '0' && n > 0;
     ctx.head({ title: 'Dépenses', sub: all.length + ' dépense' + (all.length > 1 ? 's' : '') + (n ? ' · ' + n + ' à vérifier' : ''), action: G.has('depenses') && !G.is.viewer() ? { label: '+ Dépense', act: 'expenseNew' } : null });
-    var h = n ? '<button type="button" class="a-verif" data-go="' + (only ? 'activity' : 'activity/0') + '">' + ui.badge('receipt', ORANGE, ui.tint(ORANGE, 0.85), 32) + '<b class="grow">' + esc(n + (n > 1 ? ' dépenses à vérifier' : ' dépense à vérifier')) +
-      '</b><span class="av-v">' + esc(only ? 'Toutes les dépenses' : 'Voir') + '</span><span class="dt-ch">›</span></button>' : '';
+    var h = n ? ui.notice('receipt', n + (n > 1 ? ' dépenses à vérifier' : ' dépense à vérifier'), only ? 'Toutes les dépenses' : 'Voir', 'data-go="' + (only ? 'activity' : 'activity/0') + '"') : '';
     var since = sinceOf(actPeriod);
     var l0 = all.filter(function (e) { return (!only || C.toCheck(e)) && (since === 0 || whenOf(e) >= since); });
     /* Les familles de dépenses (v32) : les catégories qui vont ensemble ont une seule case (Entretien et réparation = vidange, pneus,
@@ -204,8 +203,8 @@
       if (str(e.tripId) !== '') { voy += a; voyN++; } else { hors += a; horsN++; }
       if (e.hasPhoto !== true) { noR += a; noN++; }
     });
-    h += '<div class="tete"><div class="stats deux">' + ui.kpi('Total dépensé · ' + cur(), U.money(tot), '', 't') + ui.kpi('Pour les voyages · ' + cur(), U.money(voy), '', 'm') +
-      ui.kpi('Hors voyage · ' + cur(), U.money(hors), '', 'h') + ui.kpi('Sans reçu', noN + ' saisie' + (noN > 1 ? 's' : ''), noN ? '#FCA5A5' : '#86EFAC', 'r') + '</div></div>';
+    h += ui.band([['Total dépensé · ' + cur(), U.money(tot), '', 't'], ['Pour les voyages · ' + cur(), U.money(voy), '', 'm'],
+      ['Hors voyage · ' + cur(), U.money(hors), '', 'h'], ['Sans reçu', noN + ' saisie' + (noN > 1 ? 's' : ''), noN ? '#FCA5A5' : '#86EFAC', 'r']]);
     ctx.on('stat', function (a) {
       /* Comme toutes les fenêtres de détail (v37) : les périodes en haut, une ligne par famille de dépenses ; touchée, elle montre ses dépenses */
       var k = a.getAttribute('data-arg'), m = all.filter(function (e) { return (!only || C.toCheck(e)) && (k === 't' || (k === 'v' && C.toCheck(e)) || (k === 'm' && str(e.tripId) !== '') || (k === 'h' && str(e.tripId) === '') || (k === 'r' && e.hasPhoto !== true)); });
@@ -218,14 +217,14 @@
       else if (k === 'h') ui.detail('Hors voyage', cash(hors), RED, L, 'Les dépenses sans voyage : entretien, dépannage, frais généraux…', O);
       else ui.detail('Sans reçu', cash(noR), noN ? RED : GREEN, L, 'Les dépenses sans photo de reçu.', O);
     });
-    h += '<p class="small muted filtre-t">Période</p>' + ui.chips(PERIODS, actPeriod, 'actPeriod');
+    h += ui.filters([['Période', ui.chips(PERIODS, actPeriod, 'actPeriod')]]);
     h += '<div class="lh cat-t"><b>Par catégorie</b></div><div class="tuiles cats">' + C.FAMS.map(function (f) {
       var n = fN[f.k];
       return '<button type="button" class="tuile' + (n ? '' : ' vide') + '" data-act="actFam" data-arg="' + f.k + '">' + ui.badge(f.icon, f.col, ui.tint(f.col, 0.85), 38) + '<span class="grow"><small>' + esc(f.n) + '</small><b>' + esc(U.money(fSum[f.k])) + '</b>' +
         (f.cats.length > 1 ? '<em class="fam-c">' + f.cats.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join(' · ') + '</em>' : '') +
         (n ? '<i>' + esc(n + ' saisie' + (n > 1 ? 's' : '') + ' · ' + (tot0 > 0 ? Math.round(fSum[f.k] * 100 / tot0) : 0) + ' %') + '</i><i>Voir le détail ›</i>' : '<i>Aucune dépense</i>' + (canAdd ? '<i>+ Ajouter ›</i>' : '')) + '</span></button>';
     }).join('') + '</div>';
-    h += '<p class="small muted filtre-t">Ranger par</p>' + ui.chips(['Mission', 'Chauffeur', 'Véhicule', 'Type'], actGroup, 'actGroup');
+    h += '<div class="lh cat-t"><b>Toutes les saisies</b></div>' + ui.filters([['Ranger par', ui.chips(['Mission', 'Chauffeur', 'Véhicule', 'Type'], actGroup, 'actGroup')]]);
     if (!l.length) return h + '<div class="card"><p class="muted">' + esc('Aucune saisie sur cette période.') + '</p></div>';
     return h + ui.searchArea('act', 'Chercher : chauffeur, type, montant, date, véhicule', function (q) {
       var m = l.filter(function (e) { return U.found(q, expenseKey(e)); });
@@ -244,14 +243,14 @@
     list.forEach(function (e) { var k = grpKey(e, by); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(e); });
     var sums = {}; order.forEach(function (k) { var x = 0; groups[k].forEach(function (e) { x += num(e.amount); }); sums[k] = x; });
     if (by !== 0) order.sort(function (a, b) { return sums[b] - sums[a]; });
-    return '<div class="list">' + order.map(function (k) {
+    return ui.box(order.map(function (k) {
       var items = groups[k], todo = 0, t = by === 0 ? find(S.trips, k) : null, op = !!t && str(t.status) === 'en_cours';
       items.forEach(function (e) { if (C.toCheck(e)) todo++; });
       var col = by === 3 ? C.catColor(k) : by === 0 ? (op ? BLUE : GREY) : BLUE, ic = by === 0 ? (t ? 'route' : 'receipt') : by === 1 ? 'person' : by === 2 ? 'truck' : C.catIcon(k);
-      var sub = by === 0 ? (t ? dash(str(t.driverName)) + (str(t.truckPlate) !== '' ? ' · ' + str(t.truckPlate) : '') + ' · ' + U.date(num(t.departAt)) + ' · ' + (op ? 'en route' : 'terminé') : 'Dépenses sans voyage') : by === 1 ? 'Chauffeur' : by === 2 ? 'Véhicule' : 'Type de dépense';
-      return '<button type="button" class="item" data-act="grp" data-arg="' + esc(k) + '">' + ui.badge(ic, col, ui.tint(col, 0.85), 40) + '<span class="grow"><b' + (k !== '' && (by === 1 || by === 2) ? ' data-notr' : '') + '>' + esc(grpName(k, by)) + '</b><span>' + esc(sub) + '</span>' +
-        '<small>' + esc(items.length + ' saisie' + (items.length > 1 ? 's' : '')) + (todo ? ' · <span class="neg fort">' + esc(todo + ' à vérifier') + '</span>' : '') + '</small></span><span class="val neg">' + esc(U.money(sums[k])) + '</span>' + IC('chevron', 18, 'chev') + '</button>';
-    }).join('') + '</div>';
+      var sub = by === 0 ? (t ? dash(str(t.driverName)) + (str(t.truckPlate) !== '' ? ' · ' + str(t.truckPlate) : '') + ' · ' + U.date(num(t.departAt)) + ' · ' + (op ? 'en route' : 'terminé') : 'Dépenses sans voyage') : '';   /* le nom de la colonne le dit déjà (v41) */
+      return '<button type="button" class="item" data-act="grp" data-arg="' + esc(k) + '">' + ui.badge(ic, col, ui.tint(col, 0.85), 40) + '<span class="grow"><b' + (k !== '' && (by === 1 || by === 2) ? ' data-notr' : '') + '>' + esc(grpName(k, by)) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') +
+        '<small class="un">' + esc(items.length + ' saisie' + (items.length > 1 ? 's' : '')) + (todo ? ' · <span class="neg fort">' + esc(todo + ' à vérifier') + '</span>' : '') + '</small></span><span class="val neg">' + esc(U.money(sums[k])) + '</span>' + IC('chevron', 18, 'chev') + '</button>';
+    }), ui.th(['Mission', 'Chauffeur', 'Véhicule', 'Type de dépense'][by], by === 0 ? 'Chauffeur, véhicule et saisies' : 'Nombre de saisies', { badge: 40, val: 'Total' }));
   }
   /* Le détail d'une ligne : la même carte qu'avant (part de chaque type, saisies avec leurs reçus, frais de voyage, « Tout valider »), dans la fenêtre de droite */
   function groupDetail(list, by, k) {
