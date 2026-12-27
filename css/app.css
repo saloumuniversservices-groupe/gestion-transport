@@ -590,3 +590,7 @@ details.dt-ca[open] > summary { border-bottom: 1.5px solid #E5E7EB; }
 .dt-ca > .dt-list { border: 0; border-radius: 0; }
 details.dt-dr[open] > summary { background: var(--blue-bg); border-bottom: 1.5px solid #C9D3E8; }
 details.dt-dr > .dt-in { padding: 2px 10px 12px; background: #F8FAFC; }
+/* Toutes les fenêtres de détail en lignes qui s'ouvrent (v37) */
+.dt-solo { margin-top: 8px; }
+details.dt-g[hidden] { display: none; }
+details.dt-g > summary .dt-ft { color: var(--ink); }

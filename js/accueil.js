@@ -240,8 +240,8 @@
     var fg = C.periodFigures(r[0], r[1]), fuel = 0, fuelL = [], expL = [];
     S.expenses.forEach(function (e) {
       if (!inR(num(e.date), r)) return;
-      var line = [U.date(num(e.date)) + ' · ' + str(e.category) + (str(e.truckPlate) !== '' ? ' · ' + str(e.truckPlate) : ''), G.cash(num(e.amount)), '#B91C1C', 'expense/' + str(e.id)];
-      expL.push(line); if (str(e.category) === C.FUEL) { fuel += num(e.amount); fuelL.push(line); }
+      var line = [U.date(num(e.date)) + ' · ' + str(e.category) + (str(e.truckPlate) !== '' ? ' · ' + str(e.truckPlate) : ''), G.cash(num(e.amount)), '#B91C1C', 'expense/' + str(e.id), C.famOf(str(e.category)).n, num(e.amount)];
+      expL.push(line); if (str(e.category) === C.FUEL) { fuel += num(e.amount); fuelL.push([U.date(num(e.date)) + (str(e.byName) !== '' ? ' · ' + str(e.byName) : ''), line[1], line[2], line[3], str(e.truckPlate) !== '' ? str(e.truckPlate) : 'Véhicule pas noté', num(e.amount)]); }
     });
     var tu = tuile('route', '#1E3A8A', 'Voyages', String(trips.length), 'v');
     if (money) tu += tuile('receipt', '#1E3A8A', "Chiffre d'affaires · " + cur, U.money(fg[0]), 'ca');
@@ -253,12 +253,12 @@
     ctx.on('stat', function (a) {
       var k = a.getAttribute('data-arg'), L = [], per = U.date(r[0]) + ' → ' + U.date(r[1] - 1);
       if (k === 'v' || k === 'ca') {
-        trips.slice().sort(function (x, y) { return num(y.departAt) - num(x.departAt); }).forEach(function (t) { L.push([U.date(num(t.departAt)) + ' · ' + C.route(t) + (str(t.client) !== '' ? ' · ' + str(t.client) : ''), G.cash(num(t.price)), '', 'trip/' + str(t.id)]); });
+        trips.slice().sort(function (x, y) { return num(y.departAt) - num(x.departAt); }).forEach(function (t) { L.push([U.date(num(t.departAt)) + ' · ' + C.route(t), G.cash(num(t.price)), '', 'trip/' + str(t.id), str(t.client) !== '' ? str(t.client) : 'Sans client', num(t.price)]); });
         ui.detail(k === 'v' ? 'Voyages' : "Chiffre d'affaires", k === 'v' ? String(trips.length) : G.cash(fg[0]), '', L, 'Les voyages partis du ' + per + '.');
       } else if (k === 'enc') {
-        S.payments.forEach(function (p) { if (p.cancelled === true || !inR(num(p.date), r)) return; var c = U.find(S.clients, str(p.clientId)); L.push([U.date(num(p.date)) + ' · ' + U.dash(str(p.method)) + (c ? ' · ' + str(c.name) : ''), '+' + G.cash(num(p.amount)), '#047857', c ? 'client/' + str(c.id) : '']); });
+        S.payments.forEach(function (p) { if (p.cancelled === true || !inR(num(p.date), r)) return; var c = U.find(S.clients, str(p.clientId)); L.push([U.date(num(p.date)) + ' · ' + U.dash(str(p.method)), '+' + G.cash(num(p.amount)), '#047857', c ? 'client/' + str(c.id) : '', c ? str(c.name) : 'Sans client', num(p.amount)]); });
         ui.detail('Encaissé', G.cash(fg[1]), '#047857', L, 'Les paiements reçus du ' + per + '.');
-      } else if (k === 'dep') ui.detail('Dépenses', G.cash(fg[2]), '#B91C1C', expL, 'Les dépenses du ' + per + ' ; les salaires et les avances versés sont comptés dans le total.');
+      } else if (k === 'dep') ui.detail('Dépenses', G.cash(fg[2]), '#B91C1C', expL, 'Les dépenses du ' + per + ' ; les salaires et les avances versés sont comptés dans le total.', { gtr: 1 });
       else if (k === 'fuel') ui.detail('Carburant', G.cash(fuel), '#2563EB', fuelL, 'Les pleins du ' + per + '.');
       else if (k === 'ben') ui.detail('Bénéfice', G.cash(fg[0] - fg[2]), fg[0] - fg[2] >= 0 ? '#047857' : '#B91C1C', [["Chiffre d'affaires", G.cash(fg[0]), ''], ['Dépenses', '− ' + G.cash(fg[2]), '#B91C1C'], ['Bénéfice', G.cash(fg[0] - fg[2]), fg[0] - fg[2] >= 0 ? '#047857' : '#B91C1C']], 'Du ' + per + ' : le prix des voyages, moins les dépenses.');
     });

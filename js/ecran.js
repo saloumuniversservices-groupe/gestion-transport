@@ -6,8 +6,8 @@
 (function () {
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
-  var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '36';
+  var esc = U.esc, str = U.str, num = U.num;
+  var APP_V = G.APP_V = '37';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -210,28 +210,77 @@
   ui.kpi = function (label, value, color, arg) {
     return '<button type="button" class="kpi" data-act="stat" data-arg="' + esc(arg) + '"><small>' + esc(label) + '</small><b' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</b><i>Voir le détail ›</i></button>';
   };
-  /* Le détail d'une case : une fenêtre, à droite sur toute la hauteur sur ordinateur. lines = [[nom, valeur, couleur]] ou du HTML */
-  ui.detail = function (title, value, color, lines, note) {
-    /* Comme les fenêtres de détail de Gestion SU (v27) : le chiffre dans une case décorée, une recherche, puis les lignes */
-    var h = '<div class="dt-top"><small>' + esc(title) + '</small><div class="dt-v"' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</div>' + (note ? '<p class="small muted">' + esc(note) + '</p>' : '') + '</div>';
-    if (typeof lines === 'string') h += lines;
-    else {
-      if (lines.length > 5) h += '<input type="search" class="dt-q" placeholder="Chercher dans cette liste" aria-label="Chercher dans cette liste">';
-      h += lines.length ? '<div class="dt-list">' + lines.map(function (l) {
-        return l[3] ? '<button type="button" class="kv dt-l" data-dgo="' + esc(l[3]) + '"><span>' + esc(l[0]) + '</span><b' + (l[2] ? ' style="color:' + l[2] + '"' : '') + '>' + esc(l[1]) + '</b></button>' : ui.kv(l[0], l[1], { color: l[2] });
-      }).join('') + '</div><p class="small muted dt-n">' + esc(lines.length + (lines.length > 1 ? ' lignes' : ' ligne')) + '</p>' : '<p class="muted">Rien à montrer pour l\'instant.</p>';
+  /* Les périodes des fenêtres de détail et de la page Dépenses : aujourd'hui, cette semaine (depuis lundi), ce mois, cette année, tout */
+  ui.PERIODS = ["Aujourd'hui", 'Cette semaine', 'Ce mois', 'Cette année', 'Tout'];
+  ui.since = function (p) {
+    if (p === 0) return U.startOfDay(Date.now());
+    var d = new Date(U.startOfDay(Date.now()));
+    if (p === 1) { d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }
+    if (p === 2) { d.setDate(1); return d.getTime(); }
+    if (p === 3) { d.setMonth(0, 1); return d.getTime(); }
+    return 0;
+  };
+  /* Le détail d'une case : une fenêtre, à droite sur toute la hauteur sur ordinateur.
+     lines = [[nom, valeur, couleur, page à ouvrir, groupe, montant, date]] ou du HTML.
+     Toutes les fenêtres de détail se lisent de la même façon (v37) : des lignes courtes (un nom et son total) ; on touche une ligne, elle s'ouvre
+     sur place et montre son détail ; rien n'est ouvert d'avance. Une ligne qui a un groupe (5e case) est rangée sous la ligne de ce groupe.
+     o.per : les périodes en haut (o.per0 = celle du départ) : chaque ligne donne alors son montant (6e case) et sa date (7e) ; le chiffre du haut est recompté.
+     o.groupTotal : { groupe: montant } quand le total d'un groupe n'est pas la somme de ses lignes ; o.money(n) : comment écrire un total ;
+     o.count : le chiffre du haut est le nombre de lignes ; o.gtr : les noms des groupes se traduisent (catégories), sinon ce sont des noms propres. */
+  ui.detail = function (title, value, color, lines, note, o) {
+    o = o || {};
+    var per = o.per0 == null ? 4 : o.per0, fmt = o.money || function (n) { return G.cash(n); };
+    var sh = ui.sheet(title, ''); sh.el.classList.add('side');
+    function row(l) {
+      return l[3] ? '<button type="button" class="kv dt-l" data-dgo="' + esc(l[3]) + '"><span>' + esc(l[0]) + '</span><b' + (l[2] ? ' style="color:' + l[2] + '"' : '') + '>' + esc(l[1]) + '</b></button>' : ui.kv(l[0], l[1], { color: l[2] });
     }
-    var sh = ui.sheet(title, h); sh.el.classList.add('side');
-    var q = sh.body.querySelector('.dt-q');
-    if (q) q.addEventListener('input', function () {
-      var v = U.fold ? U.fold(q.value) : q.value.toLowerCase();
-      [].forEach.call(sh.body.querySelectorAll('.dt-list > .kv'), function (r) { var t = r.textContent; t = U.fold ? U.fold(t) : t.toLowerCase(); r.hidden = v !== '' && t.indexOf(v) < 0; });
+    function paint() {
+      var h = '', L = lines, val = value;
+      if (typeof lines !== 'string' && o.per) {
+        var since = ui.since(per), sum = 0;
+        L = lines.filter(function (l) { return since === 0 || num(l[6]) >= since; });
+        L.forEach(function (l) { sum += num(l[5]); });
+        val = o.count ? String(L.length) : fmt(sum);
+        h += '<div class="tabs petits dt-per">' + ui.PERIODS.map(function (x, i) { return '<button type="button" class="tab' + (i === per ? ' on' : '') + '" data-fp="' + i + '">' + esc(x) + '</button>'; }).join('') + '</div>';
+      }
+      h += '<div class="dt-top"><small>' + esc(title) + '</small><div class="dt-v"' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(val) + '</div>' + (note ? '<p class="small muted">' + esc(note) + '</p>' : '') + '</div>';
+      if (typeof lines === 'string') h += lines;
+      else if (!L.length) h += '<p class="muted">Rien à montrer pour l\'instant.</p>';
+      else if (L.some(function (l) { return l[4] != null && l[4] !== ''; })) {
+        var gk = [], gs = {}, gl = {}, solo = [];
+        L.forEach(function (l) {
+          if (l[4] == null || l[4] === '') { solo.push(l); return; }
+          var g = String(l[4]); if (!(g in gl)) { gk.push(g); gl[g] = []; gs[g] = 0; }
+          gl[g].push(l); gs[g] += num(l[5]);
+        });
+        if (o.groupTotal) gk.forEach(function (g) { if (g in o.groupTotal) gs[g] = o.groupTotal[g]; });
+        gk.sort(function (x, y) { return Math.abs(gs[y]) - Math.abs(gs[x]); });
+        if (gk.length > 5) h += '<input type="search" class="dt-q" placeholder="Chercher dans cette liste" aria-label="Chercher dans cette liste">';
+        h += gk.map(function (g) {
+          var c = o.gcolor || gl[g][0][2] || '';
+          return '<details class="dt-ca dt-g"><summary class="dt-sum"><span class="grow"><b' + (o.gtr ? '' : ' data-notr') + '>' + esc(g) + '</b></span><b class="dt-ft"' + (c ? ' style="color:' + c + '"' : '') + '>' + esc(fmt(gs[g])) +
+            '</b><span class="dt-ch">›</span></summary><div class="dt-list">' + gl[g].map(row).join('') + '</div></details>';
+        }).join('') + (solo.length ? '<div class="dt-list dt-solo">' + solo.map(row).join('') + '</div>' : '') +
+          '<p class="small muted dt-n">' + esc(gk.length + (gk.length > 1 ? ' lignes' : ' ligne')) + '</p>';
+      } else {
+        if (L.length > 5) h += '<input type="search" class="dt-q" placeholder="Chercher dans cette liste" aria-label="Chercher dans cette liste">';
+        h += '<div class="dt-list">' + L.map(row).join('') + '</div><p class="small muted dt-n">' + esc(L.length + (L.length > 1 ? ' lignes' : ' ligne')) + '</p>';
+      }
+      sh.body.innerHTML = h;
+    }
+    sh.body.addEventListener('input', function (e) {
+      var q = e.target; if (!q.classList || !q.classList.contains('dt-q')) return;
+      var v = q.value.toLowerCase();
+      [].forEach.call(sh.body.querySelectorAll('details.dt-g, .dt-list:not(details .dt-list) > .kv'), function (r) { r.hidden = v !== '' && r.textContent.toLowerCase().indexOf(v) < 0; });
     });
     /* une ligne touchée : la fenêtre se ferme d'abord (Retour), puis sa page s'ouvre ; le Retour de cette page ramène à la page d'avant */
     sh.body.addEventListener('click', function (e) {
+      var p = o.per && e.target.closest('[data-fp]');
+      if (p) { per = +p.getAttribute('data-fp'); paint(); return; }
       var b = e.target.closest('[data-dgo]'); if (!b) return;
       var to = b.getAttribute('data-dgo'); sh.after = function () { G.go(to); }; sh.close();
     });
+    paint();
     return sh;
   };
 

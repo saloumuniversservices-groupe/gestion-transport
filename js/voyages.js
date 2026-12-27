@@ -142,10 +142,11 @@
         var k = a.getAttribute('data-arg'), L = [];
         shown.forEach(function (t) {
           var pr = num(t.price), pd = Math.min(pr, C.paidForTrip(str(t.id))), v = k === 'ca' ? pr : k === 'enc' ? pd : pr - pd;
-          if (v > 0) L.push([U.date(num(t.departAt)) + ' · ' + C.route(t) + (str(t.client) !== '' ? ' · ' + str(t.client) : ''), G.cash(v), k === 'rest' ? '#B91C1C' : k === 'enc' ? '#047857' : '', 'trip/' + str(t.id)]);
+          /* une ligne par client (v37) ; touchée, elle montre ses voyages */
+          if (v > 0) L.push([U.date(num(t.departAt)) + ' · ' + C.route(t), G.cash(v), k === 'rest' ? '#B91C1C' : k === 'enc' ? '#047857' : '', 'trip/' + str(t.id), str(t.client) !== '' ? str(t.client) : 'Sans client', v, num(t.departAt)]);
         });
-        if (k === 'ca') ui.detail('Prix des voyages', G.cash(ca), '', L, 'Le prix de chaque voyage de cette liste.');
-        else if (k === 'enc') ui.detail('Encaissé', G.cash(enc), '#047857', L, 'Ce qui est déjà payé sur chaque voyage.');
+        if (k === 'ca') ui.detail('Prix des voyages', G.cash(ca), '', L, 'Le prix de chaque voyage de cette liste.', { per: 1 });
+        else if (k === 'enc') ui.detail('Encaissé', G.cash(enc), '#047857', L, 'Ce qui est déjà payé sur chaque voyage.', { per: 1 });
         else ui.detail('Reste', G.cash(Math.max(0, ca - enc)), ca - enc > 0 ? '#B91C1C' : '#047857', L, 'Ce qui reste à encaisser sur chaque voyage.');
       });
     }

@@ -34,15 +34,8 @@
   /* ---------- Dépenses des chauffeurs ---------- */
   var actPeriod = 4, actGroup = 3, actCat = '';   /* période : aujourd'hui, cette semaine, ce mois, cette année, tout ; rangé par : mission, chauffeur, véhicule, type (au départ : par type, chaque catégorie à part) ; actCat : la catégorie choisie */
   function cash(v) { return U.money(v) + ' ' + cur(); }
-  var PERIODS = ["Aujourd'hui", 'Cette semaine', 'Ce mois', 'Cette année', 'Tout'];
-  function sinceOf(p) {
-    if (p === 0) return U.startOfDay(Date.now());
-    var d = new Date(U.startOfDay(Date.now()));
-    if (p === 1) { d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }   /* cette semaine : depuis lundi */
-    if (p === 2) { d.setDate(1); return d.getTime(); }
-    if (p === 3) { d.setMonth(0, 1); return d.getTime(); }                                  /* cette année */
-    return 0;
-  }
+  var PERIODS = ui.PERIODS;
+  function sinceOf(p) { return ui.since(p); }
   function whenOf(e) { return num(e.date) > 0 ? num(e.date) : num(e.createdAt); }
   /* La part de chaque type de dépense : une barre de couleurs et sa légende */
   function shareBar(items, total) {
@@ -213,15 +206,16 @@
     h += '<div class="tete"><div class="stats deux">' + ui.kpi('Total dépensé · ' + cur(), U.money(tot), '', 't') + ui.kpi('Pour les voyages · ' + cur(), U.money(voy), '', 'm') +
       ui.kpi('Hors voyage · ' + cur(), U.money(hors), '', 'h') + ui.kpi('Sans reçu', noN + ' saisie' + (noN > 1 ? 's' : ''), noN ? '#FCA5A5' : '#86EFAC', 'r') + '</div></div>';
     ctx.on('stat', function (a) {
-      var k = a.getAttribute('data-arg'), m = l.filter(function (e) { return k === 't' || (k === 'v' && C.toCheck(e)) || (k === 'm' && str(e.tripId) !== '') || (k === 'h' && str(e.tripId) === '') || (k === 'r' && e.hasPhoto !== true); });
+      /* Comme toutes les fenêtres de détail (v37) : les périodes en haut, une ligne par famille de dépenses ; touchée, elle montre ses dépenses */
+      var k = a.getAttribute('data-arg'), m = all.filter(function (e) { return (!only || C.toCheck(e)) && (k === 't' || (k === 'v' && C.toCheck(e)) || (k === 'm' && str(e.tripId) !== '') || (k === 'h' && str(e.tripId) === '') || (k === 'r' && e.hasPhoto !== true)); });
       var L = m.map(function (e) {
-        return [U.date(whenOf(e)) + ' · ' + str(e.category) + (str(e.byName) !== '' ? ' · ' + str(e.byName) : '') + '', cash(num(e.amount)), RED, 'expense/' + str(e.id)];
-      });
-      if (k === 't') ui.detail('Total dépensé', cash(tot), RED, L, 'Chaque dépense de la période choisie.');
-      else if (k === 'v') ui.detail('À vérifier', cash(chk), chkN ? ORANGE : GREEN, L, 'Les dépenses que personne n\'a encore validées.');
-      else if (k === 'm') ui.detail('Pour les voyages', cash(voy), RED, L, 'Les dépenses faites pendant un voyage : carburant, péage, repas…');
-      else if (k === 'h') ui.detail('Hors voyage', cash(hors), RED, L, 'Les dépenses sans voyage : entretien, dépannage, frais généraux…');
-      else ui.detail('Sans reçu', cash(noR), noN ? RED : GREEN, L, 'Les dépenses sans photo de reçu.');
+        return [U.date(whenOf(e)) + ' · ' + str(e.category) + (str(e.byName) !== '' ? ' · ' + str(e.byName) : '') + '', cash(num(e.amount)), RED, 'expense/' + str(e.id), C.famOf(str(e.category)).n, num(e.amount), whenOf(e)];
+      }), O = { per: 1, per0: actPeriod, gtr: 1 };
+      if (k === 't') ui.detail('Total dépensé', cash(tot), RED, L, 'Chaque dépense de la période choisie.', O);
+      else if (k === 'v') ui.detail('À vérifier', cash(chk), chkN ? ORANGE : GREEN, L, 'Les dépenses que personne n\'a encore validées.', O);
+      else if (k === 'm') ui.detail('Pour les voyages', cash(voy), RED, L, 'Les dépenses faites pendant un voyage : carburant, péage, repas…', O);
+      else if (k === 'h') ui.detail('Hors voyage', cash(hors), RED, L, 'Les dépenses sans voyage : entretien, dépannage, frais généraux…', O);
+      else ui.detail('Sans reçu', cash(noR), noN ? RED : GREEN, L, 'Les dépenses sans photo de reçu.', O);
     });
     h += '<p class="small muted filtre-t">Période</p>' + ui.chips(PERIODS, actPeriod, 'actPeriod');
     h += '<div class="lh cat-t"><b>Par catégorie</b></div><div class="tuiles cats">' + C.FAMS.map(function (f) {

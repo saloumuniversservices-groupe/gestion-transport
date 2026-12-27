@@ -422,7 +422,14 @@
     ctx.on('stat', function (a) {
       var k = a.getAttribute('data-arg'), L = [];
       if (k === 'rec') { missions.forEach(function (t) { L.push([U.date(num(t.departAt)) + ' · ' + C.route(t), cash(num(t.price)), GREEN, 'trip/' + str(t.id)]); }); ui.detail('Recettes apportées', cash(rec), GREEN, L, 'Le prix de chaque mission, ' + lab + '.'); }
-      else if (k === 'dep') { Object.keys(byCat).sort(function (x, y) { return byCat[y] - byCat[x]; }).forEach(function (c) { L.push([c, cash(byCat[c]), RED]); }); ui.detail('Dépenses', cash(spent), RED, L, 'Ses dépenses par catégorie, ' + lab + '.'); }
+      else if (k === 'dep') {
+        /* une ligne par catégorie (v37) ; touchée, elle montre ses dépenses */
+        S.expenses.slice().sort(function (x, y) { return num(y.date) - num(x.date); }).forEach(function (e) {
+          if (!C.expenseOfDriver(e, id) || num(e.date) < start) return;
+          L.push([U.date(num(e.date)) + (str(e.truckPlate) !== '' ? ' · ' + str(e.truckPlate) : ''), cash(num(e.amount)), RED, 'expense/' + str(e.id), str(e.category) !== '' ? str(e.category) : 'Autre', num(e.amount)]);
+        });
+        ui.detail('Dépenses', cash(spent), RED, L, 'Ses dépenses par catégorie, ' + lab + '.', { gtr: 1 });
+      }
       else ui.detail('Bénéfice', cash(rec - spent), rec - spent >= 0 ? GREEN : RED, [['Recettes apportées', cash(rec), GREEN], ['Dépenses', '− ' + cash(spent), RED], ['Bénéfice', cash(rec - spent)]], 'Recettes − dépenses, ' + lab + '.');
     });
     h += '<div class="puces">' + (str(d.phone) === '' ? '' : '<span data-notr>' + esc(str(d.phone)) + '</span>') + '<span>' + esc(missions.length + ' mission' + (missions.length > 1 ? 's' : '')) + '</span>' +
