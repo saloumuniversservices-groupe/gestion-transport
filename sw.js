@@ -12,7 +12,8 @@ self.addEventListener('fetch', function (e) {
   if (!same && !fb) return; /* base de données, connexion, cartes : jamais touchées */
   if (same && /version\.json$/.test(u.pathname)) return;
   if (r.mode === 'navigate' || (same && /\/(index\.html)?$/.test(u.pathname))) {
-    e.respondWith(fetch(r.url, { cache: 'no-store', credentials: 'same-origin' }).then(function (res) { var c = res.clone(); if (res.ok) caches.open(CACHE).then(function (ca) { ca.put('/', c); }); return res; }).catch(function () { return caches.match('/').then(function (m) { return m || caches.match(r); }); }));
+    /* une adresse neuve à chaque fois : le serveur ne rend jamais une ancienne page gardée (mise à jour rapide, v35) */
+    e.respondWith(fetch(u.origin + u.pathname + (u.search ? u.search + '&' : '?') + 't=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' }).then(function (res) { var c = res.clone(); if (res.ok) caches.open(CACHE).then(function (ca) { ca.put('/', c); }); return res; }).catch(function () { return caches.match('/').then(function (m) { return m || caches.match(r); }); }));
     return;
   }
   if (fb || u.search.indexOf('v=') >= 0 || /\.(png|jpg|jpeg|svg|webp|ico|woff2?)$/.test(u.pathname)) {

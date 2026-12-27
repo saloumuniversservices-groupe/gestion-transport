@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '34';
+  var APP_V = G.APP_V = '35';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -775,25 +775,62 @@
     acts = { retry: retry };
   });
 
-  /* Nouvelle version : le logiciel se recharge tout seul à un moment calme. */
-  var lastCheck = 0;
+  /* Nouvelle version : le logiciel se recharge tout seul, vite (v35).
+     Il regarde version.json toutes les 30 secondes, et aussi au retour à l'écran, au retour du réseau et à chaque changement de page
+     (au plus toutes les 15 secondes). Dès qu'un nouveau numéro est vu : les fichiers de la nouvelle version sont gardés dans l'appareil
+     (rechargement instantané), puis la page se recharge au premier moment calme (aucune fenêtre ouverte, personne n'écrit), regardé chaque seconde. */
+  var lastCheck = 0, newV = '', upReady = false, upTimer = 0;
+  function upCalm() {
+    var a = document.activeElement;
+    return !sheets.length && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.nodeName) && a.type !== 'search' && a.type !== 'checkbox' && a.type !== 'radio');
+  }
+  function upTried(v) { try { var t = (sessionStorage.getItem('gtp_up') || '').split(':'); return t[0] === v && Date.now() - (+t[1] || 0) < 120000; } catch (e) { return false; } }
+  /* Les fichiers de la nouvelle version, gardés d'avance. Rend false si le serveur n'a pas encore la nouvelle page. */
+  function upPrefetch(v) {
+    return fetch('index.html?v=' + v + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      if (t.indexOf('?v=' + v + '"') < 0) return false;
+      if (!window.caches) return true;
+      var urls = [], re = /(?:src|href)="([^"]+\?v=\d+)"/g, m;
+      while ((m = re.exec(t))) urls.push(m[1]);
+      return caches.open('gtp-v1').then(function (c) {
+        return Promise.all(urls.map(function (u) {
+          return c.match(u).then(function (hit) { return hit || fetch(u, { cache: 'no-store' }).then(function (res) { if (res.ok) return c.put(u, res); }); }).catch(function () { });
+        }));
+      }).then(function () { return true; }, function () { return true; });
+    }, function () { return false; });
+  }
+  function upGo() {
+    if (!newV || !upReady) return;
+    if (!upCalm()) { if (!upTimer) upTimer = setInterval(upGo, 1000); return; }
+    if (upTimer) { clearInterval(upTimer); upTimer = 0; }
+    try { sessionStorage.setItem('gtp_up', newV + ':' + Date.now()); } catch (e) { }
+    /* une adresse neuve, pour que le serveur ne rende pas une ancienne page gardée ; le numéro est retiré de l'adresse au démarrage */
+    location.replace(location.pathname + '?v=' + encodeURIComponent(newV) + location.hash);
+  }
   function checkUpdate() {
-    if (Date.now() - lastCheck < 60000) return; lastCheck = Date.now();
+    if (newV) { upGo(); return; }
+    if (Date.now() - lastCheck < 15000) return; lastCheck = Date.now();
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (!j || !j.v || String(j.v) === APP_V) return;
-      var a = document.activeElement;
-      if (sheets.length || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.nodeName))) { lastCheck = 0; return; }
-      location.reload();
+      if (!j || !j.v || String(j.v) === APP_V || newV) return;
+      var v = String(j.v);
+      if (upTried(v)) return;   /* déjà rechargé pour ce numéro il y a moins de 2 minutes : le serveur n'est pas encore à jour */
+      upPrefetch(v).then(function (ok) { if (!ok) return; newV = v; upReady = true; upGo(); });
     }, function () { });
   }
+  G.on('page', function () { checkUpdate(); });
 
   document.addEventListener('DOMContentLoaded', function () {
     app = document.getElementById('app');
+    /* le numéro de version mis dans l'adresse par la mise à jour est retiré */
+    try { if (/[?&]v=\d+/.test(location.search)) history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) { }
     showBusy('Chargement…');
     I.watch(document.body);
     I.init(APP_V).then(function () { G.start(); });
-    setInterval(checkUpdate, 5 * 60000);
+    setInterval(checkUpdate, 30000);
+    setTimeout(checkUpdate, 4000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpdate(); });
+    window.addEventListener('online', checkUpdate);
+    window.addEventListener('focus', checkUpdate);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { });
   });
 })();

@@ -251,6 +251,9 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'guide-bienvenue', hash: '#/guide', full: 0, txt: 1, steps: [{ click: '[data-act=gIntro]' }, { click: '.sheet [data-next]', wait: 500 }] },
     { ...TEL, name: 'guide-gestionnaire', init: U1 + GEST, hash: '#/guide', steps: [{ click: '[data-act=gPart][data-arg="0"]' }, { click: '[data-act=gPart][data-arg="6"]' }] },
     { name: 'guide-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/guide', steps: [{ click: '[data-act=gPart][data-arg="1"]' }] },
+    { ...TEL, name: 'maj-rapide', hash: '#/trips', full: 0, up: '999', wait: 7000 },
+    { ...TEL, name: 'maj-fenetre-ouverte', hash: '#/activity/1', full: 0, up: '999', upTard: 1, upNon: 1, steps: [{ click: '[data-act=actFam][data-arg=ent]', wait: 15500 }, { upOn: 1, eval: "window.dispatchEvent(new Event('online'))", wait: 3500 }] },
+    { ...TEL, name: 'maj-fenetre-fermee', hash: '#/activity/1', full: 0, up: '999', upTard: 1, steps: [{ click: '[data-act=actFam][data-arg=ent]', wait: 15500 }, { upOn: 1, eval: "window.dispatchEvent(new Event('online'))", wait: 3000 }, { click: '.sheet [data-close]', wait: 3000 }] },
     { ...TEL, name: 'a-propos', hash: '#/about', txt: 1 }, { name: 'a-propos-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/about' }, { ...TEL, name: 'confidentialite', hash: '#/privacy', txt: 1 }];
   const only = process.argv[3] && process.argv[3][0] !== '[' ? process.argv[3].split(',') : null;
   const cas = process.argv[3] && process.argv[3][0] === '[' ? JSON.parse(process.argv[3]) : only ? tous.filter(c => only.includes(c.name)) : tous;
@@ -264,6 +267,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     await page.route('**/firebasejs/**', rt => rt.fulfill({ contentType: 'application/javascript', body: rt.request().url().includes('firebase-app-compat') ? IMG + (c.init || '') + don + faux : '' }));
     await page.route('**/leaflet@1.9.4/dist/**', rt => { const f = path.join(LEAF, rt.request().url().split('/').pop()); fs.existsSync(f) ? rt.fulfill({ contentType: f.endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(f) }) : rt.abort(); });
     await page.route('**/server.arcgisonline.com/**', rt => rt.abort());
+    /* up: 'N' : le serveur annonce une nouvelle version N (version.json et index.html), pour essayer la mise à jour toute seule */
+    let upOn = !c.upTard;   /* upTard : la nouvelle version n'est annoncée qu'à l'étape { upOn: 1 } */
+    if (c.up) {
+      await page.route('**/version.json*', rt => upOn ? rt.fulfill({ contentType: 'application/json', body: '{"v":"' + c.up + '"}' }) : rt.continue());
+      await page.route('**/index.html?v=' + c.up + '*', rt => rt.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/\?v=\d+"/g, '?v=' + c.up + '"') }));
+    }
     if (c.wa) await page.addInitScript(() => { window.__wa = []; window.open = u => { window.__wa.push(decodeURIComponent(u)); return null; }; });
     await page.goto('http://localhost:8123/' + (c.hash || ''));
     await page.waitForTimeout(c.wait || 700);
@@ -272,6 +281,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       if (st.fill) await page.fill(st.fill[0], st.fill[1]);
       if (st.type) { await page.fill(st.type[0], ''); await page.type(st.type[0], st.type[1]); }
       if (st.select) await page.selectOption(st.select[0], st.select[1]);
+      if (st.upOn) upOn = true;
       if (st.eval) await page.evaluate(st.eval);
       if (st.file) await page.setInputFiles(st.file[0], st.file[1]);
       await page.waitForTimeout(st.wait || 300);
@@ -281,6 +291,11 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     const err2 = errs.filter(e => !/ERR_FAILED|net::/.test(e));
     console.log('== ' + c.name + ' | déborde: ' + info.over + ' | mots suspects: ' + info.bad + (err2.length ? ' | ' + err2.join(' ; ') : ''));
     if (c.writes) console.log('   écrit : ' + (await page.evaluate(() => JSON.stringify(window.FAUX_WRITES))).replace(/"(img|logo|payQr)":"[^"]{40,}"/g, '"$1":"…image…"').slice(0, 2600));
+    if (c.up) {
+      const up = await page.evaluate(() => { try { return sessionStorage.getItem('gtp_up') || ''; } catch (e) { return ''; } }), fait = up.split(':')[0] === c.up, veut = c.upNon ? false : true;
+      console.log('   mise à jour : ' + (fait ? 'rechargé pour la version ' + c.up : 'pas rechargé') + ' · adresse ' + (await page.evaluate(() => location.search + location.hash)));
+      if (fait !== veut) bad++;
+    }
     if (c.wa) { const wa = await page.evaluate(() => window.__wa); console.log('   message : ' + (wa.length ? wa.join('\n   ---\n') : 'AUCUN')); if (!wa.length) bad++; }
     if (c.pdf) {
       const b64 = await page.evaluate(() => new Promise(ok => { const r = window.GTP.pdfLast; if (!r) { ok(''); return; } const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] + '|' + r.name); fr.readAsDataURL(r.blob); }));
