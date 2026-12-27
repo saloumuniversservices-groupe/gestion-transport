@@ -9,20 +9,20 @@
   var FUEL = 'Carburant', OIL = 'Vidange';
   C.FUEL = FUEL; C.OIL = OIL;
   /* Catégories de dépenses : nom, icône et couleur (Cats.java) */
-  C.CATS = [FUEL, 'Péage', OIL, 'Pneus', 'Réparation', 'Police / route', 'Repas / hébergement', 'Prime chauffeur', 'Chargement', 'Autre'];
-  C.ENTRETIEN = [OIL, 'Pneus', 'Réparation'];
+  C.CATS = [FUEL, 'Péage', OIL, 'Pneus', 'Réparation', 'Police / route', 'Repas / hébergement', 'Prime chauffeur', 'Chargement', 'Dépannage', 'Autre'];
+  C.ENTRETIEN = [OIL, 'Pneus', 'Réparation', 'Dépannage'];
   C.catIcon = function (cat) {
     switch (cat || '') {
       case FUEL: return 'fuel'; case 'Péage': return 'toll'; case OIL: return 'oil'; case 'Pneus': return 'tire';
       case 'Réparation': case 'Entretien': return 'wrench'; case 'Police / route': return 'shield'; case 'Repas / hébergement': return 'food';
-      case 'Prime chauffeur': return 'money'; case 'Chargement': return 'box'; default: return 'receipt';
+      case 'Prime chauffeur': return 'money'; case 'Chargement': return 'box'; case 'Dépannage': return 'truck'; default: return 'receipt';
     }
   };
   C.catColor = function (cat) {
     switch (cat || '') {
       case FUEL: return '#2563EB'; case 'Péage': return '#0891B2'; case OIL: return '#7C3AED'; case 'Pneus': return '#0F766E';
       case 'Réparation': case 'Entretien': return '#DC2626'; case 'Police / route': return '#475569'; case 'Repas / hébergement': return '#EA580C';
-      case 'Prime chauffeur': return '#16A34A'; case 'Chargement': return '#A16207'; default: return '#6B7280';
+      case 'Prime chauffeur': return '#16A34A'; case 'Chargement': return '#A16207'; case 'Dépannage': return '#BE123C'; default: return '#6B7280';
     }
   };
   C.needsKm = function (cat) { return cat === FUEL || cat === OIL; };
@@ -168,6 +168,10 @@
   };
 
   /* ---------- Reçus des chauffeurs ---------- */
+  /* Toutes les dépenses de l'entreprise, la plus récente en haut (page « Dépenses », v29) */
+  C.allEntries = function () {
+    return S.expenses.slice().sort(function (a, b) { return (num(b.date) || num(b.createdAt)) - (num(a.date) || num(a.createdAt)); });
+  };
   C.driverEntries = function () {
     return S.expenses.filter(function (e) { return str(e.byRole) === 'chauffeur'; }).sort(function (a, b) { return num(b.createdAt) - num(a.createdAt); });
   };

@@ -2269,5 +2269,9 @@
  "Liste des véhicules": "Lista de vehículos",
  "Par catégorie": "Por categoría",
  "Toutes les catégories": "Todas las categorías",
- "Chercher dans cette liste": "Buscar en esta lista"
+ "Chercher dans cette liste": "Buscar en esta lista",
+ "Dépannage": "Auxilio mecánico",
+ "Lieu de la panne, dépanneur (facultatif)": "Lugar de la avería, grúa (opcional)",
+ "Chaque dépense de la période choisie.": "Cada gasto del período elegido.",
+ "Aucune dépense pour l'instant. Touchez « + Dépense » pour en noter une ; celles de vos chauffeurs arrivent ici toutes seules.": "Aún no hay gastos. Toque « + Gasto » para anotar uno; los de sus choferes llegan aquí solos."
 }

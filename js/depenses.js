@@ -101,11 +101,12 @@
   }
 
   G.views.activity = function (ctx) {
-    var all = C.driverEntries(), n = 0;
+    /* Toutes les dépenses de l'entreprise, pas seulement celles des chauffeurs (v29) */
+    var all = C.allEntries(), n = 0;
     all.forEach(function (e) { if (C.toCheck(e)) n++; });
     var only = ctx.arg === '' ? n > 0 : ctx.arg === '0';
     if (n === 0) only = false;
-    ctx.head({ title: 'Dépenses des chauffeurs', sub: all.length + ' saisie' + (all.length > 1 ? 's' : '') + ' · ' + n + ' à vérifier' });
+    ctx.head({ title: 'Dépenses', sub: all.length + ' dépense' + (all.length > 1 ? 's' : '') + ' · ' + n + ' à vérifier', action: G.has('depenses') && !G.is.viewer() ? { label: '+ Dépense', act: 'expenseNew' } : null });
     var h = ui.tabs(['À vérifier (' + n + ')', 'Toutes'], only ? 0 : 1, 'activity');
     var since = sinceOf(actPeriod);
     var l0 = all.filter(function (e) { return (!only || C.toCheck(e)) && (since === 0 || whenOf(e) >= since); });
@@ -132,7 +133,7 @@
     ctx.on('actGroup', function (a) { actGroup = +a.getAttribute('data-arg'); G.refresh(); });
     ctx.on('actCatAll', function () { actCat = ''; G.refresh(); });
     ctx.on('grp', function (a) { groupDetail(l, actGroup, str(a.getAttribute('data-arg'))); });
-    if (!all.length) return h + '<div class="card"><p class="muted">' + esc("Aucune saisie pour l'instant. Donnez un code d'accès à vos chauffeurs (menu › Équipe et accès › Inviter un chauffeur).") + '</p></div>';
+    if (!all.length) return h + '<div class="card"><p class="muted">' + esc("Aucune dépense pour l'instant. Touchez « + Dépense » pour en noter une ; celles de vos chauffeurs arrivent ici toutes seules.") + '</p></div>';
     /* Les 4 cases du haut : total, à vérifier, carburant, sans reçu ; chacune ouvre son détail */
     var tot = 0, chk = 0, chkN = 0, fuel = 0, lit = 0, noR = 0, noN = 0;
     l.forEach(function (e) {
@@ -148,7 +149,7 @@
       var L = m.map(function (e) {
         return [U.date(whenOf(e)) + ' · ' + str(e.category) + (str(e.byName) !== '' ? ' · ' + str(e.byName) : '') + (k === 'c' ? ' · ' + C.fmtLiters(dbl(e.liters)) + ' L · ' + priceText(e) + ' / L' : ''), cash(num(e.amount)), RED, 'expense/' + str(e.id)];
       });
-      if (k === 't') ui.detail('Total dépensé', cash(tot), RED, L, 'Chaque dépense notée par un chauffeur sur la période choisie.');
+      if (k === 't') ui.detail('Total dépensé', cash(tot), RED, L, 'Chaque dépense de la période choisie.');
       else if (k === 'v') ui.detail('À vérifier', cash(chk), chkN ? ORANGE : GREEN, L, 'Les dépenses que personne n\'a encore validées.');
       else if (k === 'c') ui.detail('Carburant', cash(fuel), BLUE, L, lit > 0 ? C.fmtLiters(lit) + ' L · ' + C.fmtPrice(fuel / lit) + ' ' + cur() + ' le litre en moyenne' : '');
       else ui.detail('Sans reçu', cash(noR), noN ? RED : GREEN, L, 'Les dépenses sans photo de reçu.');
@@ -348,9 +349,9 @@
   }
   G.pickCategory = pickCategory;
 
-  var AMOUNT_HINT = { 'Carburant': 45000, 'Péage': 3000, 'Vidange': 35000, 'Pneus': 150000, 'Réparation': 25000, 'Police / route': 2000, 'Repas / hébergement': 5000, 'Prime chauffeur': 10000, 'Chargement': 15000 };
+  var AMOUNT_HINT = { 'Carburant': 45000, 'Péage': 3000, 'Vidange': 35000, 'Pneus': 150000, 'Réparation': 25000, 'Police / route': 2000, 'Repas / hébergement': 5000, 'Prime chauffeur': 10000, 'Chargement': 15000, 'Dépannage': 30000 };
   var NOTE_LABEL = { 'Carburant': 'Station (facultatif)', 'Péage': 'Lieu du péage (facultatif)', 'Vidange': 'Garage (facultatif)', 'Pneus': 'Détail (facultatif)', 'Réparation': 'Panne réparée (facultatif)',
-    'Police / route': 'Lieu du contrôle (facultatif)', 'Repas / hébergement': 'Où (facultatif)', 'Prime chauffeur': 'Motif (facultatif)', 'Chargement': 'Détail (facultatif)' };
+    'Police / route': 'Lieu du contrôle (facultatif)', 'Repas / hébergement': 'Où (facultatif)', 'Prime chauffeur': 'Motif (facultatif)', 'Chargement': 'Détail (facultatif)', 'Dépannage': 'Lieu de la panne, dépanneur (facultatif)' };
   function lastName(n) { var p = str(n).trim().split(/\s+/); return p[p.length - 1]; }
   /* Exemple de note selon la catégorie et le pays (exNote) */
   function exNote(cat) {
