@@ -7,10 +7,13 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '38';
+  var APP_V = G.APP_V = '39';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
-  var groupsOpen = {}, groupsShut = {};
+  /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
+     menuPick = { p: page, g: rubrique dépliée à la main ('' = tout fermé) } tient tant qu'on reste sur la même page. */
+  var menuPick = null, menuSubs = {};
+  function menuPage() { return cur.screen + '/' + cur.arg; }
   var ui = G.ui = {};
 
   /* ---------- Petites briques ---------- */
@@ -544,9 +547,33 @@
       (badge ? '<span class="m-badge">' + esc(badge) + '</span>' : '') + '</button>';
   }
   function mGroup(key, icon, label, on, subs, badge) {
-    var open = groupsOpen[key] || (on && !groupsShut[key]);
+    var open = menuPick && menuPick.p === menuPage() ? menuPick.g === key : on;
+    menuSubs[key] = subs.map(function (s) { return '<button type="button" class="m-item m-sub"' + (s[2] ? ' data-act="' + s[2] + '"' : ' data-go="' + esc(s[1]) + '"') + '><span class="grow">' + esc(s[0]) + '</span>' + (s[3] ? '<span class="m-badge">' + esc(String(s[3])) + '</span>' : '') + '</button>'; }).join('');
     return '<button type="button" class="m-item' + (on ? ' on' : '') + '" data-grp="' + key + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + IC(icon, 22) + '<span class="grow">' + esc(label) + '</span>' + (badge ? '<span class="m-badge">' + esc(String(badge)) + '</span>' : '') + IC('chevron', 18, 'm-chev') + '</button>' +
-      (open ? subs.map(function (s) { return '<button type="button" class="m-item m-sub"' + (s[2] ? ' data-act="' + s[2] + '"' : ' data-go="' + esc(s[1]) + '"') + '><span class="grow">' + esc(s[0]) + '</span>' + (s[3] ? '<span class="m-badge">' + esc(String(s[3])) + '</span>' : '') + '</button>'; }).join('') : '');
+      (open ? '<div class="m-kids">' + menuSubs[key] + '</div>' : '');
+  }
+  /* Une rubrique touchée : elle se déplie en glissant, celle qui était ouverte se referme ; touchée de nouveau, elle se referme */
+  function menuTap(g) {
+    var key = g.getAttribute('data-grp'), on = g.getAttribute('aria-expanded') !== 'true', l = g.closest('.m-list');
+    menuPick = { p: menuPage(), g: on ? key : '' };
+    if (!l) { buildMenu(); return; }
+    [].forEach.call(l.querySelectorAll('[data-grp][aria-expanded=true]'), function (o) { o.setAttribute('aria-expanded', 'false'); });
+    [].forEach.call(l.querySelectorAll('.m-kids'), function (k) {
+      k.style.maxHeight = k.scrollHeight + 'px'; k.offsetHeight; k.style.maxHeight = '0';
+      setTimeout(function () { if (k.parentNode) k.parentNode.removeChild(k); }, 230);
+    });
+    if (!on) return;
+    g.setAttribute('aria-expanded', 'true');
+    var n = document.createElement('div'); n.className = 'm-kids'; n.innerHTML = menuSubs[key] || ''; I.tree(n);
+    n.style.maxHeight = '0'; g.parentNode.insertBefore(n, g.nextSibling); n.offsetHeight; n.style.maxHeight = n.scrollHeight + 'px';
+    /* la rubrique en entier reste à l'écran : le menu défile tout seul s'il le faut */
+    setTimeout(function () {
+      n.style.maxHeight = '';
+      if (!n.parentNode) return;
+      var a = g.getBoundingClientRect(), b = n.getBoundingClientRect(), r = l.getBoundingClientRect(), d = 0;
+      if (a.top < r.top) d = a.top - r.top - 8; else if (b.bottom > r.bottom) d = Math.min(b.bottom - r.bottom + 12, a.top - r.top - 8);
+      if (d) l.scrollBy({ top: d, behavior: 'smooth' });
+    }, 250);
   }
   function buildMenu() {
     var m = document.getElementById('menu'); if (!m) return;
@@ -701,7 +728,7 @@
     scrolls[navN] = window.scrollY;
     if (replace) history.replaceState({ n: navN, s: 0 }, '', h);
     else { navN++; history.pushState({ n: navN, s: 0 }, '', h); }
-    cur = parse(); render(); window.scrollTo(0, 0);
+    menuPick = null; cur = parse(); render(); window.scrollTo(0, 0);
   };
   G.canBack = function () { return navN > 0; };
   G.back = function () { if (navN > 0 || sheets.length) history.back(); else G.go('home', true); };
@@ -711,7 +738,7 @@
     if (!shellOn) return;
     scrolls[navN] = window.scrollY;
     navN = st.n || 0;
-    cur = parse(); render();
+    menuPick = null; cur = parse(); render();
     var y = scrolls[navN] || 0;
     window.scrollTo(0, y); setTimeout(function () { window.scrollTo(0, y); }, 60);
   });
@@ -772,7 +799,7 @@
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
     var g = e.target.closest('[data-grp]');
-    if (g) { var k = g.getAttribute('data-grp'), open = g.getAttribute('aria-expanded') === 'true'; groupsOpen[k] = !open; groupsShut[k] = open; buildMenu(); return; }
+    if (g) { menuTap(g); return; }
     var a = e.target.closest('[data-act]');
     if (a && !a.disabled) {
       var name = a.getAttribute('data-act'), f = acts[name] || common[name];

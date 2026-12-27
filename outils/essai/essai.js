@@ -103,6 +103,13 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { name: 'mois-detail-recettes-ordi', w: 1366, h: 768, init: U1, full: 0, hash: '#/month/' + MS0, steps: [{ click: '[data-act=stat][data-arg=rec]', wait: 400 }] },
     { ...TEL, name: 'station-detail-servi', hash: '#/station/s3', full: 0, txt: 1, steps: [{ click: '[data-act=stat][data-arg=srv]', wait: 400 }] },
     { ...TEL, name: 'factures-rubrique', hash: '#/invoices', txt: 1 }, { ...TEL, name: 'consommation', hash: '#/conso', txt: 1 },
+    /* Le menu, une seule rubrique dépliée à la fois (v39) */
+    { name: 'menu-une-seule', w: 1536, h: 695, init: U1, hash: '#/home', menu: 'clients', steps: [{ click: '[data-grp=trips]', wait: 400 }, { click: '[data-grp=clients]', wait: 500 }] },
+    { name: 'menu-referme', w: 1536, h: 695, init: U1, hash: '#/home', menu: '', steps: [{ click: '[data-grp=clients]', wait: 400 }, { click: '[data-grp=clients]', wait: 500 }] },
+    { name: 'menu-suit-la-page', w: 1536, h: 695, init: U1, hash: '#/trips/0', menu: 'money', steps: [{ click: '[data-grp=clients]', wait: 400 }, { click: '[data-grp=money]', wait: 500 }, { click: '#menu [data-go="activity"]', wait: 500 }] },
+    { name: 'menu-retour', w: 1536, h: 695, init: U1, hash: '#/trips/0', menu: 'trips', steps: [{ click: '[data-grp=clients]', wait: 400 }, { click: '#menu [data-go="clients/1"]', wait: 500 }, { click: '[data-act=back]', wait: 500 }] },
+    { name: 'menu-tout-en-bas', w: 1536, h: 695, init: U1, hash: '#/home', menu: 'params', steps: [{ click: '[data-grp=params]', wait: 1100 }] },
+    { ...TEL, name: 'menu-tel-une-seule', hash: '#/bons', full: 0, menu: 'money', steps: [{ click: '[data-act=menu]', wait: 400 }, { click: '[data-grp=trips]', wait: 500 }, { click: '[data-grp=money]', wait: 900 }] },
     { name: 'menu-ordi', w: 1366, h: 1100, init: U1, full: 1, hash: '#/invoices' }, { ...TEL, name: 'menu-tel', hash: '#/bons', full: 0, steps: [{ click: '[data-act=menu]', wait: 400 }] },
     { ...TEL, name: 'client', hash: '#/client/k1', txt: 1 }, { ...TEL, name: 'client-etranger', hash: '#/client/k3', txt: 1 }, { ...TEL, name: 'client-observateur', init: U1 + OBS, hash: '#/client/k1', txt: 1 },
     { ...TEL, name: 'client-fiche', hash: '#/clients/0', full: 0, steps: [{ click: '#top [data-act=clientNew]' }, { fill: ['input[name=name]', 'Abidjan Négoce'] }, { type: ['input[name=phone]', '+2250708091011'] }] },
@@ -295,6 +302,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     const info = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, txt: (m => document.body.innerText.replace(m ? m.innerText : '', '').slice(0, 1800))(document.getElementById('menu')), bad: /undefined|NaN|\[object/.test(document.body.innerText) }));
     const err2 = errs.filter(e => !/ERR_FAILED|net::/.test(e));
     console.log('== ' + c.name + ' | déborde: ' + info.over + ' | mots suspects: ' + info.bad + (err2.length ? ' | ' + err2.join(' ; ') : ''));
+    /* menu: 'clients' : la seule rubrique du menu qui doit être dépliée ('' = aucune) */
+    if (c.menu != null) {
+      const ouv = await page.evaluate(() => [].map.call(document.querySelectorAll('#menu [data-grp][aria-expanded=true]'), x => x.getAttribute('data-grp')).join(',') + '/' + document.querySelectorAll('#menu .m-kids').length);
+      const ok = ouv === c.menu + '/' + (c.menu ? 1 : 0);
+      console.log('   menu déplié : ' + ouv + (ok ? '' : ' (attendu : ' + c.menu + ')')); if (!ok) bad++;
+    }
     if (c.writes) console.log('   écrit : ' + (await page.evaluate(() => JSON.stringify(window.FAUX_WRITES))).replace(/"(img|logo|payQr)":"[^"]{40,}"/g, '"$1":"…image…"').slice(0, 2600));
     if (c.up) {
       const up = await page.evaluate(() => { try { return sessionStorage.getItem('gtp_up') || ''; } catch (e) { return ''; } }), fait = up.split(':')[0] === c.up, veut = c.upNon ? false : true;

@@ -600,3 +600,6 @@ details.dt-g > summary .dt-ft { color: var(--ink); }
 .a-verif .grow { flex: 1; min-width: 0; }
 .a-verif .av-v { flex: none; font-weight: 600; font-size: 14px; color: var(--blue); }
 .m-sub .grow { flex: 1; min-width: 0; text-align: start; }
+/* Une seule rubrique dépliée à la fois, comme Gestion SU (v39) */
+.m-kids { overflow: hidden; transition: max-height .22s ease; }
+.m-list .m-kids .m-sub { margin-top: 5px; }
