@@ -2656,5 +2656,11 @@
  "Frais de voyage ou ma poche : compté dans mes frais": "مال الرحلة أو من جيبي: يُحسب في مصاريفي",
  "De ma poche : à rembourser": "من جيبي: يجب ردّه",
  "Le bureau choisira le compte": "سيختار المكتب الحساب",
- "Qui a payé ? Touchez « Moi » ou « L'entreprise ».": "من دفع؟ المس « أنا » أو « الشركة »."
+ "Qui a payé ? Touchez « Moi » ou « L'entreprise ».": "من دفع؟ المس « أنا » أو « الشركة ».",
+ "Pas de connexion Internet": "لا يوجد اتصال بالإنترنت",
+ "Aucune application pour ouvrir ce lien.": "لا يوجد تطبيق لفتح هذا الرابط.",
+ "Partage impossible.": "تعذّرت المشاركة.",
+ "Enregistré dans « Téléchargements ».": "تم الحفظ في «التنزيلات».",
+ "Enregistrement impossible sur ce téléphone.": "تعذّر الحفظ على هذا الهاتف.",
+ "Impression indisponible sur ce téléphone.": "الطباعة غير متاحة على هذا الهاتف."
 }

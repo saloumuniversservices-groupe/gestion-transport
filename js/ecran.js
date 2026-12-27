@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '46';
+  var APP_V = G.APP_V = '47';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -382,7 +382,7 @@
         var bin = atob(src.replace(/^data:[^,]*,/, '')), arr = new Uint8Array(bin.length), i;
         for (i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
         var file = new File([arr], name, { type: 'image/jpeg' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], text: text }).catch(function () { }); return true; }
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], text: text, to: rawPhone ? P.waNumber(rawPhone, G.country()) : '' }).catch(function () { }); return true; }
       } catch (e) { }
       ui.toast("Cet appareil ne sait pas joindre la photo : le message part seul.");
       G.waText(rawPhone, textAlone);
@@ -851,7 +851,8 @@
         (S.role === 'gestionnaire' ? '<p class="small muted">Vos tâches : ' + esc(G.permSummary(S.myMember.perms)) + '</p>' : '') +
         '<p class="small muted">Version ' + esc(APP_V) + '</p>' +
         '<div class="row2"><button type="button" class="btn ghost" data-x="lang">Langue</button><button type="button" class="btn" data-x="out">Se déconnecter</button></div>' +
-        '<button type="button" class="link" data-x="reload">Tout recharger</button>');
+        '<button type="button" class="link" data-x="reload">Tout recharger</button>' + (G.appli ? G.appli.account() : ''));
+      if (G.appli) G.appli.wire(sh);
       sh.body.querySelector('[data-x=reload]').onclick = function () { location.reload(); };
       sh.body.querySelector('[data-x=lang]').onclick = function () { sh.close(); setTimeout(chooseLanguage, 50); };
       sh.body.querySelector('[data-x=out]').onclick = function () { sh.close(); setTimeout(function () { G.logout(); }, 50); };

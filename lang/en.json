@@ -2656,5 +2656,11 @@
  "Frais de voyage ou ma poche : compté dans mes frais": "Trip money or my own: counted in my trip expenses",
  "De ma poche : à rembourser": "My own money: to be refunded",
  "Le bureau choisira le compte": "The office will choose the account",
- "Qui a payé ? Touchez « Moi » ou « L'entreprise ».": "Who paid? Tap “Me” or “The company”."
+ "Qui a payé ? Touchez « Moi » ou « L'entreprise ».": "Who paid? Tap “Me” or “The company”.",
+ "Pas de connexion Internet": "No Internet connection",
+ "Aucune application pour ouvrir ce lien.": "No app can open this link.",
+ "Partage impossible.": "Sharing is not possible.",
+ "Enregistré dans « Téléchargements ».": "Saved in “Downloads”.",
+ "Enregistrement impossible sur ce téléphone.": "Saving is not possible on this phone.",
+ "Impression indisponible sur ce téléphone.": "Printing is not available on this phone."
 }

@@ -240,16 +240,17 @@
       '<div class="row2"><button type="button" class="btn' + (wa ? ' ghost' : '') + '" data-send>' + (wa ? 'Autre' : 'Envoyer') + '</button><button type="button" class="btn ghost" data-open>Ouvrir</button></div>' +
       '<div class="row2"><button type="button" class="btn ghost" data-dl>Télécharger</button><button type="button" class="btn ghost" data-close>Fermer</button></div>';
     var sh = ui.sheet(title, h);
-    function share() {
+    /* « to » : le numéro du client ; seule l'application Android sait s'en servir (js/appli.js), un navigateur l'ignore */
+    function share(to) {
       if (!canShare(f)) return false;
       /* WhatsApp ne prend pas de texte avec un document : le message est copié pour la légende */
       copy(msg); ui.toast('Message copié : appuyez sur « Ajouter une légende » puis Coller.');
-      navigator.share({ files: [f], text: msg }).catch(function () { });
+      navigator.share({ files: [f], text: msg, to: to || '' }).catch(function () { });
       return true;
     }
     var bc = sh.body.querySelector('[data-client]');
     if (bc) bc.onclick = function () {
-      if (!share()) { download(blob, name); ui.toast('Le PDF est téléchargé : joignez-le dans WhatsApp.'); window.open('https://wa.me/' + wa + '?text=' + encodeURIComponent(msg), '_blank', 'noopener'); }
+      if (!share(wa)) { download(blob, name); ui.toast('Le PDF est téléchargé : joignez-le dans WhatsApp.'); window.open('https://wa.me/' + wa + '?text=' + encodeURIComponent(msg), '_blank', 'noopener'); }
       if (onSent) onSent();
       sh.close();
     };
@@ -283,7 +284,7 @@
   function printPages(shots) {
     var old = document.getElementById('impression'); if (old) old.remove();
     var d = document.createElement('div'); d.id = 'impression'; document.body.appendChild(d);
-    return Promise.all(shots.map(function (u) { return new Promise(function (ok) { var i = new Image(); i.onload = i.onerror = ok; i.src = u; d.appendChild(i); }); })).then(function () { window.print(); });
+    return Promise.all(shots.map(function (u) { return new Promise(function (ok) { var i = new Image(); i.onload = function () { if (i.decode) i.decode().then(ok, ok); else ok(); }; i.onerror = ok; i.src = u; d.appendChild(i); }); })).then(function () { window.print(); });
   }
   function printBlob(blob) {
     /* sur téléphone : les pages s'impriment depuis le logiciel, sans ouvrir une autre application pour les lire */
@@ -304,17 +305,18 @@
     var h = '<div class="docbar pv-bar">' + (wa ? b('client', 'send', 'Envoyer au client', 'doc-w') : '') + b('share', 'share', 'Partager') + b('print', 'print', 'Imprimer') + b('dl', 'download', 'Télécharger') + '</div>' +
       '<div class="pv-pages">' + (blob.shots || []).map(function (u) { return '<img alt="" src="' + u + '">'; }).join('') + '</div>';
     var sh = ui.sheet(title || name, h); sh.el.classList.add('pv');
-    function share() {
+    /* « to » : le numéro du client ; seule l'application Android sait s'en servir (js/appli.js), un navigateur l'ignore */
+    function share(to) {
       if (!canShare(f)) return false;
       if (msg) { copy(msg); ui.toast('Message copié : appuyez sur « Ajouter une légende » puis Coller.'); }
-      navigator.share(msg ? { files: [f], text: msg } : { files: [f] }).catch(function () { });
+      navigator.share(msg ? { files: [f], text: msg, to: to || '' } : { files: [f] }).catch(function () { });
       return true;
     }
     sh.body.addEventListener('click', function (e) {
       var x = e.target.closest ? e.target.closest('[data-v]') : null; if (!x) return;
       var k = x.getAttribute('data-v');
       if (k === 'client') {
-        if (!share()) { download(blob, name); ui.toast('Le PDF est téléchargé : joignez-le dans WhatsApp.'); window.open('https://wa.me/' + wa + '?text=' + encodeURIComponent(msg || ''), '_blank', 'noopener'); }
+        if (!share(wa)) { download(blob, name); ui.toast('Le PDF est téléchargé : joignez-le dans WhatsApp.'); window.open('https://wa.me/' + wa + '?text=' + encodeURIComponent(msg || ''), '_blank', 'noopener'); }
         if (onSent) onSent();
       } else if (k === 'share') { if (!share()) { download(blob, name); ui.toast('Le PDF est téléchargé.'); } }
       else if (k === 'print') printBlob(blob);

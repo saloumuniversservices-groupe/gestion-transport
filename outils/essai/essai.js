@@ -67,6 +67,17 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...VER, name: 'ver-paiement-attend', hash: '#/trip/v4', full: 0, steps: [{ click: '[data-act=payAdd]', wait: 500 }, { select: ['.sheet select[name=method]', 'Chèque'] }], dit: ['Cet argent attend dans'] },
     { ...VER, name: 'ver-depot-clients', hash: '#/comptes', full: 0, steps: [{ click: '[data-act=cptDep]', wait: 500 }, { select: ['select[name=from]', 'cli'], wait: 700 }], dit: ['Quel argent ?'] },
     /* Chaque pays (v45) : sa monnaie, ses moyens de paiement, ses banques ; les centimes arrondis ; un virement EFT ou InstaPay est déjà à la banque */
+    /* Le logiciel dans l'application Android (application 3.1) : une fausse application note ce que le logiciel lui demande */
+    { ...TEL, name: 'appli-connexion', init: '', appli: { id: 'sarr@exemple.com', pw: 'bon' }, full: 0, wait: 1500, dit: ['Bonjour Mamadou'], app: ['ready'] },
+    { ...TEL, name: 'appli-deja-ouvert', appli: {}, full: 0, wait: 1200, app: ['ready'] },
+    { ...TEL, name: 'appli-mauvais-code', init: '', appli: { id: 'sarr@exemple.com', pw: 'faux' }, full: 0, wait: 1500, dit: ['Se connecter'], app: ['ready'] },
+    { ...TEL, name: 'appli-autre-compte', init: 'window.FAUX_USER={uid:"u9",email:"autre@exemple.com"};', appli: { id: 'sarr@exemple.com', pw: 'bon' }, full: 0, wait: 1800, dit: ['Bonjour Mamadou'], app: ['ready'] },
+    { ...TEL, name: 'appli-compte', appli: {}, full: 0, wait: 1200, steps: [{ eval: "GTP.common.account()", wait: 500 }, { click: '[data-x=lock]', wait: 600 }], dit: ['Application 3.1', 'Supprimer mon compte'], app: ['setLock true'] },
+    { ...TEL, name: 'appli-deconnexion', appli: {}, full: 0, wait: 1200, steps: [{ eval: "GTP.logout()", wait: 500 }], app: ['logout'] },
+    { ...TEL, name: 'appli-client', appli: {}, hash: '#/trip/v1', full: 0, wait: 1200, steps: [{ click: '[data-act=invPreview]', wait: 1800 }, { click: '[data-v=client]', wait: 700 }], app: ['share ', 'application/pdf', '221338001122'] },
+    { ...TEL, name: 'appli-telecharger', appli: {}, hash: '#/invoice/v2', full: 0, wait: 1200, steps: [{ click: '[data-act=doc][data-arg=voir]', wait: 1800 }, { click: '[data-v=dl]', wait: 700 }], app: ['save Facture', 'application/pdf'] },
+    { ...TEL, name: 'appli-imprimer', appli: {}, doigt: 1, hash: '#/invoice/v2', full: 0, wait: 1200, steps: [{ click: '[data-act=doc][data-arg=voir]', wait: 1800 }, { click: '[data-v=print]', wait: 700 }], app: ['print'] },
+    { ...TEL, name: 'appli-langue', appli: {}, full: 0, wait: 1200, steps: [{ eval: "GTP_I18N.set('en')", wait: 600 }], app: ['setLang en'] },
     /* « Qui a payé ? » (application 3.0, logiciel v46) */
     { ...CPT, name: 'qui-entreprise', init: CPT.init + 'window.FAUX_QUI=1;', hash: '#/expense/q1', full: 0, writes: 1, steps: [{ click: '[data-act=verify]', wait: 600 }], dit: ['Quel compte a payé ?', 'Caisse Dakar'] },
     { ...CPT, name: 'qui-chauffeur', init: CPT.init + 'window.FAUX_QUI=1;', hash: '#/expense/q2', full: 0, writes: 1, steps: [{ click: '[data-act=verify]', wait: 600 }], dit: ['la poche du chauffeur : à rembourser', 'Quel compte le rembourse ?'] },
@@ -374,6 +385,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       await page.route('**/version.json*', rt => upOn ? rt.fulfill({ contentType: 'application/json', body: '{"v":"' + c.up + '"}' }) : rt.continue());
       await page.route('**/index.html?v=' + c.up + '*', rt => rt.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/\?v=\d+"/g, '?v=' + c.up + '"') }));
     }
+    if (c.appli) await page.addInitScript(o => {
+      const j = window.__app = []; let lk = false, l = o.id ? JSON.stringify(o) : '';
+      const n = (k, r) => (...a) => { j.push(k + ' ' + a.map(x => String(x).slice(0, 60)).join(' | ')); return r; };
+      window.GTPApp = { login: () => { const x = l; l = ''; return x; }, uid: () => 'u1', lang: () => 'fr', version: () => '3.1', ready: n('ready'), logout: n('logout'), open: n('open'), shareText: n('shareText'), share: n('share'), save: n('save'), print: n('print'),
+        setLang: n('setLang'), lock: () => lk, setLock: b => { lk = b; j.push('setLock ' + b); }, deleteAccount: n('deleteAccount') };
+    }, c.appli);
     if (c.wa) await page.addInitScript(() => { window.__wa = []; window.open = u => { window.__wa.push(decodeURIComponent(u)); return null; }; });
     await page.goto('http://localhost:8123/' + (c.hash || ''));
     await page.waitForTimeout(c.wait || 700);
@@ -409,6 +426,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       if (fait !== veut) bad++;
     }
     if (c.wa) { const wa = await page.evaluate(() => window.__wa); console.log('   message : ' + (wa.length ? wa.join('\n   ---\n') : 'AUCUN')); if (!wa.length) bad++; }
+    if (c.app) { const ap = await page.evaluate(() => window.__app.join('\n')), no = c.app.filter(x => !ap.includes(x)); console.log('   application : ' + ap.replace(/\n/g, ' ; ').slice(0, 600) + (no.length ? '  MANQUE : ' + no.join(', ') : '')); if (no.length) bad++; }
     if (c.pdf) {
       const b64 = await page.evaluate(() => new Promise(ok => { const r = window.GTP.pdfLast; if (!r) { ok(''); return; } const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] + '|' + r.name); fr.readAsDataURL(r.blob); }));
       if (!b64) { console.log('   PDF : AUCUN'); bad++; }

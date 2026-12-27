@@ -2656,5 +2656,11 @@
  "Frais de voyage ou ma poche : compté dans mes frais": "Dinheiro de viagem ou meu bolso: contado nas minhas despesas",
  "De ma poche : à rembourser": "Do meu bolso: a reembolsar",
  "Le bureau choisira le compte": "O escritório escolherá a conta",
- "Qui a payé ? Touchez « Moi » ou « L'entreprise ».": "Quem pagou? Toque em « Eu » ou « A empresa »."
+ "Qui a payé ? Touchez « Moi » ou « L'entreprise ».": "Quem pagou? Toque em « Eu » ou « A empresa ».",
+ "Pas de connexion Internet": "Sem ligação à Internet",
+ "Aucune application pour ouvrir ce lien.": "Nenhuma aplicação consegue abrir este link.",
+ "Partage impossible.": "Não é possível partilhar.",
+ "Enregistré dans « Téléchargements ».": "Guardado em «Transferências».",
+ "Enregistrement impossible sur ce téléphone.": "Não é possível guardar neste telefone.",
+ "Impression indisponible sur ce téléphone.": "A impressão não está disponível neste telefone."
 }
