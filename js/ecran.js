@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str;
-  var APP_V = G.APP_V = '26';
+  var APP_V = G.APP_V = '27';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -53,7 +53,7 @@
     o = o || {};
     var bg = document.createElement('div');
     bg.className = 'sheet-bg';
-    bg.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-head"><b>' + esc(title) + '</b><button type="button" data-close>Fermer</button></div><div class="sheet-body">' + html + '</div></div>';
+    bg.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-head"><button type="button" class="sheet-back" data-close aria-label="Retour">' + IC('back', 20) + '</button><b>' + esc(title) + '</b><button type="button" class="sheet-x" data-close>Fermer</button></div><div class="sheet-body">' + html + '</div></div>';
     document.body.appendChild(bg);
     var sh = { el: bg, body: bg.querySelector('.sheet-body'), closed: false, onClose: o.onClose };
     sh.close = function () { if (sh.closed) return; if (sheets[sheets.length - 1] === sh) history.back(); else drop(sh); };
@@ -212,12 +212,21 @@
   };
   /* Le détail d'une case : une fenêtre, à droite sur toute la hauteur sur ordinateur. lines = [[nom, valeur, couleur]] ou du HTML */
   ui.detail = function (title, value, color, lines, note) {
-    var h = '<div class="dt-v"' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</div>' + (note ? '<p class="small muted">' + esc(note) + '</p>' : '');
+    /* Comme les fenêtres de détail de Gestion SU (v27) : le chiffre dans une case décorée, une recherche, puis les lignes */
+    var h = '<div class="dt-top"><small>' + esc(title) + '</small><div class="dt-v"' + (color ? ' style="color:' + color + '"' : '') + '>' + esc(value) + '</div>' + (note ? '<p class="small muted">' + esc(note) + '</p>' : '') + '</div>';
     if (typeof lines === 'string') h += lines;
-    else h += lines.length ? lines.map(function (l) {
-      return l[3] ? '<button type="button" class="kv dt-l" data-dgo="' + esc(l[3]) + '"><span>' + esc(l[0]) + '</span><b' + (l[2] ? ' style="color:' + l[2] + '"' : '') + '>' + esc(l[1]) + '</b></button>' : ui.kv(l[0], l[1], { color: l[2] });
-    }).join('') : '<p class="muted">Rien à montrer pour l\'instant.</p>';
+    else {
+      if (lines.length > 5) h += '<input type="search" class="dt-q" placeholder="Chercher dans cette liste" aria-label="Chercher dans cette liste">';
+      h += lines.length ? '<div class="dt-list">' + lines.map(function (l) {
+        return l[3] ? '<button type="button" class="kv dt-l" data-dgo="' + esc(l[3]) + '"><span>' + esc(l[0]) + '</span><b' + (l[2] ? ' style="color:' + l[2] + '"' : '') + '>' + esc(l[1]) + '</b></button>' : ui.kv(l[0], l[1], { color: l[2] });
+      }).join('') + '</div><p class="small muted dt-n">' + esc(lines.length + (lines.length > 1 ? ' lignes' : ' ligne')) + '</p>' : '<p class="muted">Rien à montrer pour l\'instant.</p>';
+    }
     var sh = ui.sheet(title, h); sh.el.classList.add('side');
+    var q = sh.body.querySelector('.dt-q');
+    if (q) q.addEventListener('input', function () {
+      var v = U.fold ? U.fold(q.value) : q.value.toLowerCase();
+      [].forEach.call(sh.body.querySelectorAll('.dt-list > .kv'), function (r) { var t = r.textContent; t = U.fold ? U.fold(t) : t.toLowerCase(); r.hidden = v !== '' && t.indexOf(v) < 0; });
+    });
     /* une ligne touchée : la fenêtre se ferme d'abord (Retour), puis sa page s'ouvre ; le Retour de cette page ramène à la page d'avant */
     sh.body.addEventListener('click', function (e) {
       var b = e.target.closest('[data-dgo]'); if (!b) return;

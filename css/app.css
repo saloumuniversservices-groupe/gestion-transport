@@ -521,3 +521,31 @@ details.pret .prog { display: block; }
 .tuiles.cats { margin-top: 6px; }
 .tuile.on { border-color: var(--blue); background: var(--blue-bg); box-shadow: 0 0 0 2px var(--blue) inset; }
 @media (min-width: 1000px) { .tuiles.cats { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } }
+/* Fenêtres comme Gestion SU (v27) : Retour à gauche du titre, Fermer à droite ; le détail d'une case en panneau */
+.sheet-head .sheet-back { width: 38px; min-height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--navy); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.sheet-head .sheet-x { border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 0 12px; min-height: 38px; flex: none; }
+[dir=rtl] .sheet-head .sheet-back svg { transform: scaleX(-1); }
+.sheet-bg.side { align-items: stretch; }
+.sheet-bg.side .sheet { max-width: none; max-height: none; height: 100%; border-radius: 0; padding: 0; background: #F3F4F6; }
+.sheet-bg.side .sheet-head { background: linear-gradient(120deg, #13213F, #1E3A8A 70%, #2647A8); border-bottom: 3px solid var(--amber); color: #fff; padding: 12px 14px; }
+.sheet-bg.side .sheet-head b { color: #fff; border-inline-start: 3px solid var(--amber); padding-inline-start: 10px; }
+.sheet-bg.side .sheet-head .sheet-back, .sheet-bg.side .sheet-head .sheet-x { background: rgba(255, 255, 255, .94); border-color: transparent; color: var(--navy); }
+.sheet-bg.side .sheet-body { padding: 14px 14px 28px; }
+.dt-top { position: relative; overflow: hidden; background: linear-gradient(180deg, var(--blue-bg) 0, #fff 60%); border: 1.5px solid #C9D3E8; border-radius: 14px; padding: 12px 14px 16px; margin-bottom: 12px; }
+.dt-top::before { content: ''; position: absolute; top: 0; inset-inline-end: 0; width: 18px; height: 18px; background: var(--amber); clip-path: polygon(100% 0, 0 0, 100% 100%); }
+[dir=rtl] .dt-top::before { clip-path: polygon(0 0, 100% 0, 0 100%); }
+.dt-top::after { content: ''; position: absolute; inset-inline: 14px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: linear-gradient(90deg, var(--blue) 0, var(--blue) 74%, var(--amber) 74%, var(--amber) 100%); }
+.dt-top small { display: block; font-size: 12px; font-weight: 700; color: var(--grey); text-transform: uppercase; letter-spacing: .03em; }
+.dt-top .dt-v { margin: 2px 0 4px; }
+.dt-top p { margin: 0; }
+.dt-q { width: 100%; border: 1.5px solid #C9D3E8; border-radius: 12px; padding: 11px 14px; font: inherit; background: #fff; margin-bottom: 10px; }
+.dt-list { background: #fff; border: 1.5px solid #C9D3E8; border-radius: 14px; overflow: hidden; }
+.dt-list > .kv { padding: 12px 14px; align-items: center; }
+.dt-list > .kv:first-child { border-top: 0; }
+.dt-list > .kv[hidden] { display: none; }
+.dt-list > .kv > span { color: var(--ink); }
+.dt-n { text-align: center; margin-top: 10px; }
+@media (min-width: 1000px) {
+  .sheet-bg.side .sheet { max-width: 560px; border: 2px solid var(--amber); border-inline-end: 0; border-radius: 14px 0 0 14px; box-shadow: -12px 0 34px rgba(19, 33, 63, .25); }
+  [dir=rtl] .sheet-bg.side .sheet { border-radius: 0 14px 14px 0; }
+}
