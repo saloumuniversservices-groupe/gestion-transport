@@ -262,7 +262,7 @@
     S.cExpenses.forEach(function (x) { if (inR(num(x.date), ms, me)) nc++; });
     S.cTrips.forEach(function (x) { if (inR(num(x.departAt), ms, me)) nc++; });
     S.cPayments.forEach(function (x) { if (inR(num(x.date), ms, me)) nc++; });
-    h += ui.section('Contrôle du mois', 'check', BLUE, ui.kv('Voyages', String(nt)) + ui.kv('Reçus à vérifier', String(nck), { go: 'activity' }) + ui.kv('Saisies annulées (hors calculs)', String(nc), { go: 'trash' }));
+    h += ui.section('Contrôle du mois', 'check', BLUE, ui.kv('Voyages', String(nt)) + ui.kv('Reçus à vérifier', String(nck), { go: 'activity/0' }) + ui.kv('Saisies annulées (hors calculs)', String(nc), { go: 'trash' }));
 
     var cu = C.closedUntil(), cl = '';
     if (st === 'clos') {

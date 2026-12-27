@@ -100,10 +100,11 @@
     /* Toutes les dépenses de l'entreprise, pas seulement celles des chauffeurs (v29) */
     var all = C.allEntries(), n = 0;
     all.forEach(function (e) { if (C.toCheck(e)) n++; });
-    var only = ctx.arg === '' ? n > 0 : ctx.arg === '0';
-    if (n === 0) only = false;
-    ctx.head({ title: 'Dépenses', sub: all.length + ' dépense' + (all.length > 1 ? 's' : '') + ' · ' + n + ' à vérifier', action: G.has('depenses') && !G.is.viewer() ? { label: '+ Dépense', act: 'expenseNew' } : null });
-    var h = ui.tabs(['À vérifier (' + n + ')', 'Toutes'], only ? 0 : 1, 'activity');
+    /* Une seule page « Dépenses » (v38) : toutes les dépenses, sans onglets ; s'il y en a à vérifier, une ligne en haut les montre (« activity/0 ») */
+    var only = ctx.arg === '0' && n > 0;
+    ctx.head({ title: 'Dépenses', sub: all.length + ' dépense' + (all.length > 1 ? 's' : '') + (n ? ' · ' + n + ' à vérifier' : ''), action: G.has('depenses') && !G.is.viewer() ? { label: '+ Dépense', act: 'expenseNew' } : null });
+    var h = n ? '<button type="button" class="a-verif" data-go="' + (only ? 'activity' : 'activity/0') + '">' + ui.badge('receipt', ORANGE, ui.tint(ORANGE, 0.85), 32) + '<b class="grow">' + esc(n + (n > 1 ? ' dépenses à vérifier' : ' dépense à vérifier')) +
+      '</b><span class="av-v">' + esc(only ? 'Toutes les dépenses' : 'Voir') + '</span><span class="dt-ch">›</span></button>' : '';
     var since = sinceOf(actPeriod);
     var l0 = all.filter(function (e) { return (!only || C.toCheck(e)) && (since === 0 || whenOf(e) >= since); });
     /* Les familles de dépenses (v32) : les catégories qui vont ensemble ont une seule case (Entretien et réparation = vidange, pneus,
@@ -225,7 +226,7 @@
         (n ? '<i>' + esc(n + ' saisie' + (n > 1 ? 's' : '') + ' · ' + (tot0 > 0 ? Math.round(fSum[f.k] * 100 / tot0) : 0) + ' %') + '</i><i>Voir le détail ›</i>' : '<i>Aucune dépense</i>' + (canAdd ? '<i>+ Ajouter ›</i>' : '')) + '</span></button>';
     }).join('') + '</div>';
     h += '<p class="small muted filtre-t">Ranger par</p>' + ui.chips(['Mission', 'Chauffeur', 'Véhicule', 'Type'], actGroup, 'actGroup');
-    if (!l.length) return h + '<div class="card"><p class="muted">' + esc(only ? 'Tout est vérifié. Appuyez sur « Toutes » pour revoir l\'historique.' : 'Aucune saisie sur cette période.') + '</p></div>';
+    if (!l.length) return h + '<div class="card"><p class="muted">' + esc('Aucune saisie sur cette période.') + '</p></div>';
     return h + ui.searchArea('act', 'Chercher : chauffeur, type, montant, date, véhicule', function (q) {
       var m = l.filter(function (e) { return U.found(q, expenseKey(e)); });
       if (!m.length) return '<div class="card"><p class="muted">Aucune saisie ne correspond à la recherche.</p></div>';

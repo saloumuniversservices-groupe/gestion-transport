@@ -2284,5 +2284,8 @@
  "Frais de route": "Gastos de ruta",
  "Frais du chauffeur": "Gastos del chofer",
  "Chauffeur concerné": "Chofer concernido",
- "Touchez un chauffeur pour voir ses frais.": "Toque un chofer para ver sus gastos."
+ "Touchez un chauffeur pour voir ses frais.": "Toque un chofer para ver sus gastos.",
+ "dépense à vérifier": "gasto por verificar",
+ "dépenses à vérifier": "gastos por verificar",
+ "Les dépenses des chauffeurs arrivent dans « Dépenses » avec leur photo. Validez, modifiez ou annulez. « Points à vérifier » signale ce qui sort de l'ordinaire : c'est un simple contrôle.": "Los gastos de los conductores llegan a “Gastos” con su foto. Valide, modifique o anule. “Puntos por verificar” señala lo inusual: es una simple verificación."
 }

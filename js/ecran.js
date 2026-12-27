@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '37';
+  var APP_V = G.APP_V = '38';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   var groupsOpen = {}, groupsShut = {};
@@ -546,7 +546,7 @@
   function mGroup(key, icon, label, on, subs, badge) {
     var open = groupsOpen[key] || (on && !groupsShut[key]);
     return '<button type="button" class="m-item' + (on ? ' on' : '') + '" data-grp="' + key + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + IC(icon, 22) + '<span class="grow">' + esc(label) + '</span>' + (badge ? '<span class="m-badge">' + esc(String(badge)) + '</span>' : '') + IC('chevron', 18, 'm-chev') + '</button>' +
-      (open ? subs.map(function (s) { return '<button type="button" class="m-item m-sub"' + (s[2] ? ' data-act="' + s[2] + '"' : ' data-go="' + esc(s[1]) + '"') + '>' + esc(s[0]) + '</button>'; }).join('') : '');
+      (open ? subs.map(function (s) { return '<button type="button" class="m-item m-sub"' + (s[2] ? ' data-act="' + s[2] + '"' : ' data-go="' + esc(s[1]) + '"') + '><span class="grow">' + esc(s[0]) + '</span>' + (s[3] ? '<span class="m-badge">' + esc(String(s[3])) + '</span>' : '') + '</button>'; }).join('') : '');
   }
   function buildMenu() {
     var m = document.getElementById('menu'); if (!m) return;
@@ -580,8 +580,9 @@
     var isPay = sc === 'salary' || (sc === 'compta' && arg0 === '5');
     if (has('compta')) h += mGroup('compta', 'chart', 'Performance', (sc === 'compta' && !isInv && !isConso && !isPay) || sc === 'month' || sc === 'sum', [['Par mois', 'compta/0'], ['Par chauffeur', 'compta/2'], ['Par véhicule', 'compta/3']]);
     var tv = C.toVerifyCount(), ag = [];
-    if (stOk) ag.push(['Comptes station', 'stations']);
-    ag.push(['Dépenses à vérifier', 'activity/0'], ['Toutes les dépenses', 'activity/1']);
+    if (stOk) ag.push(['Comptes station', 'stations', '', lowSt]);
+    /* une seule ligne « Dépenses » (v38) ; le petit nombre rouge dit combien attendent d'être vérifiées */
+    ag.push(['Dépenses', 'activity', '', tv]);
     if (has('compta') && G.canPay()) ag.push(['Salaires', 'compta/5']);
     h += mGroup('money', 'money', 'Argent', sc === 'stations' || sc === 'station' || sc === 'deposit' || sc === 'activity' || sc === 'expense' || isPay, ag, tv + lowSt);
     if (is.owner() || is.viewer()) h += mGroup('team', 'shield', 'Équipe', sc === 'access' || sc === 'audit', [[is.owner() ? 'Équipe et accès' : 'Sécurité', 'access'], ['Historique des actions', 'audit']]);
@@ -646,7 +647,7 @@
     var t = document.getElementById('top'); if (!t) return;
     var unseen = C.toVerifyCount();
     t.innerHTML = '<div class="t-row">' + menuBtn + '<div class="t-co" data-notr>' + esc(S.companyName || 'Mon entreprise') + '</div>' + clockHTML() +
-      '<button type="button" class="t-ico" data-go="activity" aria-label="Reçus des chauffeurs">' + IC('bell', 24) + (unseen > 0 ? '<i>' + Math.min(unseen, 99) + '</i>' : '') + '</button>' +
+      '<button type="button" class="t-ico" data-go="activity/0" aria-label="Reçus des chauffeurs">' + IC('bell', 24) + (unseen > 0 ? '<i>' + Math.min(unseen, 99) + '</i>' : '') + '</button>' +
       '<button type="button" class="t-ico t-acc" data-act="account" aria-label="Mon compte">' + IC('person', 24) + '</button>' + whoHTML() + '</div>';
   }
   G.homeHead = homeHead;

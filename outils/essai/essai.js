@@ -36,7 +36,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'archiver', hash: '#/trips/1', full: 0, steps: [{ click: '[data-act=archive]' }] },
     { ...TEL, name: 'recherche-liste', hash: '#/trips/1', txt: 1, steps: [{ fill: ['[data-filter]', 'kaol'] }] },
     /* Partie 3 : reçus, dépenses, comptes station, bons */
-    { ...TEL, name: 'recus-a-verifier', hash: '#/activity', txt: 1 }, { ...TEL, name: 'recus-toutes', hash: '#/activity/1' }, { name: 'recus-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/activity' },
+    { ...TEL, name: 'recus-a-verifier', hash: '#/activity', txt: 1, steps: [{ click: '.a-verif', wait: 400 }] }, { ...TEL, name: 'depenses-retour', hash: '#/activity', txt: 1, steps: [{ click: '.a-verif', wait: 400 }, { click: '[data-act=back]', wait: 500 }] }, { name: 'depenses-menu-ordi', w: 1536, h: 1150, init: U1, hash: '#/activity', full: 0 }, { ...TEL, name: 'recus-toutes', hash: '#/activity/1' }, { name: 'recus-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/activity' },
     { ...TEL, name: 'recus-par-type', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=actGroup][data-arg="3"]', wait: 400 }] }, { ...TEL, name: 'recus-par-chauffeur', hash: '#/activity/1', steps: [{ click: '[data-act=actGroup][data-arg="1"]', wait: 400 }] },
     { ...TEL, name: 'recus-mois', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=actPeriod][data-arg="2"]', wait: 400 }] }, { ...TEL, name: 'recus-detail-voyages', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=stat][data-arg="m"]', wait: 400 }] },
     { ...TEL, name: 'recus-recherche', hash: '#/activity/1', txt: 1, steps: [{ fill: ['[data-area=act]', 'péage'] }] },
@@ -53,7 +53,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'recus-detail-total-famille', hash: '#/activity/1', full: 0, txt: 1, steps: [{ click: '[data-act=stat][data-arg=t]', wait: 400 }, { click: '.sheet details.dt-g summary', wait: 300 }] },
     { ...TEL, name: 'accueil-detail-ca-client', hash: '#/home', full: 0, txt: 1, steps: [{ click: '[data-act=hPer][data-arg="3"]', wait: 400 }, { click: '[data-act=stat][data-arg=ca]', wait: 400 }, { click: '.sheet details.dt-g summary', wait: 300 }] },
     { ...TEL, name: 'recus-categorie-vide', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=actFam].vide', wait: 500 }] },
-    { ...TEL, name: 'recus-tout-valider', hash: '#/activity', writes: 1, steps: [{ click: '[data-act=actGroup][data-arg="0"]', wait: 400 }, { click: '[data-act=grp]', wait: 400 }, { click: '.sheet [data-vg]', wait: 500 }, { click: '.sheet [data-ok]', wait: 500 }] },
+    { ...TEL, name: 'recus-tout-valider', hash: '#/activity/0', writes: 1, steps: [{ click: '[data-act=actGroup][data-arg="0"]', wait: 400 }, { click: '[data-act=grp]', wait: 400 }, { click: '.sheet [data-vg]', wait: 500 }, { click: '.sheet [data-ok]', wait: 500 }] },
     { ...TEL, name: 'depense-recu', hash: '#/expense/e1', wait: 900 }, { ...TEL, name: 'depense-station', hash: '#/expense/e6', wait: 900, txt: 1 }, { ...TEL, name: 'depense-annulee', hash: '#/expense/e8' },
     { ...TEL, name: 'depense-observateur', init: U1 + OBS, hash: '#/expense/e6', txt: 1 }, { ...TEL, name: 'depense-gestionnaire', init: U1 + GEST, hash: '#/expense/e1', txt: 1 },
     { ...TEL, name: 'depense-valider', hash: '#/expense/e1', writes: 1, steps: [{ click: '[data-act=verify]', wait: 400 }] },

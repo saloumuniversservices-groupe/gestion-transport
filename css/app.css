@@ -519,6 +519,7 @@ details.pret .prog { display: block; }
 /* Dépenses : une case par catégorie (v25) */
 .cat-t { padding: 12px 4px 0; }
 .tuiles.cats { margin-top: 6px; }
+.tuiles.cats .tuile, .tuiles.cats .tuile .grow { text-align: center; }
 .tuile.on { border-color: var(--blue); background: var(--blue-bg); box-shadow: 0 0 0 2px var(--blue) inset; }
 @media (min-width: 1000px) { .tuiles.cats { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } }
 /* Fenêtres comme Gestion SU (v27) : Retour à gauche du titre, Fermer à droite ; le détail d'une case en panneau */
@@ -594,3 +595,8 @@ details.dt-dr > .dt-in { padding: 2px 10px 12px; background: #F8FAFC; }
 .dt-solo { margin-top: 8px; }
 details.dt-g[hidden] { display: none; }
 details.dt-g > summary .dt-ft { color: var(--ink); }
+/* Une seule page « Dépenses » (v38) : la ligne des dépenses à vérifier, seulement quand il y en a */
+.a-verif { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; background: #FFFBEB; border: 1.5px solid var(--amber); border-radius: 14px; padding: 10px 12px; margin: 12px 0; font: inherit; color: var(--orange); cursor: pointer; }
+.a-verif .grow { flex: 1; min-width: 0; }
+.a-verif .av-v { flex: none; font-weight: 600; font-size: 14px; color: var(--blue); }
+.m-sub .grow { flex: 1; min-width: 0; text-align: start; }
