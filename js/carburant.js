@@ -39,6 +39,7 @@
       var sid = str(s.id), bal = C.stationBalance(sid), fills = C.stationFills(sid), chk = 0, sd = C.stationDeposits(sid);
       fills.forEach(function (e) { if (C.toCheck(e)) chk++; });
       var sub = '<span>' + esc(dash(str(s.city)) + ' · ' + fills.length + ' plein(s)') + '</span>';
+      sub += '<span>' + esc('Déposé ' + U.money(bal[0]) + ' · servi ' + U.money(bal[1])) + '</span>';
       if (sd.length) sub += '<span class="pos">' + esc('Dernier dépôt : ' + U.date(num(sd[0].date)) + ' · +' + U.money(num(sd[0].amount))) + '</span>';
       if (C.stationLow(sid)) sub += '<span class="fort" style="color:' + (bal[2] < 0 ? RED : ORANGE) + '">' + (bal[2] < 0 ? 'Solde négatif' : 'Solde bas') + '</span>';
       if (chk > 0) sub += '<span class="fort" style="color:' + ORANGE + '">' + esc(chk + ' à vérifier') + '</span>';
@@ -331,7 +332,8 @@
     });
     function rank(b) { return str(b.status) === 'urgence' ? 0 : C.bonTab(b) === 0 ? 1 : 2; }
     l.sort(function (a, b) { var ua = rank(a), ub = rank(b); return ua !== ub ? ua - ub : num(b.createdAt) - num(a.createdAt); });
-    if (!l.length) return h + '<div class="card">' + ui.list([ui.row({ icon: 'fuel', color: GREY, title: q.trim() === '' ? 'Aucun bon ici' : 'Aucun bon ne correspond à la recherche' })]) + '</div>';
+    if (!l.length) return h + '<div class="card">' + ui.list([ui.row({ icon: 'fuel', color: GREY, title: q.trim() === '' ? 'Aucun bon ici' : 'Aucun bon ne correspond à la recherche' })]) +
+      (q.trim() === '' && !S.bons.length ? '<p class="small muted sous">' + esc("Comment ça marche : le chauffeur demande un bon dans l'application, avant de faire le plein. Vous l'approuvez ici avec le prix du litre et le montant. Il montre le code à la station, puis le plein arrive dans « Dépenses des chauffeurs ».") + '</p>' : '') + '</div>';
     var now = Date.now(), lab = ['À approuver', 'En cours', 'Utilisé', 'Refusé'], bg = [RED_BG, GREEN_BG, '#F3F4F6', ORANGE_BG], fg = [RED, DGREEN, GREY, ORANGE];
     var rows = l.map(function (b) {
       var st = str(b.status), amt = num(b.amount), pr = dbl(b.price), id = str(b.id);

@@ -37,6 +37,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'recherche-liste', hash: '#/trips/1', txt: 1, steps: [{ fill: ['[data-filter]', 'kaol'] }] },
     /* Partie 3 : reçus, dépenses, comptes station, bons */
     { ...TEL, name: 'recus-a-verifier', hash: '#/activity', txt: 1 }, { ...TEL, name: 'recus-toutes', hash: '#/activity/1' }, { name: 'recus-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/activity' },
+    { ...TEL, name: 'recus-par-type', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=actGroup][data-arg="3"]', wait: 400 }] }, { ...TEL, name: 'recus-par-chauffeur', hash: '#/activity/1', steps: [{ click: '[data-act=actGroup][data-arg="1"]', wait: 400 }] },
+    { ...TEL, name: 'recus-mois', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=actPeriod][data-arg="2"]', wait: 400 }] }, { ...TEL, name: 'recus-detail-carburant', hash: '#/activity/1', txt: 1, steps: [{ click: '[data-act=stat][data-arg="c"]', wait: 400 }] },
     { ...TEL, name: 'recus-recherche', hash: '#/activity/1', txt: 1, steps: [{ fill: ['[data-area=act]', 'péage'] }] },
     { ...TEL, name: 'recus-tout-valider', hash: '#/activity', writes: 1, steps: [{ click: '[data-act=verifyGroup]' }, { click: '.sheet [data-ok]', wait: 500 }] },
     { ...TEL, name: 'depense-recu', hash: '#/expense/e1', wait: 900 }, { ...TEL, name: 'depense-station', hash: '#/expense/e6', wait: 900, txt: 1 }, { ...TEL, name: 'depense-annulee', hash: '#/expense/e8' },

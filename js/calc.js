@@ -137,7 +137,7 @@
     if (end <= 0) return;
     var d = U.daysUntil(end);
     if (d > 15) return;
-    out.push([label, d < 0 ? 'expiré ' + U.date(end) : U.date(end), d <= 7 ? 'r' : 'o']);
+    out.push([label, (d < 0 ? 'expiré ' + U.date(end) : U.date(end)) + ' · ' + (d < 0 ? 'en retard de ' + (-d) + ' jour(s)' : d === 0 ? "aujourd'hui" : 'dans ' + d + ' jour(s)'), d <= 7 ? 'r' : 'o']);
   }
   C.alerts = function () {
     var out = [], nowMs = Date.now();

@@ -18,10 +18,13 @@
     var id = str(t.id), profit = num(t.price) - C.tripExpenses(id), op = open(t);
     var sub = U.date(num(t.departAt)) + ' · ' + dash(str(t.truckPlate)) + ' · ' + dash(str(t.driverName));
     var st = op ? C.tripStatus(t) : '';
+    /* le client et l'état du paiement sur la ligne (v19) */
+    var cl = find(S.clients, str(t.clientId)), cn = cl ? str(cl.name) : str(t.client), price = num(t.price);
+    var pay = G.has('clients') || G.has('compta') ? payPill(price, C.paidForTrip(id)) : '';
     return '<button type="button" class="item" data-go="trip/' + esc(id) + '"' + (key != null ? ' data-k="' + esc(U.norm(key)) + '"' : '') + '>' +
       ui.badge('route', op ? BLUE : GREEN, op ? BLUE_BG : GREEN_BG, 38) +
-      '<span class="grow"><b>' + esc(C.route(t)) + '</b><span>' + esc(sub) + '</span>' + (st ? '<span class="fort" style="color:' + (t.tracking === true ? GREEN : BLUE) + '">' + esc(st) + '</span>' : '') + '</span>' +
-      (G.has('compta') ? '<span class="val ' + (profit >= 0 ? 'pos' : 'neg') + '">' + esc((profit >= 0 ? '+' : '') + G.cash(profit)) + '</span>' : '') + IC('chevron', 18, 'chev') + '</button>';
+      '<span class="grow"><b>' + esc(C.route(t)) + '</b><span>' + esc(sub) + '</span>' + (cn !== '' ? '<span data-notr>' + esc(cn) + '</span>' : '<span class="plus sans">Sans client</span>') + (st ? '<span class="fort" style="color:' + (t.tracking === true ? GREEN : BLUE) + '">' + esc(st) + '</span>' : '') + '</span>' +
+      '<span class="droite">' + (G.has('compta') ? '<span class="val ' + (profit >= 0 ? 'pos' : 'neg') + '">' + esc((profit >= 0 ? '+' : '') + G.cash(profit)) + '</span>' : '') + pay + '</span>' + IC('chevron', 18, 'chev') + '</button>';
   }
   G.tripRow = tripRow;
 
@@ -67,19 +70,28 @@
   };
 
   /* Ligne d'une dépense : vignette du reçu (ou icône), détail, montant, état (expenseRow) */
-  function expenseRow(e, showWho) {
+  function expenseRow(e, showWho, full) {
     var id = str(e.id), cat = str(e.category), col = C.catColor(cat), photo = e.hasPhoto === true;
-    var sb = '';
+    var sb = '', more = '';
     if (showWho && str(e.byName) !== '') sb += str(e.byName) + ' · ';
-    sb += U.when(num(e.createdAt) > 0 ? num(e.createdAt) : num(e.date));
+    if (full && str(e.truckPlate) !== '') sb += str(e.truckPlate) + ' · ';
+    sb += full ? U.dateTime(num(e.createdAt) > 0 ? num(e.createdAt) : num(e.date)) : U.when(num(e.createdAt) > 0 ? num(e.createdAt) : num(e.date));
     if (dbl(e.liters) > 0) sb += ' · ' + C.fmtLiters(dbl(e.liters)) + ' L';
+    if (full && dbl(e.liters) > 0 && G.priceText) sb += ' · ' + G.priceText(e) + ' ' + G.cur() + ' / L';
     if (num(e.odometer) > 0) sb += ' · ' + U.money(num(e.odometer)) + ' km';
     if (C.oldDriverFuel(e)) sb += ' · ancienne saisie';
+    /* Page « Dépenses des chauffeurs » : le reçu, le compte station, les frais de voyage, qui a vérifié (v19) */
+    if (full) {
+      more = '<span class="plus' + (photo ? '' : ' sans') + '">' + esc(photo ? (e.hasPump === true ? 'Reçu et photo de la pompe' : 'Reçu joint') : 'Pas de reçu') + '</span>';
+      if (str(e.stationName) !== '') more += '<span class="plus">' + esc('Station : ' + str(e.stationName)) + '</span>';
+      if (e.fromAdvance === true) more += '<span class="plus">' + esc('Payé avec les frais de voyage') + '</span>';
+      if (e.verified === true && str(e.verifiedBy) !== '') more += '<span class="plus">' + esc('Vérifié par ' + str(e.verifiedBy) + (num(e.verifiedAt) > 0 ? ' · ' + U.date(num(e.verifiedAt)) : '')) + '</span>';
+    }
     var note = str(e.note);
     var pill = S.pendingIds[id] ? ui.pill('En attente', ORANGE_BG, ORANGE) : C.toCheck(e) ? ui.pill('À vérifier', ORANGE_BG, ORANGE) : e.verified === true ? ui.pill('Vérifié', GREEN_BG, DGREEN) : '';
     return '<button type="button" class="item exp" data-go="expense/' + esc(id) + '">' +
       (photo ? '<img class="thumb" alt="" data-photo="' + esc(id) + '">' : ui.badge(C.catIcon(cat), col, ui.tint(col, 0.85), 52)) +
-      '<span class="grow"><b>' + (photo ? '<i style="color:' + col + '">' + IC(C.catIcon(cat), 16) + '</i> ' : '') + esc(cat) + '</b><span>' + esc(sb) + '</span>' + (note ? '<span class="une" data-notr>' + esc(note) + '</span>' : '') + '</span>' +
+      '<span class="grow"><b>' + (photo ? '<i style="color:' + col + '">' + IC(C.catIcon(cat), 16) + '</i> ' : '') + esc(cat) + '</b><span>' + esc(sb) + '</span>' + (note ? '<span class="une" data-notr>' + esc(note) + '</span>' : '') + more + '</span>' +
       '<span class="droite"><span class="val neg">' + esc(U.money(num(e.amount))) + '</span>' + pill + '</span></button>';
   }
   G.expenseRow = expenseRow;
@@ -114,12 +126,18 @@
       var cs = U.newest(S.cTrips, 'cancelledAt');
       return h + '<div class="card">' + (cs.length ? cs.map(function (t) { return cancelledRow('trips', t, true); }).join('') : '<p class="muted">Aucun voyage annulé.</p>') + '</div>';
     }
-    var rows = [];
+    var rows = [], ca = 0, enc = 0;
     C.sortedTrips().forEach(function (t) {
       if (tab === 3) { if (!C.isArchived(t)) return; }
       else if (open(t) !== (tab === 0) || C.isArchived(t)) return;
+      ca += num(t.price); enc += Math.min(num(t.price), C.paidForTrip(str(t.id)));
       rows.push(tripRow(t, C.route(t) + ' ' + str(t.client) + ' ' + str(t.driverName) + ' ' + str(t.truckPlate) + ' ' + str(t.invoiceNo) + ' ' + U.date(num(t.departAt))));
     });
+    /* Trois cases en haut : prix des voyages de l'onglet, encaissé, reste à encaisser (v19) */
+    if (rows.length && (G.has('clients') || G.has('compta'))) {
+      h += '<div class="tete"><div class="stats">' + ui.stat('Prix des voyages · ' + G.cur(), U.money(ca), '') + ui.stat('Encaissé · ' + G.cur(), U.money(enc), '#86EFAC') +
+        ui.stat('Reste · ' + G.cur(), U.money(Math.max(0, ca - enc)), ca - enc > 0 ? '#FCA5A5' : '#86EFAC') + '</div></div>';
+    }
     h += ui.search('Chercher : ville, client, chauffeur, plaque…', rows.length);
     h += rows.length ? ui.list(rows) : '<div class="card"><p class="muted">' + esc(tab === 0 ? 'Aucun voyage en cours. Appuyez sur « + Nouveau ».'
       : tab === 3 ? "Aucun voyage archivé. L'archivage range la liste sans toucher aux comptes." : 'Aucun voyage terminé.') + '</p></div>';

@@ -35,7 +35,7 @@
   }
   G.invRow = invRow;
   /* ---------- Clients : Liste, Créances, Factures ---------- */
-  var invPeriod = 1, invStatus = 0;
+  var invPeriod = 4, invStatus = 0;   /* la page s'ouvre sur « Tout » : sur « Semaine » elle paraissait vide (v19) */
   function invoicesBody(q) {
     var h = ui.chips(["Aujourd'hui", 'Semaine', 'Mois', 'Année', 'Tout'], invPeriod, 'invPeriod') + ui.chips(['Toutes', 'Payées', 'Partielles', 'Impayées'], invStatus, 'invStatus');
     var from = invPeriod === 4 ? 0 : periodStart(invPeriod), l = [], billed = 0, cashed = 0, rows = [];
@@ -107,6 +107,12 @@
     l.forEach(function (c) { bals[str(c.id)] = C.clientBalance(str(c.id)); });
     if (tab === 0) l.sort(function (a, b) { return str(a.name).localeCompare(str(b.name), undefined, { sensitivity: 'base' }); });
     else l.sort(function (a, b) { return bals[str(b.id)][2] - bals[str(a.id)][2]; });
+    /* Liste : trois cases en haut, facturé, payé, reste (v19) */
+    if (tab === 0) {
+      var tf = 0, tp = 0, trr = 0;
+      l.forEach(function (c) { var b = bals[str(c.id)]; tf += b[0]; tp += b[1]; trr += Math.max(0, b[2]); });
+      h += '<div class="tete"><div class="stats">' + ui.stat('Facturé · ' + cur(), U.money(tf), '') + ui.stat('Payé · ' + cur(), U.money(tp), '#86EFAC') + ui.stat('Reste · ' + cur(), U.money(trr), trr > 0 ? '#FCA5A5' : '#86EFAC') + '</div></div>';
+    }
     if (tab === 1) {
       var due = C.receivables(); h += '<div class="card">' + ui.kv('Total à encaisser', cash(due), { color: due > 0 ? RED : GREEN, bold: true }) + '</div>';
       if (due > 0) h += '<button type="button" class="btn full orange sous" data-act="remindAll">Relancer tous les clients qui doivent</button>';
@@ -115,9 +121,18 @@
     l.forEach(function (cl) {
       var id = str(cl.id), bal = bals[id], nt = 0;
       if (tab === 1 && bal[2] <= 0) return;
-      S.trips.forEach(function (t) { if (str(t.clientId) === id) nt++; });
+      var lastT = 0, oldDue = 0, lastP = 0;
+      S.trips.forEach(function (t) {
+        if (str(t.clientId) !== id) return; nt++;
+        var dt = num(t.departAt); if (dt > lastT) lastT = dt;
+        if (num(t.price) - C.paidForTrip(str(t.id)) > 0 && dt > 0 && (oldDue === 0 || dt < oldDue)) oldDue = dt;
+      });
+      S.payments.forEach(function (p) { if (str(p.clientId) === id && p.cancelled !== true && num(p.date) > lastP) lastP = num(p.date); });
+      var plus = (lastT > 0 ? 'Dernier voyage : ' + U.date(lastT) : '') + (lastP > 0 ? (lastT > 0 ? ' · ' : '') + 'dernier paiement : ' + U.date(lastP) : '');
+      var late = bal[2] > 0 && oldDue > 0 ? Math.max(0, Math.floor((Date.now() - oldDue) / 86400000)) : -1;
       rows.push('<button type="button" class="item" data-go="client/' + esc(id) + '" data-k="' + esc(str(cl.name) + ' ' + str(cl.phone) + ' ' + str(cl.address)) + '">' + ui.badge('box', BLUE, BLUE_BG, 36) +
-        '<span class="grow"><b>' + esc(str(cl.name)) + '</b><span>' + esc(nt + ' voyage' + (nt > 1 ? 's' : '') + ' · ' + dash(str(cl.phone))) + '</span></span>' +
+        '<span class="grow"><b>' + esc(str(cl.name)) + '</b><span>' + esc(nt + ' voyage' + (nt > 1 ? 's' : '') + ' · ' + dash(str(cl.phone))) + '</span>' + (plus ? '<span>' + esc(plus) + '</span>' : '') +
+        (late >= 0 ? '<span class="neg fort">' + esc('Doit depuis ' + late + ' jour(s)') + '</span>' : '') + '</span>' +
         (bal[2] > 0 ? ui.pill('Doit ' + U.money(bal[2]), RED_BG, '#991B1B') : ui.pill('À jour', GREEN_BG, DGREEN)) + IC('chevron', 18, 'chev') + '</button>');
     });
     if (rows.length) h += ui.search('Chercher un client (nom, téléphone)', rows.length) + '<div class="card"><div class="list plat">' + rows.join('') + '</div></div>';

@@ -51,9 +51,15 @@
       if ((truckFilter === 1 && f !== 'd') || (truckFilter === 2 && f !== 'r') || (truckFilter === 3 && f !== 'g')) return;
       var sc = f === 'r' ? BLUE : f === 'g' ? ORANGE : GREEN, problem = C.truckProblem(t), d = find(S.drivers, str(t.driverId));
       var sub = C.vtypeLabel(t) + (str(t.type) === '' ? '' : ' · ' + str(t.type)) + (d ? ' · ' + str(d.name) : '');
+      /* le kilométrage, la prochaine vidange et les papiers sur la ligne (v19) */
+      var km = C.truckKm(t), lastO = C.lastOilKm(str(t.id)), ev = C.oilEvery(t), ie = num(t.insuranceEnd), ve = num(t.inspectionEnd), more = [];
+      if (km > 0) more.push(U.money(km) + ' km');
+      if (ev > 0 && lastO > 0 && km > 0) more.push(lastO + ev - km > 0 ? 'vidange dans ' + U.money(lastO + ev - km) + ' km' : 'vidange dépassée');
+      if (ie > 0) more.push('assurance : ' + U.date(ie));
+      if (ve > 0) more.push('visite : ' + U.date(ve));
       rows.push('<button type="button" class="item" data-go="truck/' + esc(str(t.id)) + '" data-k="' + esc(U.norm(str(t.plate) + ' ' + str(t.type) + ' ' + C.vtypeLabel(t) + (d ? ' ' + str(d.name) : ''))) + '">' +
         ui.badge(C.vtypeIcon(C.vtypeOf(t)), sc, ui.tint(sc, 0.85), 36) + '<span class="grow"><b>' + esc(str(t.plate)) + '</b>' +
-        (problem ? '<span class="neg fort">● ' + esc(problem) + '</span>' : '<span>' + esc(sub) + '</span>') + '</span>' +
+        '<span>' + esc(sub) + '</span>' + (more.length ? '<span>' + esc(more.join(' · ')) + '</span>' : '') + (problem ? '<span class="neg fort">● ' + esc(problem) + '</span>' : '') + '</span>' +
         (f === 'r' ? ui.pill('En route', BLUE_BG, BLUE) : f === 'g' ? ui.pill('Au garage', ORANGE_BG, ORANGE) : ui.pill('Disponible', GREEN_BG, DGREEN)) + IC('chevron', 18, 'chev') + '</button>');
     });
     return h + ui.search('Chercher une plaque, un type ou un chauffeur', rows.length) +
@@ -317,6 +323,13 @@
 
   /* ---------- Chauffeurs ---------- */
   var ACCL = { actif: 'Accès actif', code: 'Code envoyé', retire: 'Accès retiré' };
+  /* Ce mois : les voyages et les dépenses d'un chauffeur (v19) */
+  function monthOf(did) {
+    var ms = C.monthStart(), nt = 0, dep = 0;
+    S.trips.forEach(function (t) { if (str(t.driverId) === did && num(t.departAt) >= ms) nt++; });
+    S.expenses.forEach(function (e) { if (num(e.date) < ms) return; var t = find(S.trips, str(e.tripId)); if ((t && str(t.driverId) === did) || str(e.driverId) === did) dep += num(e.amount); });
+    return 'Ce mois : ' + nt + ' voyage(s) · ' + U.money(dep) + ' ' + G.cur() + ' de dépenses';
+  }
   G.views.drivers = function (ctx) {
     var n = S.drivers.length;
     ctx.head({ title: 'Chauffeurs', sub: n + ' chauffeur' + (n > 1 ? 's' : ''), action: G.has('flotte') ? { label: '+ Chauffeur', act: 'driverNew' } : null });
@@ -336,7 +349,7 @@
       rows.push('<button type="button" class="item" data-go="driverView/' + esc(id) + '" data-k="' + esc(U.norm(str(d.name) + ' ' + str(d.phone))) + '">' +
         ui.badge('person', curT ? BLUE : GREEN, curT ? BLUE_BG : GREEN_BG, 36) + '<span class="grow"><b>' + esc(str(d.name)) + '</b>' +
         (problem ? '<span class="neg fort">● ' + esc(problem) + '</span>' : '') + '<span>' + esc(curT ? dash(str(curT.truckPlate)) + ' · ' + C.route(curT) : dash(str(d.phone))) + '</span>' +
-        '<span>' + esc(ACCL[accessState(d)] || 'Sans accès') + '</span></span>' +
+        '<span>' + esc(ACCL[accessState(d)] || 'Sans accès') + '</span><span>' + esc(monthOf(id)) + '</span></span>' +
         (curT ? ui.pill('En mission', BLUE_BG, BLUE) : ui.pill('Libre', GREEN_BG, DGREEN)) + IC('chevron', 18, 'chev') + '</button>');
     });
     return h + ui.search('Chercher un chauffeur (nom, téléphone)', rows.length) +

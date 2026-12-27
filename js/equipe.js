@@ -160,6 +160,9 @@
     var lg = '<div class="card logo-carte">' + (str(co.logo) !== '' ? '<img class="logo-co" alt="" src="data:image/jpeg;base64,' + esc(str(co.logo)) + '">' : ui.badge('image', '#1E3A8A', '#EFF6FF', 52)) +
       '<div class="grow"><b>' + esc("Logo de l'entreprise") + '</b><p class="small muted">' + esc(str(co.logo) !== '' ? 'Il est sur les factures, les rapports et en décor du logiciel.' : 'Pas encore de logo. Il sera sur les factures, les rapports et en décor du logiciel.') + '</p>' +
       (G.is.viewer() ? '' : '<button type="button" class="btn orange" data-act="edit">' + esc(str(co.logo) !== '' ? 'Changer le logo' : 'Choisir le logo') + '</button>') + '</div></div>';
+    var need = [['Téléphone', co.phone], ['E-mail', co.email], ['Adresse', co.address], ['NINEA', co.ninea], ['RCCM', co.rccm], ['Logo', co.logo]], miss = need.filter(function (x) { return str(x[1]) === ''; }).map(function (x) { return x[0]; });
+    var pct = Math.round((need.length - miss.length) * 100 / need.length);
+    if (miss.length) lg += '<div class="card"><b>' + esc('Fiche remplie à ' + pct + ' %') + '</b><div class="prog"><i style="width:' + Math.max(pct, 4) + '%"></i></div><p class="small muted">' + esc('Il manque pour vos factures : ' + miss.join(', ') + '.') + '</p></div>';
     var h = lg + '<div class="card">' +
       kv("Nom de l'entreprise", v(S.companyName)) + kv('Téléphone', v(co.phone)) + kv('E-mail', v(co.email)) + kv('Adresse', v(co.address)) + kv('NINEA', v(co.ninea)) + kv('RCCM', v(co.rccm)) +
       kv('Mention en bas des factures', v(co.invoiceNote)) + kv('Pays (fixe la monnaie des montants)', '<span data-notr>' + esc(countryLine(G.country())) + '</span>') +

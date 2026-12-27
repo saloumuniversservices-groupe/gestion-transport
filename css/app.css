@@ -444,3 +444,17 @@ body.a-logo #main::after { content: ''; position: fixed; inset-block: 70px 0; in
 .logo-carte{display:flex;gap:14px;align-items:center}
 .logo-carte .logo-co{width:72px;height:72px;object-fit:contain;margin:0;border:1px solid #E5E7EB;border-radius:10px;background:#fff}
 .logo-carte .btn{margin-top:8px}
+
+/* Dépenses des chauffeurs : cases du haut, filtres, part de chaque type, lignes détaillées (v19) */
+.filtre-t { margin: 10px 2px 2px; font-weight: 600; }
+.parts { display: flex; height: 7px; border-radius: 4px; overflow: hidden; margin: 8px 0 4px; background: #E5E7EB; }
+.parts i { display: block; height: 100%; }
+.parts-l { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 6px; }
+.parts-l i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 5px; }
+.item .grow .plus { display: block; font-size: 12.5px; color: #4B5563; }
+.item .grow .plus.sans { color: #B45309; font-weight: 600; }
+.avance { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+details.pret > summary { list-style: none; cursor: pointer; display: grid; gap: 6px; }
+details.pret > summary::-webkit-details-marker { display: none; }
+details.pret .prog { display: block; }
+.item .grow .parts { display: flex; max-width: 260px; }

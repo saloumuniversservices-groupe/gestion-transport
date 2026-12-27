@@ -57,9 +57,9 @@
     var done = steps.filter(function (s) { return s[0]; }).length;
     if (done === steps.length) return '';
     var pct = Math.round(done * 100 / steps.length);
-    return '<div class="card"><h3>' + esc('Votre entreprise est prête à ' + pct + ' %') + '</h3><div class="prog"><i style="width:' + Math.max(pct, 4) + '%"></i></div>' +
-      '<div class="small muted">' + esc(done + ' étape' + (done > 1 ? 's' : '') + ' sur ' + steps.length + ' · encore quelques minutes') + '</div>' +
-      steps.filter(function (s) { return !s[0]; }).map(function (s) { return '<button type="button" class="step" data-go="' + s[3] + '">' + IC(s[1], 20) + '<span>' + esc(s[2]) + '</span>' + IC('chevron', 18, 'chev') + '</button>'; }).join('') + '</div>';
+    return '<details class="card pret"><summary><b>' + esc('Votre entreprise est prête à ' + pct + ' %') + '</b><span class="prog"><i style="width:' + Math.max(pct, 4) + '%"></i></span><span class="small muted">' +
+      esc(done + ' étape' + (done > 1 ? 's' : '') + ' sur ' + steps.length + ' · voir ce qui reste') + '</span></summary>' +
+      steps.filter(function (s) { return !s[0]; }).map(function (s) { return '<button type="button" class="step" data-go="' + s[3] + '">' + IC(s[1], 20) + '<span>' + esc(s[2]) + '</span>' + IC('chevron', 18, 'chev') + '</button>'; }).join('') + '</details>';
   }
 
   /* Essai ou abonnement : une ligne discrète, ou un encadré quand c'est terminé */

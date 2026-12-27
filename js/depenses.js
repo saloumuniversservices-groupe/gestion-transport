@@ -31,25 +31,74 @@
   G.companyHeader = companyHeader;
   function tr(s) { return I.tr(s, I.lang); }
 
-  /* ---------- Reçus et saisies des chauffeurs ---------- */
-  /* Une carte par mission : trajet, chauffeur, total, saisies avec leurs reçus (addMissionGroups) */
-  function missionGroups(list, showWho) {
+  /* ---------- Dépenses des chauffeurs ---------- */
+  var actPeriod = 3, actGroup = 0;   /* période : aujourd'hui, 7 jours, ce mois, tout ; rangé par : mission, chauffeur, véhicule, type */
+  function cash(v) { return U.money(v) + ' ' + cur(); }
+  function sinceOf(p) {
+    if (p === 0) return U.startOfDay(Date.now());
+    if (p === 1) return U.startOfDay(Date.now()) - 6 * 86400000;
+    if (p === 2) { var d = new Date(U.startOfDay(Date.now())); d.setDate(1); return d.getTime(); }
+    return 0;
+  }
+  function whenOf(e) { return num(e.date) > 0 ? num(e.date) : num(e.createdAt); }
+  /* La part de chaque type de dépense : une barre de couleurs et sa légende */
+  function shareBar(items, total) {
+    if (total <= 0) return '';
+    var by = {}, keys = [];
+    items.forEach(function (e) { var c = str(e.category); if (!by[c]) { by[c] = 0; keys.push(c); } by[c] += num(e.amount); });
+    if (keys.length < 2) return '';
+    keys.sort(function (a, b) { return by[b] - by[a]; });
+    return '<div class="parts">' + keys.map(function (c) { return '<i style="width:' + (by[c] * 100 / total).toFixed(1) + '%;background:' + C.catColor(c) + '"></i>'; }).join('') + '</div>' +
+      '<p class="small muted parts-l">' + keys.map(function (c) { return '<span><i style="background:' + C.catColor(c) + '"></i>' + esc(c) + ' ' + Math.round(by[c] * 100 / total) + ' %</span>'; }).join('') + '</p>';
+  }
+  /* Frais de voyage remis au chauffeur, dépensé, ce qu'il doit rendre (ou ce qu'on lui doit) : le même calcul que la fiche du voyage */
+  function advanceLines(t) {
+    if (!t) return '';
+    var adv = num(t.advance), spent = 0;
+    S.expenses.forEach(function (e) { if (str(e.tripId) === str(t.id) && e.fromAdvance === true && e.cancelled !== true) spent += num(e.amount); });
+    if (adv <= 0 && spent <= 0) return '';
+    var rest = adv - spent, done = t.settle && typeof t.settle === 'object';
+    return '<div class="avance">' + ui.kv('Frais de voyage remis au chauffeur', cash(adv)) + ui.kv('Dépensé sur les frais', cash(spent)) +
+      (done ? ui.kv('Frais de voyage', 'Réglé', { color: GREEN, bold: true }) : rest > 0 ? ui.kv('Il doit rendre', cash(rest), { color: GREEN, bold: true }) : rest < 0 ? ui.kv('On lui doit', cash(-rest), { color: RED, bold: true }) : ui.kv('Frais de voyage', 'Tout est dépensé', { bold: true })) + '</div>';
+  }
+  /* Une carte par mission : trajet, chauffeur, véhicule, total, part de chaque type, saisies avec leurs reçus (addMissionGroups) */
+  function missionGroups(list, showWho, full) {
     var order = [], groups = {};
     list.forEach(function (e) { var k = str(e.tripId); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(e); });
     return order.map(function (k) {
       var t = find(S.trips, k), items = groups[k], total = 0, todo = 0;
       items.forEach(function (e) { total += num(e.amount); if (C.toCheck(e)) todo++; });
       var op = !!t && str(t.status) === 'en_cours';
-      var sub = t ? dash(str(t.driverName)) + ' · ' + U.date(num(t.departAt)) + ' · ' + (op ? 'en route' : 'terminé') : 'Dépenses sans voyage';
+      var sub = t ? dash(str(t.driverName)) + (full && str(t.truckPlate) !== '' ? ' · ' + str(t.truckPlate) : '') + ' · ' + U.date(num(t.departAt)) + ' · ' + (op ? 'en route' : 'terminé') : 'Dépenses sans voyage';
       var h = '<' + (t ? 'button type="button" data-go="trip/' + esc(k) + '"' : 'div') + ' class="item tete-g">' + ui.badge(t ? 'route' : 'receipt', op ? BLUE : GREY, op ? BLUE_BG : '#F3F4F6', 40) +
         '<span class="grow"><b>' + esc(t ? C.route(t) : 'Hors mission') + '</b><span>' + esc(sub) + '</span></span><span class="droite"><span class="val neg">' + esc(U.money(total)) + '</span><span class="small muted">' +
         esc(items.length + ' saisie' + (items.length > 1 ? 's' : '')) + '</span></span></' + (t ? 'button' : 'div') + '>';
-      h += '<div class="list plat">' + items.map(function (e) { return G.expenseRow(e, showWho); }).join('') + '</div>';
+      if (full) h += shareBar(items, total);
+      h += '<div class="list plat">' + items.map(function (e) { return G.expenseRow(e, showWho, full); }).join('') + '</div>';
+      if (full) h += advanceLines(t);
       if (G.has('depenses') && !G.is.viewer() && todo > 0) h += '<button type="button" class="btn full vert sous" data-act="verifyGroup" data-arg="' + esc(k) + '">' + esc('Tout valider (' + todo + ')') + '</button>';
       return '<div class="card">' + h + '</div>';
     }).join('');
   }
   G.missionGroups = missionGroups;
+  /* Rangé par chauffeur, par véhicule ou par type : une carte par groupe, le plus gros total en haut */
+  function otherGroups(list, by) {
+    var order = [], groups = {};
+    list.forEach(function (e) {
+      var k = by === 1 ? str(e.byName) : by === 2 ? str(e.truckPlate) : str(e.category);
+      if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(e);
+    });
+    var sums = {}; order.forEach(function (k) { var s = 0; groups[k].forEach(function (e) { s += num(e.amount); }); sums[k] = s; });
+    order.sort(function (a, b) { return sums[b] - sums[a]; });
+    return order.map(function (k) {
+      var items = groups[k], name = k !== '' ? k : by === 1 ? 'Chauffeur pas noté' : by === 2 ? 'Véhicule pas noté' : 'Autre', col = by === 3 ? C.catColor(k) : BLUE;
+      var h = '<div class="item tete-g">' + ui.badge(by === 1 ? 'user' : by === 2 ? 'truck' : C.catIcon(k), col, ui.tint(col, 0.85), 40) + '<span class="grow"><b' + (k !== '' ? ' data-notr' : '') + '>' + esc(name) + '</b><span>' +
+        esc(by === 1 ? 'Chauffeur' : by === 2 ? 'Véhicule' : 'Type de dépense') + '</span></span><span class="droite"><span class="val neg">' + esc(U.money(sums[k])) + '</span><span class="small muted">' +
+        esc(items.length + ' saisie' + (items.length > 1 ? 's' : '')) + '</span></span></div>';
+      if (by !== 3) h += shareBar(items, sums[k]);
+      return '<div class="card">' + h + '<div class="list plat">' + items.map(function (e) { return G.expenseRow(e, by !== 1, true); }).join('') + '</div></div>';
+    }).join('');
+  }
 
   G.views.activity = function (ctx) {
     var all = C.driverEntries(), n = 0;
@@ -58,18 +107,43 @@
     if (n === 0) only = false;
     ctx.head({ title: 'Dépenses des chauffeurs', sub: all.length + ' saisie' + (all.length > 1 ? 's' : '') + ' · ' + n + ' à vérifier' });
     var h = ui.tabs(['À vérifier (' + n + ')', 'Toutes'], only ? 0 : 1, 'activity');
-    var l = all.filter(function (e) { return !only || C.toCheck(e); });
+    var since = sinceOf(actPeriod);
+    var l = all.filter(function (e) { return (!only || C.toCheck(e)) && (since === 0 || whenOf(e) >= since); });
     ctx.on('verifyGroup', function (a) {
       var k = str(a.getAttribute('data-arg')), todo = l.filter(function (e) { return str(e.tripId) === k && C.toCheck(e); });
       if (!todo.length) return;
       ui.confirm('Valider ' + todo.length + ' saisie(s) ?', 'Vous confirmez avoir vérifié les montants et les reçus.', 'OK', function () { G.verifyAll(todo); });
     });
-    if (!l.length) return h + '<div class="card"><p class="muted">' + esc(all.length ? 'Tout est vérifié. Appuyez sur « Toutes » pour revoir l\'historique.'
-      : "Aucune saisie pour l'instant. Donnez un code d'accès à vos chauffeurs (menu › Équipe et accès › Inviter un chauffeur).") + '</p></div>';
+    ctx.on('actPeriod', function (a) { actPeriod = +a.getAttribute('data-arg'); G.refresh(); });
+    ctx.on('actGroup', function (a) { actGroup = +a.getAttribute('data-arg'); G.refresh(); });
+    if (!all.length) return h + '<div class="card"><p class="muted">' + esc("Aucune saisie pour l'instant. Donnez un code d'accès à vos chauffeurs (menu › Équipe et accès › Inviter un chauffeur).") + '</p></div>';
+    /* Les 4 cases du haut : total, à vérifier, carburant, sans reçu ; chacune ouvre son détail */
+    var tot = 0, chk = 0, chkN = 0, fuel = 0, lit = 0, noR = 0, noN = 0;
+    l.forEach(function (e) {
+      var a = num(e.amount); tot += a;
+      if (C.toCheck(e)) { chk += a; chkN++; }
+      if (dbl(e.liters) > 0) { fuel += a; lit += dbl(e.liters); }
+      if (e.hasPhoto !== true) { noR += a; noN++; }
+    });
+    h += '<div class="tete"><div class="stats deux">' + ui.kpi('Total dépensé · ' + cur(), U.money(tot), '', 't') + ui.kpi('À vérifier · ' + cur(), U.money(chk), chkN ? '#FCD34D' : '#86EFAC', 'v') +
+      ui.kpi('Carburant · ' + cur(), U.money(fuel), '', 'c') + ui.kpi('Sans reçu', noN + ' saisie' + (noN > 1 ? 's' : ''), noN ? '#FCA5A5' : '#86EFAC', 'r') + '</div></div>';
+    ctx.on('stat', function (a) {
+      var k = a.getAttribute('data-arg'), m = l.filter(function (e) { return k === 't' || (k === 'v' && C.toCheck(e)) || (k === 'c' && dbl(e.liters) > 0) || (k === 'r' && e.hasPhoto !== true); });
+      var L = m.map(function (e) {
+        return [U.date(whenOf(e)) + ' · ' + str(e.category) + (str(e.byName) !== '' ? ' · ' + str(e.byName) : '') + (k === 'c' ? ' · ' + C.fmtLiters(dbl(e.liters)) + ' L · ' + priceText(e) + ' / L' : ''), cash(num(e.amount)), RED, 'expense/' + str(e.id)];
+      });
+      if (k === 't') ui.detail('Total dépensé', cash(tot), RED, L, 'Chaque dépense notée par un chauffeur sur la période choisie.');
+      else if (k === 'v') ui.detail('À vérifier', cash(chk), chkN ? ORANGE : GREEN, L, 'Les dépenses que personne n\'a encore validées.');
+      else if (k === 'c') ui.detail('Carburant', cash(fuel), BLUE, L, lit > 0 ? C.fmtLiters(lit) + ' L · ' + C.fmtPrice(fuel / lit) + ' ' + cur() + ' le litre en moyenne' : '');
+      else ui.detail('Sans reçu', cash(noR), noN ? RED : GREEN, L, 'Les dépenses sans photo de reçu.');
+    });
+    h += '<p class="small muted filtre-t">Période</p>' + ui.chips(["Aujourd'hui", '7 jours', 'Ce mois', 'Tout'], actPeriod, 'actPeriod') +
+      '<p class="small muted filtre-t">Ranger par</p>' + ui.chips(['Mission', 'Chauffeur', 'Véhicule', 'Type'], actGroup, 'actGroup');
+    if (!l.length) return h + '<div class="card"><p class="muted">' + esc(only ? 'Tout est vérifié. Appuyez sur « Toutes » pour revoir l\'historique.' : 'Aucune saisie sur cette période.') + '</p></div>';
     return h + ui.searchArea('act', 'Chercher : chauffeur, type, montant, date, véhicule', function (q) {
       var m = l.filter(function (e) { return U.found(q, expenseKey(e)); });
       if (!m.length) return '<div class="card"><p class="muted">Aucune saisie ne correspond à la recherche.</p></div>';
-      return missionGroups(m, true);
+      return actGroup === 0 ? missionGroups(m, true, true) : otherGroups(m, actGroup);
     });
   };
 

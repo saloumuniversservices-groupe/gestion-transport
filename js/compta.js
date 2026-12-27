@@ -113,9 +113,24 @@
       S.trucks.forEach(function (t) {
         var cons = C.consumption(str(t.id));
         if (cons <= 0) return;
-        if (!any) { c += '<p class="small muted fort sous">Consommation moyenne</p>'; any = true; }
+        if (!any) { c += '<p class="small muted fort sous">Consommation moyenne (depuis le début, sur tous les pleins)</p>'; any = true; }
         c += ui.kv(str(t.plate), C.f1(cons) + ' L / 100 km');
       });
+      /* Chaque véhicule sur la période choisie : pleins, litres, coût, kilomètres et coût au kilomètre (v19) */
+      var per = '';
+      S.trucks.forEach(function (t) {
+        var tid = str(t.id), n = 0, li = 0, am = 0, mn = Infinity, mx = 0;
+        S.expenses.forEach(function (e) {
+          if (str(e.category) !== C.FUEL || num(e.date) < start || str(e.truckId) !== tid) return;
+          n++; li += dbl(e.liters); am += num(e.amount); var o = num(e.odometer); if (o > 0) { mn = Math.min(mn, o); mx = Math.max(mx, o); }
+        });
+        if (!n) return;
+        var km = mx > mn ? mx - mn : 0;
+        per += '<button type="button" class="item" data-go="truck/' + esc(tid) + '">' + ui.badge('fuel', FUELB, ui.tint(FUELB, 0.85), 34) + '<span class="grow"><b data-notr>' + esc(str(t.plate)) + '</b><span>' +
+          esc(n + ' plein(s) · ' + C.fmtLiters(li) + ' L' + (km > 0 ? ' · ' + U.money(km) + ' km' : '')) + '</span>' + (km > 0 ? '<span>' + esc(U.money(Math.round(am / km)) + ' ' + cur() + ' par km') + '</span>' : '') +
+          '</span><span class="val neg">' + esc(U.money(am)) + '</span>' + IC('chevron', 18, 'chev') + '</button>';
+      });
+      if (per) c += '<p class="small muted fort sous">' + esc('Par véhicule · ' + periodLabel()) + '</p><div class="list plat">' + per + '</div>';
       h += ui.section('Carburant · ' + periodLabel(), 'fuel', FUELB, c);
     }
     var rank = [];
@@ -153,8 +168,8 @@
       if (rows.length >= 12 && !allMonths) { more = true; break; }
       var ms = k.getTime(), me = C.nextMonth(ms), fg = C.periodFigures(ms, me), st = C.monthState(ms, me), ben = fg[0] - fg[2];
       var col = st === 'clos' ? GREEN : st === 'cours' ? BLUE : ORANGE;
-      rows.push('<button type="button" class="item" data-go="month/' + ms + '">' + ui.badge(st === 'clos' ? 'lock' : 'history', col, ui.tint(col, 0.85), 36) + '<span class="grow"><b>' + esc(C.monthName(ms)) + '</b><span' + (ben >= 0 ? '' : ' class="neg"') + '>' +
-        esc('Bénéfice ' + cash(ben)) + '</span></span>' + statePill(st) + IC('chevron', 18, 'chev') + '</button>');
+      rows.push('<button type="button" class="item" data-go="month/' + ms + '">' + ui.badge(st === 'clos' ? 'lock' : 'history', col, ui.tint(col, 0.85), 36) + '<span class="grow"><b>' + esc(C.monthName(ms)) + '</b><span>' + esc('Recettes ' + cash(fg[0]) + ' · dépenses ' + cash(fg[2])) + '</span><span class="fort ' + (ben >= 0 ? 'pos' : 'neg') + '">' +
+        esc('Bénéfice ' + cash(ben)) + '</span>' + (fg[0] > 0 || fg[2] > 0 ? '<span class="parts"><i style="width:' + (fg[0] * 100 / Math.max(1, fg[0] + fg[2])).toFixed(1) + '%;background:#047857"></i><i style="width:' + (fg[2] * 100 / Math.max(1, fg[0] + fg[2])).toFixed(1) + '%;background:#DC2626"></i></span>' : '') + '</span>' + statePill(st) + IC('chevron', 18, 'chev') + '</button>');
       k.setMonth(k.getMonth() - 1);
     }
     return '<p class="small muted">Touchez un mois pour son rapport PDF, l\'export Excel et la clôture. Un mois clôturé ne peut plus être modifié.</p>' + noPayNote() + card(list(rows)) +
@@ -320,7 +335,7 @@
       if ((salaryFilter === 1 && (none || st[5] <= 0)) || (salaryFilter === 2 && (none || st[5] > 0))) return;
       var pill = none ? ui.pill('—', LINE, GREY) : st[5] <= 0 ? ui.pill('Payé', GREEN_BG, DGREEN) : st[3] + st[4] > 0 ? ui.pill('Partiel', ORANGE_BG, ORANGE) : ui.pill('À payer', RED_BG, DRED);
       rows.push('<button type="button" class="item" data-go="salary/' + esc(p[0]) + '" data-k="' + esc(U.norm(p[1] + ' ' + p[2] + ' ' + U.money(st[5]) + ' ' + st[5])) + '">' + ui.badge('person', BLUE, BLUE_BG, 36) +
-        '<span class="grow"><b data-notr>' + esc(p[1]) + '</b><span>' + esc(p[2] + (st[0] <= 0 ? ' · salaire non fixé' : st[5] > 0 ? ' · reste ' + U.money(st[5]) : '')) + '</span></span>' + pill + IC('chevron', 18, 'chev') + '</button>');
+        '<span class="grow"><b data-notr>' + esc(p[1]) + '</b><span>' + esc(p[2] + (st[0] <= 0 ? ' · salaire non fixé : touchez pour le fixer' : st[5] > 0 ? ' · reste ' + U.money(st[5]) : '')) + '</span></span>' + pill + IC('chevron', 18, 'chev') + '</button>');
     });
     if (!ppl.length) h += card('<p class="muted">Ajoutez vos chauffeurs, invitez vos gestionnaires, ou ajoutez un autre employé pour gérer les salaires.</p>');
     else h += ui.search('Chercher une personne (nom, poste)', rows.length) + card(rows.length ? list(rows) : '<p class="muted">Personne dans ce filtre.</p>');
