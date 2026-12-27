@@ -4,6 +4,8 @@
   /* Après une écriture, les listes en direct sont relues (comme Firebase le fait tout de suite sur l'appareil). */
   function wrote() { clearTimeout(again); again = setTimeout(function () { LIVE.slice().forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); }, 15); }
   function snapDoc(path, id) { var c = DB[path] || {}, d = c[id]; return { id: id, exists: !!d, data: function () { return d ? JSON.parse(JSON.stringify(d)) : undefined; }, get: function (k) { return d ? d[k] : undefined; }, metadata: { hasPendingWrites: false, fromCache: false } }; }
+  /* L'abonnement : la base refuse tant que FAUX_ABO n'est pas mis ; « compteur » et les listes de l'éditeur : seulement avec FAUX_EDITEUR (comme les vraies règles) */
+  function non(path, id) { return path === 'aboReglages' && (!window.FAUX_ABO || (id === 'compteur' && !window.FAUX_EDITEUR)); }
   function Query(path, filters) { this.path = path; this.filters = filters || []; }
   Query.prototype.where = function (f, op, v) { return new Query(this.path, this.filters.concat([[f, op, v]])); };
   Query.prototype.orderBy = function () { return this; };
@@ -21,8 +23,8 @@
   Query.prototype.onSnapshot = function (a, b, c) { var next = typeof a === 'function' ? a : b, no = typeof a === 'function' ? b : c, self = this; if ((window.FAUX_REFUS || []).some(function (x) { return new RegExp('/' + x + '$').test(self.path || self._path || ''); })) { setTimeout(function () { if (no) no({ code: 'permission-denied' }); }, 20); return function () { }; } var f = function () { next(self._run()); }; setTimeout(f, 20); LIVE.push(f); return function () { var i = LIVE.indexOf(f); if (i >= 0) LIVE.splice(i, 1); }; };
   Query.prototype.doc = function (id) { var path = this.path; id = id || ('n' + Math.random().toString(36).slice(2, 10));
     return { id: id, path: path + '/' + id,
-      get: function () { return Promise.resolve(snapDoc(path, id)); },
-      onSnapshot: function (a, b) { var next = typeof a === 'function' ? a : b, f = function () { next(snapDoc(path, id)); }; setTimeout(f, 20); LIVE.push(f); return function () { var i = LIVE.indexOf(f); if (i >= 0) LIVE.splice(i, 1); }; },
+      get: function () { return non(path, id) ? Promise.reject({ code: 'permission-denied', message: 'refusé' }) : Promise.resolve(snapDoc(path, id)); },
+      onSnapshot: function (a, b, c) { if (non(path, id)) { var no = typeof a === 'function' ? b : c; setTimeout(function () { if (no) no({ code: 'permission-denied' }); }, 20); return function () { }; } var next = typeof a === 'function' ? a : b, f = function () { next(snapDoc(path, id)); }; setTimeout(f, 20); LIVE.push(f); return function () { var i = LIVE.indexOf(f); if (i >= 0) LIVE.splice(i, 1); }; },
       set: function (v, o) { WRITES.push([o && o.merge ? 'set+' : 'set', path + '/' + id, v]); var c = DB[path] = DB[path] || {}, n = JSON.parse(JSON.stringify(v));
         if (o && o.merge && c[id]) Object.keys(n).forEach(function (k) { c[id][k] = n[k]; }); else c[id] = n;
         wrote(); return Promise.resolve(); },
@@ -40,7 +42,7 @@
       user = { uid: 'unew', email: e, delete: function () { WRITES.push(['compte effacé', e]); return Promise.resolve(); } }; cbs.forEach(function (cb) { cb(user); }); return Promise.resolve({ user: user }); },
     sendPasswordResetEmail: function () { return Promise.resolve(); },
     signOut: function () { user = null; cbs.forEach(function (cb) { cb(null); }); return Promise.resolve(); } };
-  var fs = { runTransaction: function (f) { return Promise.resolve().then(function () { return f({ get: function (r) { return r.get(); }, update: function (r, v) { r.update(v); }, set: function (r, v) { r.set(v); } }); }); }, settings: function () { }, enablePersistence: function () { return Promise.resolve(); }, collection: function (n) { return new Query(n); }, batch: function () { var ops = []; return { set: function (r, v) { ops.push(function () { return r.set(v); }); }, update: function (r, v) { ops.push(function () { return r.update(v); }); }, delete: function (r) { ops.push(function () { return r.delete(); }); }, commit: function () { ops.forEach(function (o) { o(); }); return Promise.resolve(); } }; } };
+  var fs = { runTransaction: function (f) { return Promise.resolve().then(function () { return f({ get: function (r) { return r.get(); }, update: function (r, v) { r.update(v); }, set: function (r, v, o) { r.set(v, o); } }); }); }, settings: function () { }, enablePersistence: function () { return Promise.resolve(); }, collection: function (n) { return new Query(n); }, batch: function () { var ops = []; return { set: function (r, v) { ops.push(function () { return r.set(v); }); }, update: function (r, v) { ops.push(function () { return r.update(v); }); }, delete: function (r) { ops.push(function () { return r.delete(); }); }, commit: function () { ops.forEach(function (o) { o(); }); return Promise.resolve(); } }; } };
   var firestore = function () { return fs; };
   firestore.CACHE_SIZE_UNLIMITED = -1;
   firestore.FieldValue = { serverTimestamp: function () { return Date.now(); }, increment: function (n) { return n; }, delete: function () { return null; } };

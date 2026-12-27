@@ -12,7 +12,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   const IMG = 'window.FAUX_IMG="' + fs.readFileSync(__dirname + '/recu.jpg').toString('base64') + '";window.FAUX_LOGO="' + fs.readFileSync(__dirname + '/logo.jpg').toString('base64') + '";';
   const U1 = 'window.FAUX_USER={uid:"u1",email:"sarr@exemple.com"};';
   const LEAF = process.env.LEAFLET || '/home/claude/outils-tmp/leaflet/package/dist';
-  const GEST = 'window.FAUX_ROLE="gestionnaire";window.FAUX_PERMS={voyages:true};', OBS = 'window.FAUX_ROLE="lecteur";';
+  const GEST = 'window.FAUX_ROLE="gestionnaire";window.FAUX_PERMS={voyages:true};', OBS = 'window.FAUX_ROLE="lecteur";', EDI = 'window.FAUX_ABO=1;window.FAUX_EDITEUR=1;';
   const TEL = { w: 390, h: 800, init: U1, full: 1 }, CPT = { w: 390, h: 800, init: U1 + 'window.FAUX_COMPTES=1;', full: 1 }, VER = { w: 390, h: 800, init: U1 + 'window.FAUX_COMPTES=1;window.FAUX_VERSE=1;', full: 1 };
   /* Début de ce mois et du mois d'avant, à l'heure de Dakar (comme le navigateur des essais) */
   const NOW = new Date(), MS0 = Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), 1), MSP = Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() - 1, 1);
@@ -364,6 +364,41 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { name: 'recherche-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/search', steps: [{ fill: ['[data-area=global]', 'fall'] }] },
     { ...TEL, name: 'recherche-rien', hash: '#/search', txt: 1, steps: [{ fill: ['[data-area=global]', 'zzzz'] }] },
     { ...TEL, name: 'recherche-gestionnaire', init: U1 + GEST, hash: '#/search', txt: 1, steps: [{ fill: ['[data-area=global]', 'ci'] }] },
+    /* L'abonnement (v51) : FAUX_ABO 1 = rien envoyé, 2 = numéros pas encore écrits, 3 = paiement envoyé, 4 = paiement refusé, 5 = abonnée */
+    { ...TEL, name: 'abo-pas-publie', full: 0, init: U1 + 'window.FAUX_FIN=3;', pasdit: ["S'abonner"] },
+    { ...TEL, name: 'abo-accueil-7j', full: 0, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=3;', dit: ["S'abonner", 'encore 4 jours'] },
+    { ...TEL, name: 'abo-accueil-20j', full: 0, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=20;', pasdit: ["S'abonner"] },
+    { ...TEL, name: 'abo-accueil-grace', full: 0, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=-2;', dit: ['Votre essai est fini.', 'pour payer', 'Nouveau voyage'] },
+    { ...TEL, name: 'abo-accueil-fini', full: 0, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=-9;', dit: ['Votre essai est terminé', "S'abonner"], pasdit: ['Nouveau voyage'] },
+    { ...TEL, name: 'abo-page', init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=3;', hash: '#/abo', dit: ['15 000 FCFA', '2 288 FCFA', '12 712 FCFA', 'Pour vos 3 véhicules', '77 000 00 00', "J'ai payé 15 000 FCFA"] },
+    { name: 'abo-page-ordi', w: 1366, h: 768, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=3;', full: 1, hash: '#/abo' },
+    { ...TEL, name: 'abo-an-route', init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=3;', hash: '#/abo', steps: [{ click: '[data-arg=route]' }, { click: '[data-act=months][data-arg="1"]' }], dit: ['350 000 FCFA', '53 390 FCFA', '296 610 FCFA'] },
+    { ...TEL, name: 'abo-sans-numero', init: U1 + 'window.FAUX_ABO=2;window.FAUX_FIN=3;', hash: '#/abo', dit: ['Écrire sur WhatsApp'], pasdit: ["J'ai payé"] },
+    { ...TEL, name: 'abo-payer-vide', full: 0, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=-9;', hash: '#/abo', steps: [{ click: '[data-act=paid]' }, { select: ['[name=mode]', 'Wave'] }, { click: '.sheet [type=submit]' }], dit: ['Écrivez le numéro du reçu ou joignez sa photo.'] },
+    { ...TEL, name: 'abo-payer', full: 0, writes: 1, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=-9;', hash: '#/abo', steps: [{ click: '[data-act=paid]' }, { select: ['[name=mode]', 'Wave'] }, { fill: ['[name=ref]', 'T_9'] }, { file: ['.sheet [data-photo-in]:not([capture])', __dirname + '/recu.jpg'], wait: 900 }, { click: '.sheet [type=submit]', wait: 600 }], dit: ['Paiement envoyé', 'Prévenir sur WhatsApp'] },
+    { ...TEL, name: 'abo-attente-wa', wa: 1, init: U1 + 'window.FAUX_ABO=3;window.FAUX_FIN=3;', hash: '#/abo', steps: [{ click: '[data-act=tell]' }], dit: ['T_ESSAI123'] },
+    { ...TEL, name: 'abo-attente-annuler', writes: 1, init: U1 + 'window.FAUX_ABO=3;window.FAUX_FIN=3;', hash: '#/abo', steps: [{ click: '[data-act=undo]' }, { click: '.sheet [data-ok]', wait: 500 }], dit: ['Annulé', 'VOTRE FORMULE'] },
+    { ...TEL, name: 'abo-refuse', init: U1 + 'window.FAUX_ABO=4;window.FAUX_FIN=3;', hash: '#/abo', dit: ["n'a pas été trouvé", "n'est pas sur notre compte Wave"] },
+    { ...TEL, name: 'abo-abonnee', init: U1 + 'window.FAUX_ABO=5;', hash: '#/abo', dit: ['Départ', 'ABO-2026-0006'] },
+    { ...TEL, name: 'abo-facture', init: U1 + 'window.FAUX_ABO=5;', hash: '#/aboPay/ab1', steps: [{ click: '[data-act=doc][data-arg=voir]', wait: 1500 }], pdf: 'abo-facture', dit: ['Facture ABO-2026-0006'] },
+    { ...TEL, name: 'abo-fini-saisir', full: 0, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=-9;', hash: '#/clients/0', steps: [{ eval: 'window.GTP.lockedAlert()' }, { click: '.sheet [data-ok]', wait: 500 }], dit: ['VOTRE FORMULE'] },
+    { ...TEL, name: 'abo-gestionnaire', full: 0, init: U1 + GEST + 'window.FAUX_ABO=1;window.FAUX_FIN=3;', pasdit: ["S'abonner"] },
+    { ...TEL, name: 'abo-anglais', init: "localStorage.setItem('gtp_lang','en');" + U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=-2;', hash: '#/abo', dit: ['For your 3 vehicles', 'I have paid 15 000 FCFA', 'days left to pay'] },
+    { ...TEL, name: 'abo-arabe', init: "localStorage.setItem('gtp_lang','ar');" + U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=3;', hash: '#/abo' },
+    { ...TEL, name: 'edi-pas-editeur', init: U1 + 'window.FAUX_ABO=1;', hash: '#/abos', dit: ['réservée'] },
+    { ...TEL, name: 'edi-accueil', full: 0, init: U1 + EDI, dit: ["2 paiements d'abonnement à confirmer"] },
+    { ...TEL, name: 'edi-liste', init: U1 + EDI, hash: '#/abos', dit: ['Teranga Transport', 'Baol Bus', 'Encore 4 jours', 'Le prix de cette formule est 750 000 FCFA'] },
+    { name: 'edi-liste-ordi', w: 1366, h: 768, init: U1 + EDI, full: 1, hash: '#/abos', menu: 'abos' }, { name: 'edi-paiements-ordi', w: 1366, h: 768, init: U1 + EDI, full: 1, hash: '#/abos/1', dit: ['ABO-2026-0005'] },
+    { ...TEL, name: 'edi-detail', full: 0, init: U1 + EDI, hash: '#/abos', steps: [{ click: '[data-act=stat][data-arg=m]' }], dit: ['35 000 FCFA', '5 339 FCFA'] },
+    { ...TEL, name: 'edi-confirmer', writes: 1, init: U1 + EDI, hash: '#/abos', steps: [{ click: '[data-act=ok][data-arg=w1]' }, { click: '.sheet [data-ok]', wait: 900 }], dit: ['Confirmé', 'ABO-2026-0007', 'Facture'] },
+    { ...TEL, name: 'edi-pas-recu', writes: 1, init: U1 + EDI, hash: '#/abos', steps: [{ click: '[data-act=no][data-arg=w2]' }, { fill: ['[name=why]', 'Rien sur Wave'] }, { click: '.sheet [type=submit]', wait: 600 }], pasdit: ['Le prix de cette formule'] },
+    { ...TEL, name: 'edi-entreprise', init: U1 + EDI, hash: '#/aboCo/c3', dit: ['Baol Bus', 'Offrir des jours', 'ABO-2026-0005'] },
+    { ...TEL, name: 'edi-offrir', writes: 1, init: U1 + EDI, hash: '#/aboCo/c2', steps: [{ click: '[data-act=gift]' }, { fill: ['[name=days]', '15'] }, { click: '.sheet [type=submit]', wait: 700 }], dit: ['15 jours offerts'] },
+    { ...TEL, name: 'edi-noter', writes: 1, init: U1 + EDI, hash: '#/aboCo/c5', steps: [{ click: '[data-act=note]' }, { type: ['[name=amount]', '35000'] }, { select: ['[name=plan]', 'route'] }, { select: ['[name=mode]', 'Espèces'] }, { click: '.sheet [type=submit]', wait: 700 }], dit: ['Abonnée', 'ABO-2026-0007'] },
+    { ...TEL, name: 'edi-gratuit', writes: 1, init: U1 + EDI, hash: '#/aboCo/c6', steps: [{ click: '[data-act=free]' }, { click: '.sheet [data-ok]', wait: 700 }], dit: ['Sans fin'] },
+    { ...TEL, name: 'edi-annuler', writes: 1, init: U1 + EDI, hash: '#/aboPay/o1', steps: [{ click: '[data-act=cancel]' }, { fill: ['[name=why]', 'Erreur de client'] }, { click: '.sheet [type=submit]', wait: 700 }], dit: ['Annulé'] },
+    { ...TEL, name: 'edi-numeros', full: 0, writes: 1, init: U1 + EDI, hash: '#/abos', steps: [{ click: '[data-act=nums]' }, { fill: ['[name=vir]', 'CBAO 0000'] }, { click: '.sheet [type=submit]', wait: 500 }] },
+    { ...TEL, name: 'inscription-30j', init: '', dit: ['Essayer gratuitement 30 jours'] },
     /* La barre du haut comme Gestion SU (v50) : recherche avec résultats dessous, menu qui se plie, plein écran */
     ...[1000, 1100, 1200, 1280, 1366, 1536, 1920].map(w => ({ name: 'barre-' + w, w, h: 760, init: U1, pasdit: ['Rechercher : voyage, client'] })),
     ...[1000, 1200, 1366, 1536].map(w => ({ name: 'barre-page-' + w, w, h: 760, init: U1, hash: '#/activity' })),

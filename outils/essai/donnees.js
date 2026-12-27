@@ -131,5 +131,28 @@
     a4: { at: now - 1 * D - 5 * H, byUid: 'u1', byName: 'Mamadou Sarr', role: 'patron', action: 'Accès retiré', detail: 'Cheikh Ba (Chauffeur)' },
     a5: { at: now - 12 * D, byUid: 'u2', byName: 'Awa Diop', role: 'gestionnaire', action: 'Véhicule modifié', detail: 'DK-5678-CD' },
     a6: { at: now - 45 * D, byUid: 'u1', byName: 'Mamadou Sarr', role: 'patron', action: 'Facture validée', detail: 'FAC-2026-0007 · Kaolack – Tambacounda' } };
+  /* L'abonnement : FAUX_FIN = l'essai finit dans N jours (négatif : fini) ; FAUX_ABO = les règles de l'abonnement sont publiées ; FAUX_EDITEUR = c'est l'éditeur */
+  var c1 = F['companies'].c1; c1.ownerUid = 'u1'; c1.phone = c1.phone || '+221771112233';
+  if (window.FAUX_FIN != null) { c1.createdAt = now - 90 * D; c1.trialEnds = now + window.FAUX_FIN * D + H; }
+  if (window.FAUX_ABO) {
+    F['aboReglages'] = { public: window.FAUX_ABO === 2 ? {} : { pay: [{ name: 'Wave', num: '77 000 00 00' }, { name: 'Orange Money', num: '78 000 00 00' }], nom: 'Saloum Univers Services Groupe' }, compteur: {} };
+    F['aboReglages'].compteur['n' + new Date(now).getFullYear()] = 6;
+    F['abos'] = {}; F['aboPhotos'] = {};
+    var ab = function (id, o) { F['abos'][id] = Object.assign({ kind: 'paie', companyId: cid, companyName: c1.name, ownerUid: 'u1', byUid: 'u1', byName: 'Mamadou Sarr', phone: c1.phone, plan: 'depart', months: 1, vehicles: 3, amount: 15000, mode: 'Wave', ref: 'T_ESSAI123', hasPhoto: false,
+      buyer: { name: c1.name, address: 'Zone industrielle, Dakar', phone: c1.phone, ninea: '001234567', rccm: '', country: 'Sénégal' }, status: 'attente', createdAt: now - 2 * H, updatedAt: now - 2 * H }, o); };
+    if (window.FAUX_ABO === 3) ab('ab1', {});
+    if (window.FAUX_ABO === 4) ab('ab1', { status: 'refus', reason: "Ce numéro de reçu n'est pas sur notre compte Wave.", okAt: now - H });
+    if (window.FAUX_ABO === 5) { ab('ab1', { status: 'ok', no: 'ABO-2026-0006', from: now - 3 * D, until: now + 27 * D, okAt: now - 3 * D, createdAt: now - 3 * D, prev: { plan: 'essai', paidUntil: 0, trialEnds: 0 } }); c1.plan = 'depart'; c1.paidUntil = now + 27 * D; }
+  }
+  if (window.FAUX_EDITEUR) {
+    var co = F['companies'], K = function (id, o) { co[id] = Object.assign({ country: 'Sénégal', plan: 'essai', ownerUid: 'p' + id, phone: '+221770000000', email: 'contact@exemple.com', createdAt: now - 40 * D }, o); };
+    c1.plan = 'offert'; c1.paidUntil = 0;
+    K('c2', { name: 'Teranga Transport', createdAt: now - 5 * D }); K('c3', { name: 'Baol Bus', plan: 'route', paidUntil: now + 4 * D }); K('c4', { name: 'Niokolo Logistique', plan: 'convoi', paidUntil: now + 200 * D });
+    K('c5', { name: 'Walo Express', plan: 'depart', paidUntil: now - 3 * D }); K('c6', { name: 'Ndar Fret', createdAt: now - 80 * D });
+    ab('w1', { companyId: 'c2', companyName: 'Teranga Transport', ownerUid: 'pc2', byUid: 'pc2', byName: 'Awa', vehicles: 4, hasPhoto: true });
+    ab('w2', { companyId: 'c6', companyName: 'Ndar Fret', ownerUid: 'pc6', byUid: 'pc6', plan: 'convoi', months: 12, vehicles: 22, amount: 15000, ref: 'X1', createdAt: now - 5 * H });
+    ab('o1', { companyId: 'c3', companyName: 'Baol Bus', ownerUid: 'pc3', plan: 'route', amount: 35000, status: 'ok', no: 'ABO-2026-0005', from: now - 26 * D, until: now + 4 * D, okAt: now - 2 * D, createdAt: now - 2 * D, mode: 'Orange Money', prev: { plan: 'essai', paidUntil: 0, trialEnds: 0 } });
+    F['aboPhotos'].w1 = { img: 'AAAA', ownerUid: 'pc2' };
+  }
   window.FAUX = F;
 })();

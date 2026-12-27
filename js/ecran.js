@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '50';
+  var APP_V = G.APP_V = '51';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -138,8 +138,9 @@
     }).join('') + '</select></label>';
   };
   /* Fiche à remplir dans une fenêtre. onOk(fenêtre) rend false pour rester, ou une fonction à faire une fois la fenêtre fermée. */
-  ui.form = function (title, html, okLabel, onOk) {
-    if (G.is.locked()) { G.lockedAlert(); return null; }
+  /* libre : la fiche s'ouvre même quand l'essai ou l'abonnement est fini (payer son abonnement) */
+  ui.form = function (title, html, okLabel, onOk, libre) {
+    if (!libre && G.is.locked()) { G.lockedAlert(); return null; }
     var sh = ui.sheet(title, '<form novalidate>' + html + '<div class="row2"><button type="button" class="btn ghost" data-close>Annuler</button><button type="submit" class="btn">' + esc(okLabel) + '</button></div></form>');
     sh.form = sh.body.querySelector('form');
     sh.val = function (n) { var e = sh.form.elements[n]; return e ? String(e.value).trim() : ''; };
@@ -679,16 +680,19 @@
     else h += mItem('shield', 'Sécurité', null, sc === 'access', 'access');
     var pr = [];
     if (is.owner()) pr.push(["Infos de l'entreprise", 'settings']);
+    if (is.owner() && S.aboReady) pr.push(['Mon abonnement', 'abo']);
     if (has('compta') || is.seesAll()) pr.push(['Saisies annulées', 'trash']);
     pr.push(['Mon compte', '', 'account'], ['Langue', '', 'lang'], ["Guide d'utilisation", 'guide'], ['À propos', 'about']);
-    h += mGroup('params', 'edit', 'Paramètres', sc === 'settings' || sc === 'trash' || sc === 'guide' || sc === 'about' || sc === 'privacy', pr);
+    if (S.editor) h += mGroup('abos', 'bank', 'Abonnements', sc === 'abos' || sc === 'aboCo' || (sc === 'aboPay' && S.editor), [['Entreprises', 'abos/0'], ['Paiements', 'abos/1']], S.aboWait.length);   /* l'éditeur seulement */
+    h += mGroup('params', 'edit', 'Paramètres', sc === 'settings' || sc === 'abo' || (sc === 'aboPay' && !S.editor) || sc === 'trash' || sc === 'guide' || sc === 'about' || sc === 'privacy', pr);
     h += mItem('logout', 'Se déconnecter', null, false, null, ' data-act="logout"');
     h += '<div class="m-ver">Version ' + esc(APP_V) + '</div></div>';
     var l = m.querySelector('.m-list'), y = l ? l.scrollTop : 0;
     m.innerHTML = h;
     l = m.querySelector('.m-list'); if (l) l.scrollTop = y;
     G.bar.titles();
-    if (menuAt !== menuPage()) { menuAt = menuPage(); menuPlace(); }
+    var at = menuPage() + (S.editor ? '*' : '');   /* la rubrique « Abonnements » arrive un peu après le reste du menu */
+    if (menuAt !== at) { menuAt = at; menuPlace(); }
   }
 
   /* Fil d'Ariane affiché au-dessus du titre (comme crumbFor() de l'application) */
@@ -714,6 +718,9 @@
       case 'access': return 'Équipe › ' + (G.is.owner() ? 'Équipe et accès' : 'Sécurité');
       case 'audit': return 'Équipe › Historique des actions';
       case 'settings': return "Paramètres › Infos de l'entreprise";
+      case 'abo': return 'Paramètres › Mon abonnement';
+      case 'abos': case 'aboCo': return 'Abonnements';
+      case 'aboPay': return S.editor ? 'Abonnements' : 'Paramètres › Mon abonnement';
       case 'about': case 'privacy': return 'Paramètres › À propos';
       case 'guide': return "Paramètres › Guide d'utilisation";
       default: return null;
@@ -932,6 +939,7 @@
   G.on('refresh', decoLogo); G.on('session', decoLogo);
   G.on('sync', updateSyncBar);
   G.on('toast', ui.toast);
+  G.on('locked', function (t, m) { ui.confirm(t, m, "S'abonner", function () { G.go('abo'); }, false, 'Fermer'); });
   G.on('alert', function (t, m) { if (!S.uid) showLogin(); ui.alert(t, m); });
   G.on('failed', function (t, m, retry) {
     shellOn = false;

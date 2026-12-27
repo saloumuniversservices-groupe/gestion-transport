@@ -70,10 +70,11 @@
     if (G.is.locked()) {
       return '<div class="card orange"><h3 style="color:#92400E">' + esc(G.is.trial() ? 'Votre essai est terminé' : 'Votre abonnement est terminé') + '</h3>' +
         '<div class="small">Rien n\'est perdu : tout votre travail reste disponible et vous pouvez le consulter. Les nouvelles saisies reprendront dès l\'activation de votre abonnement.</div>' +
+        (G.is.owner() && S.aboReady ? '<button type="button" class="btn amber full sous" data-go="abo">S\'abonner</button>' : '') +
         '<button type="button" class="link" data-act="support">Contacter l\'assistance sur WhatsApp</button></div>';
     }
     if (!G.is.owner()) return '';
-    if (!G.is.trial() && left > 7) return '';
+    if (!G.is.trial() && (left > 7 || S.aboReady)) return '';   /* la ligne « S'abonner » le dit déjà */
     var soon = left <= 7;
     return '<div class="planline' + (soon ? ' soon' : '') + '">' + esc((G.is.trial() ? 'Essai gratuit · ' : 'Abonnement · ') + left + ' jour' + (left > 1 ? 's' : '') + " · jusqu'au " + U.date(until)) + '</div>';
   }
@@ -187,7 +188,7 @@
     var d = new Date().toLocaleDateString(I.locale(), { weekday: 'long', day: 'numeric', month: 'long' }), sub = '<span data-notr>' + esc(d.charAt(0).toUpperCase() + d.substring(1)) + '</span>';
     if (is.owner() && is.trial() && !is.locked()) {
       var until = G.accessUntil(), left = daysLeft(until);
-      if (isFinite(until)) sub += ' · <span class="' + (left <= 7 ? 'neg fort' : '') + '">' + esc('Essai gratuit · ' + left + ' jour' + (left > 1 ? 's' : '') + " · jusqu'au " + U.date(until)) + '</span>';
+      if (isFinite(until) && left > (S.aboReady ? 7 : 0)) sub += ' · <span class="' + (left <= 7 ? 'neg fort' : '') + '">' + esc('Essai gratuit · ' + left + ' jour' + (left > 1 ? 's' : '') + " · jusqu'au " + U.date(until)) + '</span>';
     }
     var acts = '';
     if (!is.viewer()) {
@@ -198,6 +199,7 @@
       (mon ? '<div class="small">' + esc(WEEK_BOSS[U.weekOfYear() % WEEK_BOSS.length]) + '</div>' : '') + '</div></section>';
     if (is.viewer()) h += '<div class="card blue">Accès en lecture seule : vous voyez tout, en direct, sans pouvoir modifier.</div>';
     if (!(is.owner() && is.trial() && !is.locked())) h += planBanner();
+    h += G.aboNotices();   /* la fin de l'essai ou de l'abonnement approche (js/abos.js) */
 
     /* Alertes et À faire, côte à côte */
     var al = C.alerts(), toVerify = C.toVerifyCount(), relance = (has('clients') || has('compta')) ? C.clientsToChase() : 0, todo = [];
@@ -315,7 +317,7 @@
     });
     var recent = rec.length ? cadre(ui.listHeader('Voyages récents', 'Tout voir', 'trips/1') + ui.list(rec)) : '';
     bas += '<div class="cols g-2"><div>' + pm + '</div><div>' + recent + '</div></div>';
-    ctx.on('support', G.openSupport || function () { });
+    ctx.on('support', function () { G.openSupport(); });
     return '<div class="accueil">' + h + '<div class="cols"><div>' + voy + goodNews() + '</div><div>' + ben + '</div></div>' + bas + '</div>';
   };
 })();

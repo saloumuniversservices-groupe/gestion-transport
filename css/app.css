@@ -811,3 +811,27 @@ details.dt-g > summary .dt-ft { color: var(--ink); }
 @media (min-width: 1000px) and (max-width: 1290px) { .t-who { max-width: 120px; padding-inline: 9px; } .t-row { gap: 8px; } }
 /* une liste sur deux étages (téléphone) : le texte s'arrête avant la petite flèche */
 #content .card > .list.plat.it-w:only-child > .item:has(> .chev) { padding-inline-end: 36px; }
+
+/* ---------- Mon abonnement et Abonnements (v51, js/abos.js) ---------- */
+.abo-etat b { font-size: 18px; }
+.abo-etat p { margin: 4px 0 0; }
+.abo-p { display: grid; gap: 10px; }
+.abo-c { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 1.5px solid #D5DCEB; border-radius: 14px; background: #fff; text-align: start; color: var(--ink); }
+.abo-c .grow { flex: 1; min-width: 0; }
+.abo-c b { display: block; font-size: 17px; }
+.abo-c small { display: block; font-size: 13px; color: var(--grey); }
+.abo-c i { display: inline-block; margin-top: 6px; padding: 3px 9px; border-radius: 8px; background: var(--amber); color: var(--ink); font-size: 12px; font-weight: 700; font-style: normal; }
+.abo-x { text-align: end; flex: none; }
+.abo-x b { font-size: 19px; white-space: nowrap; }
+.abo-c.on { border: 2px solid var(--blue); background: var(--blue-bg); box-shadow: inset 0 -4px 0 var(--amber); }
+.abo-c.non { background: #F3F4F6; color: #6B7280; border-style: dashed; }
+.abo-cp { flex: none; border: 1px solid #C9D3E8; background: var(--blue-bg); color: var(--blue); font-weight: 700; font-size: 13px; border-radius: 9px; padding: 7px 11px; }
+.abo-t { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.abo-t .grow { flex: 1; min-width: 0; }
+.abo-t b { display: block; font-size: 16px; }
+.abo-t small { display: block; font-size: 13px; color: var(--grey); }
+.abo-m { white-space: nowrap; flex: none; }
+.abo-w { border-inline-start: 5px solid var(--amber) !important; }
+@media (min-width: 1000px) { .abo-p { grid-template-columns: repeat(3, 1fr); } .abo-c { flex-direction: column; align-items: flex-start; } .abo-x { text-align: start; } }
+#content > .card + .row2, #content > .link + .row2 { margin-top: 12px; }
+#content > .row2 + .btn { margin-top: 10px; }

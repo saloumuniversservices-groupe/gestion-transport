@@ -6,7 +6,9 @@
   var U = window.GTP_U, P = window.GTP_PAYS;
   var str = U.str, num = U.num;
   var PHONE_DOMAIN = '@tel.transportmanager.app';
-  var TRIAL_DAYS = 60;
+  /* L'essai : 1 mois (le propriétaire, 27/12/2026 : « pour l'essayer, un mois c'est bon ») ; une entreprise créée avant le 28/12/2026 garde ses 60 jours.
+     Après la fin (essai ou abonnement) : 5 jours de plus pour payer, puis lecture seule. */
+  var TRIAL_DAYS = 30, OLD_TRIAL = 60, OLD_BEFORE = Date.UTC(2026, 11, 28), GRACE_DAYS = 5;
   /* Marge pour les horloges mal réglées : on relit les 2 derniers jours de changements ; relecture complète une fois par semaine. */
   var SYNC_MARGIN = 2 * U.DAY, FULL_EVERY = 7 * U.DAY;
 
@@ -15,6 +17,7 @@
     company: {}, companyName: '', myMember: {}, cfg: {},
     trucks: [], drivers: [], stations: [], trips: [], expenses: [], invites: [], clients: [], payments: [], members: [],
     staff: [], payroll: [], deposits: [], bons: [], resets: [], accounts: [], cashMoves: [], cCash: [], accReady: false, cashReady: false,
+    abos: [], aboWait: [], aboCfg: {}, aboReady: false, editor: false,
     dTrucks: [], dDrivers: [], dStations: [], cTrips: [], cExpenses: [], dClients: [], cPayments: [], cPayroll: [], cDeposits: [],
     pendingIds: {}, fullHistory: false, online: navigator.onLine !== false, pending: 0, lastPendingShown: 0, ready: false
   };
@@ -39,16 +42,19 @@
 
   /* ---------- Droits (mêmes règles que l'application) ---------- */
   function onTrial() { var plan = str(S.company.plan); return plan === '' || plan === 'essai'; }
-  function accessUntil() {
-    var c = S.company;
+  /* Fin de l'accès d'une entreprise (la mienne, ou une autre pour l'éditeur) ; Infinity = pas de fin */
+  function untilOf(c) {
     if (!c || !Object.keys(c).length) return Infinity;
     var plan = str(c.plan);
     if (plan !== '' && plan !== 'essai') { var paid = num(c.paidUntil); return paid > 0 ? paid : Infinity; }
     var created = num(c.createdAt);
     if (created <= 0) return Infinity;
-    return Math.max(created + TRIAL_DAYS * U.DAY, num(c.trialEnds));
+    return Math.max(created + (created < OLD_BEFORE ? OLD_TRIAL : TRIAL_DAYS) * U.DAY, num(c.trialEnds));
   }
-  function locked() { return Date.now() > accessUntil(); }
+  function accessUntil() { return untilOf(S.company); }
+  function locked() { return Date.now() > accessUntil() + GRACE_DAYS * U.DAY; }
+  /* La date est passée, mais il reste quelques jours pour payer */
+  function inGrace() { return Date.now() > accessUntil() && !locked(); }
   function isStaff() { return S.role === 'patron' || S.role === 'gestionnaire'; }
   function isDriver() { return S.role === 'chauffeur'; }
   /* Observateur en lecture seule : voit tout, ne modifie rien (aussi quand l'essai ou l'abonnement est terminé). */
@@ -95,7 +101,7 @@
   function loginCountry() { return prefs.get('login_country', 'Sénégal'); }
   G.is = { staff: isStaff, driver: isDriver, viewer: isViewer, owner: isOwner, locked: locked, trial: onTrial, seesAll: seesAll };
   G.has = has; G.canEdit = canEdit; G.canPay = canPay; G.canApproveBons = canApproveBons; G.seesStations = seesStations;
-  G.canDeposit = canDeposit; G.canEditStations = canEditStations; G.myPerms = myPerms; G.accessUntil = accessUntil;
+  G.canDeposit = canDeposit; G.canEditStations = canEditStations; G.myPerms = myPerms; G.accessUntil = accessUntil; G.untilOf = untilOf; G.inGrace = inGrace; G.GRACE_DAYS = GRACE_DAYS;
   G.roleLabel = roleLabel; G.permSummary = permSummary; G.country = country; G.cur = cur; G.cash = cash; G.loginCountry = loginCountry;
 
   /* ---------- Identifiant de connexion ---------- */
@@ -164,7 +170,7 @@
   /* ---------- Créer une entreprise, ou entrer avec un code d'accès (showSignup, createCompany, showJoin, joinCompany de l'application) ---------- */
   var holdProfile = false;
   function keepLogin() { return auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function () { }); }
-  /* o : company, name, phone, email, pw, country. Le compte créé est le PDG ; 60 jours d'essai. */
+  /* o : company, name, phone, email, pw, country. Le compte créé est le PDG ; 1 mois d'essai. */
   G.signUp = function (o) {
     holdProfile = true;
     return keepLogin().then(function () { return auth.createUserWithEmailAndPassword(o.email, o.pw); }).then(function (r) {
@@ -244,7 +250,7 @@
   /* ---------- Données en direct ---------- */
   function col(name) { return db.collection('companies').doc(S.companyId).collection(name); }
   G.col = col;
-  function stopListeners() { regs.forEach(function (u) { try { u(); } catch (e) { } }); regs = []; pendingBy = []; payListening = false; depListening = false; }
+  function stopListeners() { S.aboCfg = {}; S.aboReady = false; S.editor = false; fill(S.abos, []); fill(S.aboWait, []); regs.forEach(function (u) { try { u(); } catch (e) { } }); regs = []; pendingBy = []; payListening = false; depListening = false; }
   function isCancelled(m) { return !!m && (m.cancelled === true || m.deleted === true); }
   G.isCancelled = isCancelled;
   function historyCutoff() { var k = new Date(); k.setMonth(k.getMonth() - 12); k.setDate(1); return U.startOfDay(k.getTime()); }
@@ -379,6 +385,25 @@
   }
   G.checkResets = checkResets;
 
+  /* Abonnement (js/abos.js) : le PDG lit les réglages (numéros à payer) et ses paiements ; l'éditeur, lui, lit aussi les paiements à confirmer.
+     Les règles de la base disent qui est l'éditeur : le logiciel essaie seulement de lire une fiche que lui seul peut lire.
+     Tant que les règles ne sont pas publiées, la base refuse : rien ne s'affiche. */
+  function watchAbo() {
+    if (!isOwner()) return;
+    var reg = db.collection('aboReglages');
+    regs.push(reg.doc('public').onSnapshot(function (d) {
+      if (d.metadata && d.metadata.fromCache && !d.exists) return;
+      S.aboCfg = d.exists && d.data() || {}; S.aboReady = true; refresh();
+    }, function () { S.aboReady = false; refresh(); }));
+    function list(q, target) { regs.push(q.onSnapshot(function (qs) { var l = []; qs.forEach(function (d) { l.push(docMap(d)); }); fill(target, l); refresh(); }, function () { })); }
+    list(db.collection('abos').where('ownerUid', '==', S.uid), S.abos);
+    var uid = S.uid;
+    reg.doc('compteur').get().then(function () {
+      if (S.uid !== uid) return;
+      S.editor = true; list(db.collection('abos').where('status', '==', 'attente'), S.aboWait); refresh();
+    }, function () { });
+  }
+
   function startListeners() {
     stopListeners();
     regs.push(db.collection('config').doc('app').onSnapshot(function (d) {
@@ -411,13 +436,13 @@
     listenDelta('payments', col('payments'), S.payments, S.cPayments, false);
     listen(col('members'), S.members, null, false);
     if (seesAll()) listenAcc(col('accounts'), S.accounts, null, 'accReady');
-    startPayListeners(); startDepositListener(); watchBons();
+    startPayListeners(); startDepositListener(); watchBons(); watchAbo();
     setTimeout(function () { if (S.uid) checkResets(true); }, 4000);
   }
   /* ---------- Enregistrer (save(), audit(), cancelFields() de l'application) ----------
      Toute écriture pose updatedAt : la synchronisation économe en dépend. Rien ne s'efface : on annule avec un motif. */
   function lockedAlert() {
-    G.emit('alert', onTrial() ? 'Votre essai est terminé' : 'Votre abonnement est terminé',
+    G.emit(isOwner() && S.aboReady ? 'locked' : 'alert', onTrial() ? 'Votre essai est terminé' : 'Votre abonnement est terminé',
       "Rien n'est perdu : tout votre travail reste disponible et vous pouvez le consulter. Les nouvelles saisies reprendront dès l'activation de votre abonnement.");
   }
   function refused(title) { return function (err) { G.emit('alert', title || 'Enregistrement refusé', err && err.message || ''); }; }

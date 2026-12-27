@@ -133,7 +133,7 @@
       ['Comptes station', 'Menu › Comptes station : créez la station, faites un dépôt avec la photo du reçu. Le chauffeur fait le plein avec un bon. Dans la fiche du plein, « Envoyer à la station » demande la confirmation. Le relevé WhatsApp envoie le mois entier.'],
       ['Comptabilité', "Choisissez la période pour voir le chiffre d'affaires, les dépenses, le bénéfice et ce qui reste à encaisser. Le PDG clôture le mois quand les comptes sont vérifiés. Rien ne s'efface : tout ce qui est annulé reste dans « Saisies annulées »."],
       ['Équipe et accès', 'Le PDG invite un gestionnaire (avec ses tâches : voyages, dépenses, clients, flotte, invitations, comptabilité, annulation) ou un observateur, qui consulte sans rien modifier.'],
-      ['Essai et assistance', "60 jours d'essai gratuit. Après l'essai, les données restent consultables ; les saisies reprennent dès le paiement de l'abonnement. Supprimer un compte : dans l'application Android, menu › Mon compte."],
+      ['Essai et assistance', "30 jours d'essai gratuit. Après l'essai, les données restent consultables ; les saisies reprennent dès le paiement de l'abonnement. Supprimer un compte : dans l'application Android, menu › Mon compte."],
       ['Le logiciel et l\'application', "Le logiciel s'ouvre sur téléphone, iPhone et ordinateur : il sert au PDG, aux gestionnaires et aux observateurs. Les chauffeurs utilisent l'application Android : elle suit le trajet même écran éteint. Les deux montrent les mêmes données, tout de suite."]];
   }
   /* La vraie page de chaque rubrique : une adresse, « !touche », ou rien (guideTarget) */
@@ -153,7 +153,7 @@
   }
   function introPages() {
     if (G.is.owner()) return [
-      ['Bienvenue', "Gestion Transport Pro réunit vos voyages, véhicules, chauffeurs, clients, dépenses et comptes au même endroit. L'essai est gratuit pendant 60 jours."],
+      ['Bienvenue', "Gestion Transport Pro réunit vos voyages, véhicules, chauffeurs, clients, dépenses et comptes au même endroit. L'essai est gratuit pendant 30 jours."],
       ['Votre flotte', 'Ajoutez vos véhicules et vos chauffeurs (menu › Flotte), puis invitez chaque chauffeur avec un code (menu › Équipe et accès).'],
       ['Vos voyages', 'Créez un voyage : le chauffeur le démarre, vous suivez sa position, et ses dépenses arrivent avec la photo du reçu.'],
       ['Vos comptes', "Facturez, encaissez, suivez la comptabilité et les comptes station. Le guide d'utilisation est toujours dans le menu."]];
@@ -200,7 +200,7 @@
       ['Qui est responsable', 'Saloum Univers Services Groupe SARL, Guédiawaye (Dakar, Sénégal), édite Gestion Transport Pro. Chaque entreprise cliente reste propriétaire de ses données.'],
       ['Données enregistrées', "Le compte (nom, e-mail ou téléphone), les données de l'entreprise (véhicules, chauffeurs, clients, voyages, factures, paiements, dépenses), les photos des reçus et de la pompe, et l'historique des actions."],
       ['Position GPS', "La position du téléphone d'un chauffeur est enregistrée seulement pendant une mission, après qu'il a appuyé sur « Démarrer le trajet », pour le suivi du voyage. Elle est aussi lue au moment d'un plein pour proposer la station la plus proche. Le suivi s'arrête à la fin de la mission."],
-      ['Qui voit les données', "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. Les données ne sont ni vendues ni utilisées pour de la publicité."],
+      ['Qui voit les données', "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise et son abonnement, jamais ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité."],
       ['Où elles sont gardées', "Sur les serveurs Google Firebase, avec des connexions chiffrées. Dans l'application Android, les rapports de plantage (Crashlytics) servent seulement à corriger l'application."],
       ['Durée', "Vos informations restent à votre disposition tant que votre entreprise utilise l'application. Si vous demandez la suppression de votre compte, elles sont définitivement effacées sous 30 jours."],
       ['Vos droits', "Vous pouvez demander à consulter, corriger ou supprimer vos données, depuis l'application Android (« Mon compte › Supprimer mon compte ») ou en nous écrivant."]];
