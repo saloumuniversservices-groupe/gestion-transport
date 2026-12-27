@@ -564,15 +564,29 @@ details.pret .prog { display: block; }
 /* Frais du chauffeur (v33) : une ligne par chauffeur, qui s'ouvre sur place */
 .dt-aide { margin: 0 0 8px; }
 details.dt-dr { background: #fff; border: 1.5px solid #C9D3E8; border-radius: 14px; margin-top: 8px; overflow: hidden; }
-details.dt-dr > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 11px 12px; }
-details.dt-dr > summary::-webkit-details-marker { display: none; }
-details.dt-dr > summary:hover { background: #F9FAFB; }
-details.dt-dr > summary .grow { flex: 1; min-width: 0; }
-details.dt-dr > summary .grow b { display: block; font-size: 15px; overflow-wrap: anywhere; }
-details.dt-dr > summary .grow small { display: block; font-size: 12px; color: var(--grey); }
-details.dt-dr > summary .dt-ft { flex: none; font-size: 15px; }
-details.dt-dr .dt-ch { flex: none; color: #9CA3AF; font-size: 20px; line-height: 1; transition: transform .15s; }
-[dir=rtl] details.dt-dr .dt-ch { transform: scaleX(-1); }
-details.dt-dr[open] .dt-ch { transform: rotate(90deg); }
+/* La fenêtre de détail à la taille exacte de celle de Gestion SU (v34) : mesurée sur l'ordinateur du propriétaire le 27/12/2026 (633 px sur un écran de 1536 px),
+   toute la hauteur ; comme Gestion SU, plus étroite quand l'écran est plus petit (jamais sous 440 px) */
+@media (min-width: 1000px) {
+  .sheet-bg.side .sheet { width: 440px; max-width: calc(100vw - 24px); height: 100vh; }
+}
+@media (min-width: 1120px) { .sheet-bg.side .sheet { width: 500px; } }
+@media (min-width: 1320px) { .sheet-bg.side .sheet { width: 633px; } }
+/* Lignes qui s'ouvrent sur place dans une fenêtre de détail (v34) : chauffeur, puis catégorie, puis dépenses */
+.dt-per { margin: 0 0 12px; }
+.dt-sum { display: flex; align-items: center; gap: 10px; padding: 11px 12px; }
+.dt-sum .grow { flex: 1; min-width: 0; }
+.dt-sum .grow b { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.dt-sum .grow small { display: block; font-size: 12px; color: var(--grey); }
+.dt-sum .dt-ft { flex: none; font-size: 15px; color: #94A3B8; }
+details > summary.dt-sum { list-style: none; cursor: pointer; }
+details > summary.dt-sum::-webkit-details-marker { display: none; }
+details > summary.dt-sum:hover { background: #F9FAFB; }
+.dt-ch { flex: none; color: #9CA3AF; font-size: 20px; line-height: 1; transition: transform .15s; }
+[dir=rtl] .dt-ch { transform: scaleX(-1); }
+details[open] > summary .dt-ch { transform: rotate(90deg); }
+.dt-ca { background: #fff; border: 1.5px solid #C9D3E8; border-radius: 14px; margin-top: 8px; overflow: hidden; }
+.dt-ca.vide { background: #F8FAFC; border-style: dashed; }
+details.dt-ca[open] > summary { border-bottom: 1.5px solid #E5E7EB; }
+.dt-ca > .dt-list { border: 0; border-radius: 0; }
 details.dt-dr[open] > summary { background: var(--blue-bg); border-bottom: 1.5px solid #C9D3E8; }
-details.dt-dr > .dt-fam { margin: 10px 10px 12px; }
+details.dt-dr > .dt-in { padding: 2px 10px 12px; background: #F8FAFC; }

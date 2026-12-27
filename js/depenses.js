@@ -32,12 +32,15 @@
   function tr(s) { return I.tr(s, I.lang); }
 
   /* ---------- Dépenses des chauffeurs ---------- */
-  var actPeriod = 3, actGroup = 3, actCat = '';   /* période : aujourd'hui, 7 jours, ce mois, tout ; rangé par : mission, chauffeur, véhicule, type (au départ : par type, chaque catégorie à part) ; actCat : la catégorie choisie */
+  var actPeriod = 4, actGroup = 3, actCat = '';   /* période : aujourd'hui, cette semaine, ce mois, cette année, tout ; rangé par : mission, chauffeur, véhicule, type (au départ : par type, chaque catégorie à part) ; actCat : la catégorie choisie */
   function cash(v) { return U.money(v) + ' ' + cur(); }
+  var PERIODS = ["Aujourd'hui", 'Cette semaine', 'Ce mois', 'Cette année', 'Tout'];
   function sinceOf(p) {
     if (p === 0) return U.startOfDay(Date.now());
-    if (p === 1) return U.startOfDay(Date.now()) - 6 * 86400000;
-    if (p === 2) { var d = new Date(U.startOfDay(Date.now())); d.setDate(1); return d.getTime(); }
+    var d = new Date(U.startOfDay(Date.now()));
+    if (p === 1) { d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }   /* cette semaine : depuis lundi */
+    if (p === 2) { d.setDate(1); return d.getTime(); }
+    if (p === 3) { d.setMonth(0, 1); return d.getTime(); }                                  /* cette année */
     return 0;
   }
   function whenOf(e) { return num(e.date) > 0 ? num(e.date) : num(e.createdAt); }
@@ -125,6 +128,58 @@
       return '<button type="button" class="kv dt-l" data-dgo="expense/' + esc(str(e.id)) + '"><span>' + esc(U.date(whenOf(e)) + (str(e.byName) !== '' ? ' · ' + str(e.byName) : '') + (str(e.truckPlate) !== '' ? ' · ' + str(e.truckPlate) : '') + (e.hasPhoto === true ? ' · Reçu joint' : ' · Pas de reçu')) +
         '</span><b style="color:' + RED + '">' + esc(cash(num(e.amount))) + '</b></button>';
     }
+    /* La fenêtre d'une famille (v34) : en haut la période (aujourd'hui, cette semaine, ce mois, cette année, tout), le total, puis des lignes courtes.
+       Frais du chauffeur : une ligne par chauffeur ; touchée, elle montre une ligne par catégorie ; la catégorie touchée montre ses dépenses.
+       Les autres familles : une ligne par catégorie. Tout s'ouvre sur place : pas de 2e fenêtre (règle du Retour). */
+    function openFam(f) {
+      var per = actPeriod, sh = ui.detail(f.n, '', RED, '', '');
+      function catLines(list, all, open1) {
+        var cats = f.cats.slice(), rows = [];
+        list.forEach(function (e) { var c = str(e.category); if (cats.indexOf(c) < 0) cats.push(c); });
+        cats.forEach(function (c) {
+          var m = list.filter(function (e) { return str(e.category) === c; }).sort(function (x, y) { return whenOf(y) - whenOf(x); }), sum = 0;
+          m.forEach(function (e) { sum += num(e.amount); });
+          if (m.length || all) rows.push([c, m, sum]);
+        });
+        var nFull = rows.filter(function (r) { return r[1].length; }).length;
+        return rows.map(function (r) {
+          var c = r[0], m = r[1], n = m.length, col = C.catColor(c);
+          var head = ui.badge(C.catIcon(c), col, ui.tint(col, 0.85), 32) + '<span class="grow"><b>' + esc(c !== '' ? c : 'Autre') + '</b><small>' + esc(n ? n + ' saisie' + (n > 1 ? 's' : '') : 'Aucune dépense') + '</small></span><b class="dt-ft"' +
+            (n ? ' style="color:' + RED + '"' : '') + '>' + esc(cash(r[2])) + '</b>';
+          if (!n) return '<div class="dt-ca vide"><div class="dt-sum">' + head + '</div></div>';
+          return '<details class="dt-ca"' + (open1 && nFull === 1 ? ' open' : '') + '><summary class="dt-sum">' + head + '<span class="dt-ch">›</span></summary><div class="dt-list">' + m.map(famRow).join('') + '</div></details>';
+        }).join('');
+      }
+      function paint() {
+        var since = sinceOf(per), tot = 0, sum = 0;
+        var lp = all.filter(function (e) { return (!only || C.toCheck(e)) && (since === 0 || whenOf(e) >= since); });
+        var mine = lp.filter(function (e) { return C.famOf(str(e.category)) === f; }), n = mine.length, body;
+        lp.forEach(function (e) { tot += num(e.amount); });
+        mine.forEach(function (e) { sum += num(e.amount); });
+        if (!n) body = '<div class="card"><p class="muted">Aucune dépense sur cette période.</p></div>';
+        else if (f.by === 'driver') {
+          var dk = [], dn = {}, ds = {}, dl = {};
+          mine.forEach(function (e) {
+            var d = C.expDriver(e), k = d[0];
+            if (!(k in ds)) { dk.push(k); dn[k] = d[1]; ds[k] = 0; dl[k] = []; }
+            ds[k] += num(e.amount); dl[k].push(e);
+          });
+          dk.sort(function (x, y) { return (x === '') - (y === '') || ds[y] - ds[x]; });
+          body = '<p class="small muted dt-aide">Touchez un chauffeur pour voir ses frais.</p>' + dk.map(function (k) {
+            return '<details class="dt-dr"' + (dk.length === 1 ? ' open' : '') + '><summary class="dt-sum">' + ui.badge('person', BLUE, BLUE_BG, 36) + '<span class="grow"><b' + (k !== '' ? ' data-notr' : '') + '>' + esc(k !== '' ? dn[k] : 'Chauffeur pas noté') +
+              '</b></span><b class="dt-ft" style="color:' + RED + '">' + esc(cash(ds[k])) + '</b><span class="dt-ch">›</span></summary><div class="dt-in">' + catLines(dl[k], false, true) + '</div></details>';
+          }).join('');
+        } else body = catLines(mine, true, true);
+        sh.body.innerHTML = '<div class="tabs petits dt-per">' + PERIODS.map(function (l, i) { return '<button type="button" class="tab' + (i === per ? ' on' : '') + '" data-fp="' + i + '">' + esc(l) + '</button>'; }).join('') + '</div>' +
+          '<div class="dt-top"><small>' + esc(f.n) + '</small><div class="dt-v" style="color:' + RED + '">' + esc(cash(sum)) + '</div><p class="small muted">' +
+          esc(n + ' saisie' + (n > 1 ? 's' : '') + ' · ' + (tot > 0 ? Math.round(sum * 100 / tot) : 0) + ' % des dépenses de la période.') + '</p></div>' + body;
+      }
+      sh.body.addEventListener('click', function (ev) {
+        var b = ev.target.closest && ev.target.closest('[data-fp]');
+        if (b) { per = +b.getAttribute('data-fp'); paint(); }
+      });
+      paint();
+    }
     ctx.on('actFam', function (a) {
       var k = str(a.getAttribute('data-arg')), f = null;
       C.FAMS.forEach(function (x) { if (x.k === k) f = x; });
@@ -135,35 +190,7 @@
         else pickCategory(function (c) { editExpense(null, null, c); }, f.cats);
         return;
       }
-      /* les catégories de la famille, puis celles que les fiches portent en plus (anciens noms) */
-      var cats = f.cats.slice();
-      l0.forEach(function (e) { var c = str(e.category); if (C.famOf(c) === f && cats.indexOf(c) < 0) cats.push(c); });
-      function byCat(list, all) {
-        return cats.map(function (c) {
-        var col = C.catColor(c), m = list.filter(function (e) { return str(e.category) === c; }).sort(function (x, y) { return whenOf(y) - whenOf(x); }), n = m.length, sum = 0;
-        m.forEach(function (e) { sum += num(e.amount); });
-        if (!n && !all) return '';
-        return '<div class="dt-fam"><div class="dt-fh">' + ui.badge(C.catIcon(c), col, ui.tint(col, 0.85), 32) + '<span class="grow"><b>' + esc(c !== '' ? c : 'Autre') + '</b><small>' +
-          esc(n ? n + ' saisie' + (n > 1 ? 's' : '') : 'Aucune dépense') + '</small></span><b class="dt-ft"' + (n ? ' style="color:' + RED + '"' : '') + '>' + esc(cash(sum)) + '</b></div>' +
-          (n ? '<div class="dt-list">' + m.map(famRow).join('') + '</div>' : '') + '</div>';
-        }).join('');
-      }
-      var mine = l0.filter(function (e) { return C.famOf(str(e.category)) === f; }), html;
-      if (f.by === 'driver') {
-        /* Frais du chauffeur (v33) : une ligne par chauffeur ; on la touche, elle s'ouvre sur place et montre ses frais, catégorie par catégorie */
-        var dk = [], dn = {}, ds = {}, dc = {}, dl = {};
-        mine.forEach(function (e) {
-          var d = C.expDriver(e), k = d[0];
-          if (!(k in ds)) { dk.push(k); dn[k] = d[1]; ds[k] = 0; dc[k] = 0; dl[k] = []; }
-          ds[k] += num(e.amount); dc[k]++; dl[k].push(e);
-        });
-        dk.sort(function (x, y) { return (x === '') - (y === '') || ds[y] - ds[x]; });
-        html = '<p class="small muted dt-aide">Touchez un chauffeur pour voir ses frais.</p>' + dk.map(function (k) {
-          return '<details class="dt-dr"' + (dk.length === 1 ? ' open' : '') + '><summary>' + ui.badge('person', BLUE, BLUE_BG, 36) + '<span class="grow"><b' + (k !== '' ? ' data-notr' : '') + '>' + esc(k !== '' ? dn[k] : 'Chauffeur pas noté') + '</b><small>' +
-            esc(dc[k] + ' saisie' + (dc[k] > 1 ? 's' : '')) + '</small></span><b class="dt-ft" style="color:' + RED + '">' + esc(cash(ds[k])) + '</b><span class="dt-ch">›</span></summary>' + byCat(dl[k], false) + '</details>';
-        }).join('');
-      } else html = byCat(mine, true);
-      ui.detail(f.n, cash(fSum[k]), RED, html, fN[k] + ' saisie' + (fN[k] > 1 ? 's' : '') + ' · ' + (tot0 > 0 ? Math.round(fSum[k] * 100 / tot0) : 0) + ' % des dépenses de la période.');
+      openFam(f);
     });
     ctx.on('verifyGroup', function (a) {
       var k = str(a.getAttribute('data-arg')), todo = l.filter(function (e) { return str(e.tripId) === k && C.toCheck(e); });
@@ -196,7 +223,7 @@
       else if (k === 'h') ui.detail('Hors voyage', cash(hors), RED, L, 'Les dépenses sans voyage : entretien, dépannage, frais généraux…');
       else ui.detail('Sans reçu', cash(noR), noN ? RED : GREEN, L, 'Les dépenses sans photo de reçu.');
     });
-    h += '<p class="small muted filtre-t">Période</p>' + ui.chips(["Aujourd'hui", '7 jours', 'Ce mois', 'Tout'], actPeriod, 'actPeriod');
+    h += '<p class="small muted filtre-t">Période</p>' + ui.chips(PERIODS, actPeriod, 'actPeriod');
     h += '<div class="lh cat-t"><b>Par catégorie</b></div><div class="tuiles cats">' + C.FAMS.map(function (f) {
       var n = fN[f.k];
       return '<button type="button" class="tuile' + (n ? '' : ' vide') + '" data-act="actFam" data-arg="' + f.k + '">' + ui.badge(f.icon, f.col, ui.tint(f.col, 0.85), 38) + '<span class="grow"><small>' + esc(f.n) + '</small><b>' + esc(U.money(fSum[f.k])) + '</b>' +
