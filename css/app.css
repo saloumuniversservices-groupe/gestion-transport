@@ -516,3 +516,8 @@ details.pret .prog { display: block; }
   #content .accueil .cols .list > .item > span.grow { display: block; }
   .g-2 { margin-top: 0; }
 }
+/* Dépenses : une case par catégorie (v25) */
+.cat-t { padding: 12px 4px 0; }
+.tuiles.cats { margin-top: 6px; }
+.tuile.on { border-color: var(--blue); background: var(--blue-bg); box-shadow: 0 0 0 2px var(--blue) inset; }
+@media (min-width: 1000px) { .tuiles.cats { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); } }
