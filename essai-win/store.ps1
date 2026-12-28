@@ -14,7 +14,7 @@ $sortie = "$PWD\essai.msixbundle"
 powershell -ExecutionPolicy Bypass -File outils\windows\store\paquet.ps1 -Programme "$PWD\essai-win\programme" -Images "$PWD\essai-win\Images" -Sortie $sortie -Identite 'SaloumUnivers.GestionTransportPro' -Editeur 'CN=Essai Saloum Univers' -NomEditeur 'Saloum Univers Services Groupe'
 # 2. Signé avec un certificat d'essai, puis installé comme le fait le Store
 $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=Essai Saloum Univers' -KeyUsage DigitalSignature -FriendlyName essai -CertStoreLocation 'Cert:\CurrentUser\My' -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
-Export-Certificate $cert "$PWD\essai.cer" | Out-Null; Import-Certificate "$PWD\essai.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null; Import-Certificate "$PWD\essai.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+Export-Certificate -Cert $cert -FilePath "$PWD\essai.cer" | Out-Null; Import-Certificate -FilePath "$PWD\essai.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null; Import-Certificate -FilePath "$PWD\essai.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
 $sdk = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\signtool.exe' | Select -Last 1 -ExpandProperty FullName
 & $sdk sign /fd SHA256 /sha1 $cert.Thumbprint $sortie
 Add-AppxPackage $sortie; $a = Get-AppxPackage *GestionTransportPro*; $a | Format-List Name, Publisher, Version, Architecture, PackageFamilyName, InstallLocation, Status | Out-String | Write-Host
