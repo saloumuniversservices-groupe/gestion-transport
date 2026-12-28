@@ -345,7 +345,7 @@
       return '<div class="card"><p class="muted">' + (fresh[tripId] && Date.now() - fresh[tripId] < 8000 ? 'Enregistrement…' : S.trips.length || S.cTrips.length ? 'Ce voyage est introuvable.' : 'Chargement…') + '</p><button type="button" class="btn" data-go="trips/0">Voyages</button></div>';
     }
     var op = open(t), locked = C.isLocked(t), closed = C.isClosed(num(t.departAt)), price = num(t.price);
-    ctx.head({ title: C.route(t), sub: 'Départ ' + U.dateTime(num(t.departAt)), action: C.canEditTrip(t) ? { label: 'Modifier le voyage', act: 'edit' } : null, back: true });
+    ctx.head({ title: C.route(t), sub: 'Départ ' + U.dateTime(num(t.departAt)), back: true });
     var h = '<div class="tete"><div class="pills">' +
       ui.pill(op ? 'En route' : C.isArchived(t) ? 'Archivé' : locked ? 'Terminé · verrouillé' : 'Arrivé · à terminer', op ? AMBER : locked ? GREEN_BG : ORANGE_BG, op ? INK : locked ? DGREEN : ORANGE) +
       (str(t.truckPlate) !== '' ? '<span data-notr>' + ui.pill(str(t.truckPlate), NAVY2, '#fff') + '</span>' : '') +
@@ -364,11 +364,6 @@
       });
     }
     h += '</div>';
-    if (op && num(t.driverArrivedAt) > 0) h += '<div class="card vert"><div class="ligne">' + IC('flag', 22) + '<b class="grow">' + esc('Le chauffeur a signalé son arrivée ' + U.when(num(t.driverArrivedAt)) + '. Vous pouvez terminer le voyage.') + '</b></div></div>';
-    if (!S.fullHistory && num(t.departAt) < G.historyCutoff()) h += '<div class="card">' + ui.note('Voyage de plus de 12 mois : ses dépenses ne sont pas encore chargées.', ORANGE, true) + ui.link('Charger les mois anciens', 'fullHistory') + '</div>';
-    h += trackingCard(t);
-    h += proofCards(t);
-
     var tcl = find(S.clients, str(t.clientId)), tdr = find(S.drivers, str(t.driverId)), ttr = find(S.trucks, str(t.truckId));
     var info = ui.kv('Client', dash(tcl ? str(tcl.name) : str(t.client)), tcl ? { color: BLUE, bold: true, go: 'client/' + str(tcl.id) } : null);
     info += ui.kv('Chauffeur', dash(str(t.driverName)), tdr ? { color: BLUE, bold: true, go: 'driverView/' + str(tdr.id) } : null);
@@ -377,7 +372,13 @@
     info += ui.kv('Prix du transport', U.money(price) + ' ' + cur(), { color: GREEN, bold: true });
     if (!op && num(t.arrivedAt) > 0) info += ui.kv('Arrivé le', U.dateTime(num(t.arrivedAt)));
     if (locked) info += ui.kv('Terminé le', U.dateTime(num(t.lockedAt))) + ui.kv('Terminé par', dash(str(t.lockedBy)));
-    h += ui.section('Informations', 'box', BLUE, info);
+    /* « Informations » est la case du voyage : en haut, avec « Modifier le voyage » dedans (v69) */
+    h += ui.fiche({ icon: 'box', color: BLUE, title: 'Fiche du voyage', sub: [tcl ? str(tcl.name) : str(t.client), str(t.cargo)].filter(Boolean).join(' · '), act: C.canEditTrip(t) ? 'edit' : '', label: 'Modifier le voyage', rows: info });
+    if (op && num(t.driverArrivedAt) > 0) h += '<div class="card vert"><div class="ligne">' + IC('flag', 22) + '<b class="grow">' + esc('Le chauffeur a signalé son arrivée ' + U.when(num(t.driverArrivedAt)) + '. Vous pouvez terminer le voyage.') + '</b></div></div>';
+    if (!S.fullHistory && num(t.departAt) < G.historyCutoff()) h += '<div class="card">' + ui.note('Voyage de plus de 12 mois : ses dépenses ne sont pas encore chargées.', ORANGE, true) + ui.link('Charger les mois anciens', 'fullHistory') + '</div>';
+    h += trackingCard(t);
+    h += proofCards(t);
+
     h += paymentCard(t);
 
     var list = S.expenses.filter(function (e) { return str(e.tripId) === tripId; }).sort(function (a, b) { return num(b.createdAt != null ? b.createdAt : b.date) - num(a.createdAt != null ? a.createdAt : a.date); });

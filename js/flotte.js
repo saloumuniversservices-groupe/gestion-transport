@@ -71,7 +71,7 @@
     var t = find(S.trucks, ctx.arg);
     if (!t) { ctx.head({ title: 'Véhicule', back: true }); return '<div class="card"><p class="muted">Ce véhicule est introuvable.</p></div>'; }
     var id = str(t.id), st = str(t.status), month = U.periodStart(2), curT = null;
-    ctx.head({ title: str(t.plate), sub: C.vtypeLabel(t) + (str(t.type) === '' ? '' : ' · ' + str(t.type)), back: true, action: G.has('flotte') && !G.is.viewer() ? { label: 'Modifier le véhicule', act: 'edit' } : null });
+    ctx.head({ title: str(t.plate), sub: C.vtypeLabel(t) + (str(t.type) === '' ? '' : ' · ' + str(t.type)), back: true });
     ctx.on('edit', function () { editTruck(t); });
     ctx.on('oil', function () { G.editExpense(null, null, 'Vidange', id); });
     ctx.on('repair', function () { ui.choose('Entretien', [{ label: 'Pneus', value: 'Pneus' }, { label: 'Réparation', value: 'Réparation' }], function (v) { G.editExpense(null, null, v, id); }); });
@@ -97,6 +97,10 @@
       (curT ? ui.notice('route', 'En route : ' + C.route(curT), 'Voir', 'data-go="trip/' + esc(str(curT.id)) + '"', 'bleu') : '');
 
     var dr = find(S.drivers, str(t.driverId)), km = C.truckKm(t), last = C.lastOilKm(id), ev = C.oilEvery(t), od = C.lastOilDate(id);
+    h += ui.fiche({ icon: C.vtypeIcon(C.vtypeOf(t)), color: BLUE, title: 'Fiche du véhicule', sub: str(t.plate) + ' · ' + I.t(C.vtypeLabel(t)), act: G.has('flotte') && !G.is.viewer() ? 'edit' : '', label: 'Modifier le véhicule',
+      rows: ui.kv('Immatriculation', str(t.plate)) + ui.kv('Type de véhicule', C.vtypeLabel(t)) + ui.kv('Marque / modèle', dash(str(t.type))) + ui.kv('Chauffeur habituel', dr ? str(dr.name) : 'aucun') + ui.kv('Compteur', km > 0 ? U.money(km) + ' km' : '—') +
+        ui.kv('Vidange tous les', ev > 0 ? U.money(ev) + ' km' : '—') + ui.kv('Réservoir', num(t.tankL) > 0 ? U.money(num(t.tankL)) + ' L' : '—') +
+        ui.kv("Fin de l'assurance", num(t.insuranceEnd) > 0 ? U.date(num(t.insuranceEnd)) : '—') + ui.kv('Fin de la visite technique', num(t.inspectionEnd) > 0 ? U.date(num(t.inspectionEnd)) : '—') });
     var c = ui.kv('Chauffeur habituel', dr ? str(dr.name) : 'aucun', dr ? { go: 'driverView/' + str(dr.id), color: BLUE } : null);
     if (km > 0) c += ui.kv('Compteur', U.money(km) + ' km');
     if (ev <= 0) {
@@ -397,7 +401,7 @@
     var d = find(S.drivers, ctx.arg);
     if (!d) { ctx.head({ title: 'Chauffeur', back: true }); return '<div class="card"><p class="muted">Ce chauffeur est introuvable.</p></div>'; }
     var id = str(d.id), acc = accessState(d), canRevoke = G.has('inviter') && !G.is.viewer() && acc === 'actif';
-    ctx.head({ title: str(d.name), sub: dash(str(d.phone)), back: true, action: (G.has('flotte') || canRevoke) && !G.is.viewer() ? { label: 'Modifier le chauffeur', act: 'edit' } : null });
+    ctx.head({ title: str(d.name), sub: dash(str(d.phone)), back: true });
     ctx.on('edit', function () {
       if (!canRevoke) { editDriver(d); return; }
       var it = [];
@@ -451,6 +455,9 @@
       }
       else ui.detail('Bénéfice', cash(rec - spent), rec - spent >= 0 ? GREEN : RED, [['Recettes apportées', cash(rec), GREEN], ['Dépenses', '− ' + cash(spent), RED], ['Bénéfice', cash(rec - spent)]], 'Recettes − dépenses, ' + lab + '.');
     });
+    h += ui.fiche({ icon: 'person', color: BLUE, title: 'Fiche du chauffeur', sub: [str(d.name), str(d.phone)].filter(Boolean).join(' · '), act: (G.has('flotte') || canRevoke) && !G.is.viewer() ? 'edit' : '',
+      label: G.has('flotte') ? 'Modifier le chauffeur' : "Retirer l'accès à l'application",
+      rows: ui.kv('Nom complet', str(d.name)) + ui.kv('Téléphone', dash(str(d.phone))) + ui.kv('N° de permis', dash(str(d.licenseNo))) + ui.kv('Fin de validité du permis', num(d.licenseEnd) > 0 ? U.date(num(d.licenseEnd)) : '—') });
     h += '<div class="puces">' + (str(d.phone) === '' ? '' : '<span data-notr>' + esc(str(d.phone)) + '</span>') + '<span>' + esc(missions.length + ' mission' + (missions.length > 1 ? 's' : '')) + '</span>' +
       (todoN > 0 ? '<span class="alerte">' + esc(todoN + ' à vérifier') + '</span>' : '') + '</div>';
 

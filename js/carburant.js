@@ -77,7 +77,7 @@
     if (!s) { ctx.head({ title: 'Comptes station', back: true }); return '<div class="card"><p class="muted">Cette station est introuvable.</p></div>'; }
     var sid = str(s.id), bal = C.stationBalance(sid), avg = C.avgFill(sid);
     var sub = str(s.city) + (str(s.phone) === '' ? '' : (str(s.city) === '' ? '' : ' · ') + str(s.phone));
-    ctx.head({ title: str(s.name), sub: sub || null, back: true, action: G.canEditStations() ? { label: 'Modifier la station', act: 'edit' } : null });
+    ctx.head({ title: str(s.name), sub: sub || null, back: true });
     ctx.on('edit', function () { editStation(s); });
     ctx.on('deposit', function () { editDeposit(s); });
     ctx.on('statement', function () { statementDialog(s); });
@@ -100,7 +100,8 @@
         return [U.date(num(e.date)) + ' · ' + dash(str(e.byName)), U.money(num(e.amount)), RED, 'expense/' + str(e.id)]; }), 'Chaque plein servi par cette station, le plus récent en haut.');
     });
     h += '<div class="row2 sous">' + (G.canDeposit() ? '<button type="button" class="btn vert" data-act="deposit">+ Dépôt</button>' : '') + '<button type="button" class="btn ghost" data-act="statement">Relevé WhatsApp</button></div></div>';
-    h = top + h;
+    h = top + ui.fiche({ icon: 'fuel', color: FUELC, title: 'Fiche de la station', sub: str(s.name) + (sub ? ' · ' + sub : ''), act: G.canEditStations() ? 'edit' : '', label: 'Modifier la station',
+      rows: ui.kv('Nom de la station', str(s.name)) + ui.kv('Ville ou quartier', dash(str(s.city))) + ui.kv('Téléphone du gérant', dash(str(s.phone))) + ui.kv('Position de la station', dbl(s.lat) !== 0 ? 'Position enregistrée ✓' : '—') }) + h;
 
     var fills = C.stationFills(sid), chk = 0;
     fills.forEach(function (e) { if (C.toCheck(e)) chk++; });

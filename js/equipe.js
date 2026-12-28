@@ -149,7 +149,7 @@
 
   G.views.settings = function (ctx) {
     var co = S.company, owner = G.is.owner();
-    ctx.head({ title: "Infos de l'entreprise", sub: S.companyName, action: owner && !G.is.viewer() ? { label: 'Modifier les infos', act: 'edit' } : null });
+    ctx.head({ title: "Infos de l'entreprise", sub: S.companyName });
     ctx.on('edit', editSettings);
     ctx.on('pay', function () { editPayMethods(G.country()); });
     if (!owner) return '<div class="card"><p class="muted">Seul le PDG voit et modifie les infos de l\'entreprise.</p></div>';
@@ -166,7 +166,7 @@
       kv("Nom de l'entreprise", v(S.companyName)) + kv('Téléphone', v(co.phone)) + kv('E-mail', v(co.email)) + kv('Adresse', v(co.address)) + kv('NINEA', v(co.ninea)) + kv('RCCM', v(co.rccm)) +
       kv('Mention en bas des factures', v(co.invoiceNote)) + kv('Pays (fixe la monnaie des montants)', '<span data-notr>' + esc(countryLine(G.country())) + '</span>') +
       kv("Activité de l'entreprise", esc(actName(C.activity()))) + kv('Prix officiel du litre de gasoil (' + G.cur() + ')', esc(C.coFuelPrice() > 0 ? C.fmtPrice(C.coFuelPrice()) : '—')) +
-      '</div>';
+      (G.is.viewer() ? '' : '<button type="button" class="btn amber full sous" data-act="edit">' + IC('edit', 18) + '<span>Modifier les infos</span></button>') + '</div>';
     var en = C.enabledPayMethods(), pm = en.length ? en.map(function (m) { return kv(m[0], v(m[1])); }).join('') : '<p class="small muted">Aucun moyen de paiement coché pour l\'instant.</p>';
     if (str(co.payQr) !== '') pm += '<img class="qr-co" alt="" src="data:image/jpeg;base64,' + esc(str(co.payQr)) + '">';
     if (!G.is.viewer()) pm += '<button type="button" class="btn ghost vertt full sous" data-act="pay">Moyens de paiement des clients…</button>';

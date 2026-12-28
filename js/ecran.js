@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '68';
+  var APP_V = G.APP_V = '69';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -232,6 +232,19 @@
     var c = cases.filter(Boolean);
     return '<div class="tete">' + (avant || '') + (c.length ? '<div class="stats n' + c.length + '">' + c.map(function (x) { return ui.kpi(x[0], x[1], x[2] || '', x[3]); }).join('') + '</div>' : '') + '</div>';
   };
+  /* La fiche de ce qu'on regarde (compte, client, véhicule…), dans sa case (v69 ; le propriétaire, 28/12/2026 : « la touche de modification doit être
+     dans la case qu'elle doit modifier, et on la voit une fois touchée ») : fermée, elle dit de quoi il s'agit ; touchée, elle montre ses infos et
+     « Modifier … ». o : { icon, color, title, sub, rows, act, label } ; sans act, on lit seulement. Elle reste ouverte quand la page se redessine. */
+  var ficheOn = '';
+  ui.fiche = function (o) {
+    return '<details class="card fiche"' + (ficheOn === cur.screen + '/' + cur.arg ? ' open' : '') + '><summary class="dt-sum">' + ui.badge(o.icon, o.color, ui.tint(o.color, 0.86), 38) + '<span class="grow"><b>' + esc(o.title) + '</b>' +
+      (o.sub ? '<small data-notr>' + esc(o.sub) + '</small>' : '') + '<i>' + (o.act ? 'Voir ou modifier' : 'Voir') + '</i></span><span class="dt-ch" data-notr>›</span></summary><div class="f-in">' + o.rows +
+      (o.act ? '<button type="button" class="btn amber full sous" data-act="' + esc(o.act) + '">' + IC('edit', 18) + '<span>' + esc(o.label) + '</span></button>' : '') + '</div></details>';
+  };
+  document.addEventListener('toggle', function (e) {
+    var d = e.target, k = cur.screen + '/' + cur.arg;
+    if (d && d.classList && d.classList.contains('fiche') && d.isConnected) { if (d.open) ficheOn = k; else if (ficheOn === k) ficheOn = ''; }
+  }, true);
   /* Les filtres : rows = [[nom du filtre, ui.chips(…)]] */
   ui.filters = function (rows) {
     var r = rows.filter(Boolean);
@@ -825,7 +838,7 @@
     t.innerHTML = '<div class="t-row">' + G.bar.foldBtn() + /* toutes les pages ont la flèche Retour (le propriétaire, 27/12/2026) ; les pages du menu gardent aussi les trois traits */
       (o.back ? '' : menuBtn) + '<button type="button" class="t-ico t-back" data-act="back" aria-label="Retour">' + IC('back', 24) + '</button>' +
       '<div class="t-tt">' + (crumb && crumb !== o.title ? '<small>' + esc(crumb) + '</small>' : '') + '<b>' + esc(o.title) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</div>' + (cur.screen === 'search' ? '' : '<span class="gs-ici"></span>') +
-      (o.action && !G.is.viewer() ? '<button type="button" class="btn amber small t-fait" data-act="' + esc(o.action.act) + '">' + (/^Modifier/.test(o.action.label) ? IC('edit', 18) : '') + '<span>' + esc(o.action.label) + '</span></button>' : '') +   /* elle dit toujours quoi : « Modifier le compte », jamais « Modifier » seul (v68) */
+      (o.action && !G.is.viewer() ? '<button type="button" class="btn amber small t-fait" data-act="' + esc(o.action.act) + '"><span>' + esc(o.action.label) + '</span></button>' : '') +   /* seulement pour ajouter ou verser ; « Modifier … » est dans la case de la fiche (ui.fiche, v69) */
       (cur.screen === 'search' ? '' : findBtn) + G.bar.fullBtn() + clockHTML() + whoHTML() + '</div>';
     G.bar.put(t, key);
   }

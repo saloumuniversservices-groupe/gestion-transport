@@ -269,6 +269,7 @@
       '<p class="small muted">' + esc("Ce compte commence à 0. Il se remplit par un dépôt.") + '</p>';
     else {
       if (!isHab(a) && a.closed !== true) h += '<label class="check"><input type="checkbox" name="hab"><span>' + esc('Compte habituel : proposé en premier') + '</span></label>';
+      if (G.is.owner() && a.closed !== true) h += '<button type="button" class="link" data-corr>' + esc("Le montant n'est pas juste ? Le corriger") + '</button>';
       h += '<button type="button" class="btn ' + (a.closed === true ? 'ghost' : 'rougep') + ' full sous" data-x>' + (a.closed === true ? 'Rouvrir ce compte' : 'Fermer ce compte') + '</button>';
     }
     var sh = ui.form(a ? 'Modifier le compte' : 'Nouveau compte', h, 'Enregistrer', function (sh) {
@@ -296,6 +297,7 @@
     };
     if (bk) bankWire(sh.form.elements.bank, nameIn);
     if (x) x.onclick = function () { sh.after = function () { if (a.closed === true) reopen(a); else closeAcc(a); }; sh.close(); };
+    var cr = sh.form.querySelector('[data-corr]'); if (cr) cr.onclick = function () { sh.after = function () { count(a); }; sh.close(); };
   }
   function endHab(a, now) { return (Array.isArray(a.hab) ? a.hab : []).map(function (h) { return num(h.t) === 0 ? { f: num(h.f), t: now } : { f: num(h.f), t: num(h.t) }; }); }
   function makeHab(b, a, up) {
@@ -460,14 +462,15 @@
       G.save('cashMoves', null, mvBase('retrait', v, a, date, n)); G.audit('Argent retiré', K.name(a) + ' · ' + cash(v) + ' · ' + n); ui.toast('Enregistré');
     });
   }
-  /* Compter l'argent : la différence est notée avec un motif, jamais cachée */
+  /* Corriger le montant (« Compter l'argent » jusqu'à la v68) : la différence est notée avec un motif, jamais cachée. L'argent se compte une seule fois,
+     à la création des comptes ; ensuite la touche n'est plus sur la page, seulement dans « Modifier le compte », pour le PDG (v69) */
   function count(a) {
     var id = str(a.id), B = K.book(), v = B.bal[id];
     /* sur le même téléphone ou dans la même caisse, il y a aussi l'argent des clients pas encore versé : il se compte avec */
     var w = isHab(a) && str(a.kind) !== 'banque' ? B.bal[CLI + modeOfAcc(a)] || 0 : 0, all = v + w;
     var h = (w ? ui.kv('Dans ce compte', cash(v)) + ui.kv('Paiements des clients, pas encore versés', cash(w)) : '') + ui.kv(w ? 'Vous devez trouver en tout' : 'Le logiciel dit', cash(all), { bold: true }) + ui.moneyField("Argent que vous avez vraiment (" + cur() + ')', 'amount', 0, U.money(Math.max(0, all))) + '<p class="fort" data-diff></p>' +
       '<div data-why hidden>' + ui.field("D'où vient la différence ? (obligatoire)", 'note', '', 'Ex. dépense oubliée, monnaie perdue', { cap: 'sentences' }) + '</div>';
-    var sh = ui.form("Compter l'argent", h, 'Enregistrer', function (sh) {
+    var sh = ui.form('Corriger le montant', h, 'Enregistrer', function (sh) {
       if (sh.val('amount') === '') { ui.toast("Écrivez l'argent que vous avez compté."); return false; }
       var d = U.parseMoney(sh.val('amount')) - all, n = sh.val('note');
       if (d === 0) { G.audit('Compte vérifié', str(a.name) + ' · ' + cash(all)); ui.toast('Le compte est juste.'); return; }
@@ -724,8 +727,8 @@
     if (!a) { ctx.head({ title: 'Compte' }); return '<div class="card"><p class="muted">Compte introuvable.</p></div>'; }
     if (!S.cashReady) { ctx.head({ title: str(a.name) }); return LOAD; }
     var B = K.book(), v = B.bal[id], dep = B.dep[id], l = B.mv.filter(function (r) { return r.acc === id; }), can = !G.is.viewer(); needOld(B);
-    ctx.head({ title: str(a.name), sub: I.t(KIND_N[str(a.kind)] || '') + (str(a.mode) ? ' · ' + str(a.mode) : '') + (a.closed === true ? ' · ' + I.t('fermé') : isHab(a) && K.open(modeOfAcc(a)).length > 1 ? ' · ' + I.t('compte habituel') : ''), action: can ? { label: 'Modifier le compte', act: 'cptEdit' } : null });
-    ctx.on('cptEdit', function () { editAccount(a); }); ctx.on('cptCount', function () { count(a); }); ctx.on('cptDep', function () { if (str(a.kind) === 'banque') deposit('', id); else deposit(id, ''); }); ctx.on('cptOut', function () { takeOut(id); });
+    ctx.head({ title: str(a.name), sub: I.t(KIND_N[str(a.kind)] || '') + (str(a.mode) ? ' · ' + str(a.mode) : '') + (a.closed === true ? ' · ' + I.t('fermé') : isHab(a) && K.open(modeOfAcc(a)).length > 1 ? ' · ' + I.t('compte habituel') : '') });
+    ctx.on('cptEdit', function () { editAccount(a); }); ctx.on('cptDep', function () { if (str(a.kind) === 'banque') deposit('', id); else deposit(id, ''); }); ctx.on('cptOut', function () { takeOut(id); });
     var inM = monthOf(l, function (r) { return r.a > 0 ? r.a : 0; }), outM = monthOf(l, function (r) { return r.a < 0 ? -r.a : 0; });
     ctx.on('stat', function (x) {
       var k = x.getAttribute('data-arg');
@@ -734,7 +737,11 @@
       ui.detail(out ? 'Sorti' : 'Entré', cash(out ? outM : inM), out ? RED : GREEN, l.filter(function (r) { return out ? r.a < 0 : r.a > 0; }).map(function (r) { return [U.date(r.d) + ' · ' + (r.nt ? r.n : I.t(r.n)), cash(Math.abs(r.a)), out ? RED : GREEN, r.go, r.g, Math.abs(r.a), r.d]; }), '', { per: 1, per0: 2, gtr: 1 });
     });
     var h = ui.band([['Solde · ' + cur(), (v < 0 ? '− ' : '') + U.money(Math.abs(v)), v < 0 ? '#FCA5A5' : '#86EFAC', 's'], ['Entré ce mois · ' + cur(), U.money(inM), '#86EFAC', 'in'], ['Sorti ce mois · ' + cur(), U.money(outM), '#FCA5A5', 'out']]);
-    if (can && a.closed !== true) h += '<div class="' + (G.is.owner() ? 'row3' : 'row2') + ' sous"><button type="button" class="btn" data-act="cptDep">Faire un dépôt</button>' + (G.is.owner() ? '<button type="button" class="btn ghost" data-act="cptCount">' + esc("Compter l'argent") + '</button>' : '') + '<button type="button" class="btn ghost" data-act="cptOut">' + esc("Retirer de l'argent") + '</button></div>';
+    var many = K.open(modeOfAcc(a)).length > 1;
+    h += ui.fiche({ icon: KIND_I[str(a.kind)] || 'money', color: KIND_C[str(a.kind)] || BLUE, title: 'Fiche du compte', sub: str(a.name) + ' · ' + I.t(KIND_N[str(a.kind)] || ''), act: can ? 'cptEdit' : '', label: 'Modifier le compte',
+      rows: ui.kv('Nom du compte', str(a.name)) + ui.kv('Type de compte', I.t(KIND_N[str(a.kind)] || '') + (str(a.mode) ? ' · ' + str(a.mode) : '')) + (many ? ui.kv('Compte habituel', isHab(a) ? 'Oui' : 'Non') : '') +
+        ui.kv('Argent de départ', cash(dep.a)) + ui.kv('Compté le', U.dateTime(dep.at)) + (a.closed === true ? ui.kv('État', 'fermé', { color: RED }) : '') });
+    if (can && a.closed !== true) h += '<div class="row2 sous"><button type="button" class="btn" data-act="cptDep">Faire un dépôt</button><button type="button" class="btn ghost" data-act="cptOut">' + esc("Retirer de l'argent") + '</button></div>';
     h += pack(ctx, l.concat(goneRows(id)).sort(function (x, y) { return U.startOfDay(y.d) - U.startOfDay(x.d) || y.at - x.at; }), false, ui.th('Nom', 'Date et genre', { badge: 36, val: 'Montant' }));
     h += '<p class="small muted">' + esc('Argent de départ : ' + cash(dep.a) + ', compté le ' + U.dateTime(dep.at) + '.') + '</p>';
     return h;

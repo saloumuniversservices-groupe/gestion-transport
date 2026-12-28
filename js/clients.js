@@ -194,7 +194,7 @@
     if (!cl) { ctx.head({ title: 'Client', back: true }); return '<div class="card"><p class="muted">Ce client est introuvable.</p></div>'; }
     var id = str(cl.id), bal = C.clientBalance(id), cc = D.clientCountry(cl);
     I.need(D.clientLang(cl));   /* sa langue est prête avant qu'on touche « Relancer » */
-    ctx.head({ title: str(cl.name), sub: (str(cl.phone) === '' ? '' : str(cl.phone) + ' · ') + PAYS.flag(cc ? cc[0] : '') + ' ' + I.nameOf(D.clientLang(cl)), back: true, action: G.has('clients') ? { label: 'Modifier le client', act: 'edit' } : null });
+    ctx.head({ title: str(cl.name), sub: (str(cl.phone) === '' ? '' : str(cl.phone) + ' · ') + PAYS.flag(cc ? cc[0] : '') + ' ' + I.nameOf(D.clientLang(cl)), back: true });
     ctx.on('edit', function () { editClient(cl, null); });
     ctx.on('remind', function () { remindClient(cl); });
     ctx.on('pay', function () { editPayment(null, '', id); });
@@ -223,6 +223,9 @@
       if (bal[2] > 0) acts += '<button type="button" class="btn orange" data-act="remind">Relancer</button>';
     }
     if (G.has('clients')) acts += bal[2] > 0 ? (G.is.viewer() ? '' : '<button type="button" class="btn vert" data-act="pay">+ Paiement</button>') : '<span class="fait">✓ Tout est payé</span>';
+    h += ui.fiche({ icon: 'box', color: BLUE, title: 'Fiche du client', sub: [str(cl.phone), str(cl.address)].filter(Boolean).join(' · '), act: G.has('clients') && !G.is.viewer() ? 'edit' : '', label: 'Modifier le client',
+      rows: ui.kv('Nom', str(cl.name)) + ui.kv('Téléphone', dash(str(cl.phone))) + ui.kv('Adresse', dash(str(cl.address))) + ui.kv('NINEA', dash(str(cl.ninea))) +
+        ui.kv('Pays du client', cc ? PAYS.flag(cc[0]) + ' ' + PAYS.name(cc) : '—') + ui.kv('Langue du client', I.nameOf(D.clientLang(cl))) });
     if (acts) h += '<div class="row2 sous">' + acts + '</div>';
     var tr = '', n = 0, fac = [];
     S.trips.forEach(function (t) { if (str(t.clientId) === id && str(t.invoiceNo) !== '') fac.push(t); });
