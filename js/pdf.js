@@ -283,7 +283,7 @@
   /* Imprimer un PDF : la fenêtre d'impression, sur ordinateur comme sur téléphone */
   function printPages(shots) {
     var old = document.getElementById('impression'); if (old) old.remove();
-    var d = document.createElement('div'); d.id = 'impression'; document.body.appendChild(d);
+    var d = document.createElement('div'); d.id = 'impression'; if (G.install && G.install.ios) d.className = 'ios'; document.body.appendChild(d);
     return Promise.all(shots.map(function (u) { return new Promise(function (ok) { var i = new Image(); i.onload = function () { if (i.decode) i.decode().then(ok, ok); else ok(); }; i.onerror = ok; i.src = u; d.appendChild(i); }); })).then(function () { window.print(); });
   }
   function printBlob(blob) {

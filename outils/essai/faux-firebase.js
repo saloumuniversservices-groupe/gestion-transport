@@ -34,8 +34,9 @@
     return { docs: docs, size: docs.length, empty: !docs.length, forEach: function (f) { docs.forEach(f); }, metadata: { fromCache: false, hasPendingWrites: false }, docChanges: function () { return []; } };
   };
   Query.prototype.get = function () { return Promise.resolve(this._run()); };
+  /* FAUX_LENT = ['trips'] : rien dans l'appareil et le serveur n'a pas encore répondu */
   /* FAUX_REFUS = ['accounts'] : la base refuse de lire ces listes (règles pas publiées) */
-  Query.prototype.onSnapshot = function (a, b, c) { var next = typeof a === 'function' ? a : b, no = typeof a === 'function' ? b : c, self = this; if ((window.FAUX_REFUS || []).some(function (x) { return new RegExp('/' + x + '$').test(self.path || self._path || ''); })) { setTimeout(function () { if (no) no({ code: 'permission-denied' }); }, 20); return function () { }; } var f = function () { next(self._run()); }; setTimeout(f, 20); LIVE.push(f); return function () { var i = LIVE.indexOf(f); if (i >= 0) LIVE.splice(i, 1); }; };
+  Query.prototype.onSnapshot = function (a, b, c) { var next = typeof a === 'function' ? a : b, no = typeof a === 'function' ? b : c, self = this; if ((window.FAUX_REFUS || []).some(function (x) { return new RegExp('/' + x + '$').test(self.path || self._path || ''); })) { setTimeout(function () { if (no) no({ code: 'permission-denied' }); }, 20); return function () { }; } var lent = (window.FAUX_LENT || []).some(function (x) { return new RegExp('/' + x + '$').test(self.path || ''); }); var f = function () { if (lent) { var v = new Query('rien')._run(); v.metadata = { fromCache: true, hasPendingWrites: false }; next(v); return; } next(self._run()); }; setTimeout(f, 20); LIVE.push(f); return function () { var i = LIVE.indexOf(f); if (i >= 0) LIVE.splice(i, 1); }; };
   Query.prototype.doc = function (id) { var path = this.path; id = id || ('n' + Math.random().toString(36).slice(2, 10));
     return { id: id, path: path + '/' + id,
       get: function () { return non(path, id) ? Promise.reject({ code: 'permission-denied', message: 'refusé' }) : Promise.resolve(snapDoc(path, id)); },

@@ -2856,5 +2856,7 @@
  "Dépasse le bon de": "Exceeds the voucher of",
  "Plein fait à {n} km de la station": "Refuel done {n} km from the station",
  "Donnez votre explication": "Give your explanation",
- "Touchez « En voir plus » (le rond avec une flèche vers le bas). Sur un iPhone plus ancien, faites glisser la liste vers le haut.": "Tap “View More” (the circle with an arrow pointing down). On an older iPhone, swipe the list up."
+ "Touchez « En voir plus » (le rond avec une flèche vers le bas). Sur un iPhone plus ancien, faites glisser la liste vers le haut.": "Tap “View More” (the circle with an arrow pointing down). On an older iPhone, swipe the list up.",
+ "Position introuvable pour l'instant": "Position not found for now",
+ "Le logiciel réessaie tout seul.": "The software tries again by itself."
 }

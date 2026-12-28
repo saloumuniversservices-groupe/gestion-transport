@@ -36,15 +36,17 @@
     T.tid = tid; T.seen = false; T.sent = null; T.sentAt = 0; prefs.set(trackKey(), tid);
     watch(); keepAwake(); G.refresh();
   }
-  function watch() {
+  function watch(encore) {
     if (T.watch != null) { try { navigator.geolocation.clearWatch(T.watch); } catch (e) { } }
-    T.err = '';
+    if (!encore) T.err = '';
     T.watch = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 10000, timeout: 60000 });
   }
   function onErr(e) {
     if (!T.tid || !e) return;
     var was = T.err; T.err = e.code === 1 ? 'refus' : e.code === 2 ? 'eteint' : T.err;   /* 3 = la position met du temps : on attend */
     if (T.err !== was) { if (T.err !== '' && T.live) { T.live = false; put(T.tid, { tracking: false }); } G.refresh(); }
+    /* iPhone : 2 = le téléphone ne trouve pas sa position pour l'instant (tunnel, parking…), le GPS n'est pas éteint : on redemande toutes les 20 secondes (v64) */
+    if (IPHONE && e.code === 2) { clearTimeout(T.re); T.re = setTimeout(function () { if (T.tid && T.err === 'eteint' && !document.hidden) watch(true); }, 20000); }
   }
   function onPos(p) {
     var c = p.coords, now = Date.now(); T.last = { lat: c.latitude, lng: c.longitude, acc: c.accuracy || 0, at: now };
@@ -130,6 +132,7 @@
     }
     if (T.err === 'non') return gpsBox('Ce téléphone ne donne pas sa position', "Votre trajet n'est pas suivi.");
     if (T.err === 'refus') return gpsBox("Votre position n'est pas autorisée", "Votre trajet n'est pas suivi.", 'Autoriser la position', 'gpsHelp');
+    if (T.err === 'eteint' && IPHONE) return gpsBox("Position introuvable pour l'instant", "Votre trajet n'est pas suivi.\nLe logiciel réessaie tout seul.", 'Allumer le GPS', 'gpsHelp');
     if (T.err === 'eteint') return gpsBox('Le GPS du téléphone est éteint', "Votre trajet n'est pas suivi.", 'Allumer le GPS', 'gpsHelp');
     h += '<p class="gps-oui' + (got && T.live ? '' : ' attend') + '">' + IC('route', 18) + '<span>' + esc(got ? 'Suivi GPS actif · dernière position ' + U.ago(at) : 'Suivi GPS actif · recherche de la première position…') + '</span></p>';
     var tr = prefs.get(trackKey() + '_trou', '').split(':');
@@ -153,18 +156,20 @@
     var t = document.getElementById('top'); if (!t) return;
     t.innerHTML = '<div class="t-row"><div class="t-co" data-notr>' + esc(S.companyName || '') + '</div><button type="button" class="t-ico t-acc" data-act="account" aria-label="Mon compte">' + IC('person', 24) + '</button></div>';
   }
+  /* les voyages ne sont pas encore arrivés : ne pas dire « Aucune mission » trop tôt */
+  function wait() { return !S.tripsKnown && S.online; }
   function hero(t) {
     var mon = U.isMonday(), f = first(), n = S.online ? Object.keys(S.pendingIds).length : S.pending, d = new Date().toLocaleDateString(I.locale(), { weekday: 'long', day: 'numeric', month: 'long' });
     var h = '<div class="hero"><h2>' + esc(mon ? (f ? 'Bonne semaine, ' + f + ' !' : 'Bonne semaine !') : f ? 'Bonjour ' + f : 'Bonjour') + '</h2><div class="dt" data-notr>' + esc(d.charAt(0).toUpperCase() + d.slice(1)) + '</div>';
     if (mon) h += '<div class="wk">' + esc(WEEK[U.weekOfYear() % WEEK.length]) + '</div>';
     h += '<div class="envoi' + (n > 0 || !S.online ? ' attend' : '') + '">' + IC(n > 0 || !S.online ? 'cloud_off' : 'check', 16) + '<span>' + esc(n > 0 ? n + ' saisie(s) en attente de réseau' : S.online ? 'Tout est envoyé' : 'Pas de réseau : continuez, tout partira après') + '</span></div>';
     if (G.is.locked()) return h + '</div><div class="card orange"><b style="color:' + ORANGE + '">' + esc(G.is.trial() ? "L'essai de votre entreprise est terminé" : "L'abonnement de votre entreprise est terminé") + '</b><p class="note">' + esc('Les nouvelles saisies reprendront dès que votre PDG aura renouvelé. Rien n\'est perdu.') + '</p></div>';
-    h += '<div class="lb">Ma mission</div><div class="big' + (t ? '' : ' non') + '"' + (t ? ' data-notr' : '') + '>' + esc(t ? C.route(t) : 'Aucune mission en cours') + '</div>';
+    h += '<div class="lb">Ma mission</div><div class="big' + (t ? '' : ' non') + '"' + (t ? ' data-notr' : '') + '>' + esc(t ? C.route(t) : wait() ? 'Chargement…' : 'Aucune mission en cours') + '</div>';
     if (t) {
       h += '<div class="dt">' + esc(dash(str(t.truckPlate)) + (str(t.cargo) === '' ? '' : ' · ' + str(t.cargo))) + '</div>';
       var adv = num(t.advance), rest = adv - spentOf(str(t.id));
       if (adv > 0) h += '<div class="reste' + (rest >= 0 ? '' : ' moins') + '">' + esc('Reste des frais de voyage · ' + G.cash(rest)) + '</div>';
-    } else h += '<div class="dt">Vous pouvez quand même saisir vos dépenses.</div>';
+    } else if (!wait()) h += '<div class="dt">Vous pouvez quand même saisir vos dépenses.</div>';
     return h + '<div class="acts"><button type="button" class="btn amber" data-act="cFuel">' + IC('fuel', 22) + 'Carburant</button><button type="button" class="btn white" data-act="cExp">' + IC('receipt', 22) + 'Dépense</button></div></div>';
   }
 
@@ -203,7 +208,7 @@
       var l = mine.filter(function (e) { return U.found(q, [str(e.category), str(e.note), str(e.stationName), String(num(e.amount)), U.date(num(e.date)), str(e.truckPlate)].join(' ')); }).slice(0, q.trim() === '' ? 20 : 100);
       return l.length ? '<div class="list plat">' + l.map(function (e) { return G.expenseRow(e, false, false); }).join('') + '</div>' : '<p class="muted">Aucune saisie ne correspond à la recherche.</p>';
     }
-    return h + ui.section('Mes dernières saisies', 'receipt', GREY, !mine.length ? '<p class="muted">Aucune saisie pour l\'instant.</p>' : mine.length < 4 ? rows('') : ui.searchArea('mes', 'Rechercher…', rows));
+    return h + ui.section('Mes dernières saisies', 'receipt', GREY, !mine.length ? '<p class="muted">' + (wait() ? 'Chargement…' : 'Aucune saisie pour l\'instant.') + '</p>' : mine.length < 4 ? rows('') : ui.searchArea('mes', 'Rechercher…', rows));
   };
   /* Après avoir choisi un type de dépense ; le carburant passe toujours par un bon (driverCategory) */
   function driverCategory(c, t) {

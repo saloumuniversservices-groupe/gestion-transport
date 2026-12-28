@@ -234,7 +234,7 @@
     stopListeners();
     ['trucks', 'drivers', 'stations', 'trips', 'expenses', 'invites', 'clients', 'payments', 'members', 'staff', 'payroll', 'deposits', 'bons', 'resets', 'accounts', 'cashMoves', 'cCash',
       'dTrucks', 'dDrivers', 'dStations', 'cTrips', 'cExpenses', 'dClients', 'cPayments', 'cPayroll', 'cDeposits'].forEach(function (k) { S[k].length = 0; });
-    S.accReady = false; S.cashReady = false; S.pendingIds = {}; S.company = {}; S.companyName = ''; S.myMember = {}; S.uid = null; S.companyId = null; S.role = ''; S.userName = ''; S.myDriverId = ''; S.email = ''; S.ready = false;
+    S.accReady = false; S.cashReady = false; S.tripsKnown = false; S.pendingIds = {}; S.company = {}; S.companyName = ''; S.myMember = {}; S.uid = null; S.companyId = null; S.role = ''; S.userName = ''; S.myDriverId = ''; S.email = ''; S.ready = false;
   }
 
   function loadProfile(userId) {
@@ -276,6 +276,8 @@
     S.pending = t; G.emit('sync');
   }
 
+  /* les voyages sont-ils arrivés ? Rien dans l'appareil et pas encore de réponse du serveur : on ne sait pas (v64) */
+  function known(target, n, fromCache) { if (target === S.trips && (n > 0 || !fromCache)) S.tripsKnown = true; }
   function listen(q, target, cancelled, isExpenses) {
     regs.push(q.onSnapshot({ includeMetadataChanges: true }, function (qs) {
       var keep = [], gone = [], pend = 0;
@@ -288,6 +290,7 @@
         if (isExpenses && p) S.pendingIds[d.id] = true;
       });
       fill(target, keep); if (cancelled) fill(cancelled, gone);
+      known(target, keep.length + gone.length, qs.metadata.fromCache);
       setPending(target, pend);
       refresh();
     }, function (e) { G.emit('toast', 'Synchronisation : ' + (e && e.message || '')); }));
