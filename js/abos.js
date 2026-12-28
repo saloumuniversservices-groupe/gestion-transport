@@ -9,6 +9,9 @@
    « Payer avec Wave », confirme dans Wave ; le programme de paiement (outils/paiement/worker.js, Cloudflare) relit le paiement chez Wave, active l'abonnement et fait la facture.
    Éteint tant que l'éditeur ne l'allume pas (Abonnements › « Paiement Wave automatique », aboReglages/public.wave { on, fee }). « J'ai payé » reste pour les autres moyens.
    PLANS, YEAR, withFee(), addMonths() et startOf() sont les mêmes que dans outils/paiement/worker.js : ils changent ensemble (outils/paiement/essai.mjs le vérifie).
+   4) Contrôler les entreprises (v65, le propriétaire, 28/12/2026) : usages/{cid} = des nombres seulement (dernière ouverture, véhicules, chauffeurs, voyages des
+   30 derniers jours, date du dernier voyage), envoyés par chaque entreprise (usageSend), lus par l'éditeur seul. Jamais ses voyages, ses clients ni ses comptes.
+   Compte de démo de l'éditeur : aboReglages/demo { ids } : gratuit, marqué « Démo », compté dans aucun chiffre.
    Rien ne s'efface, aucun message ne part tout seul. */
 (function () {
   'use strict';
@@ -225,7 +228,7 @@
   }
 
   /* ---------- Un paiement (le PDG voit les siens, l'éditeur tous) ---------- */
-  var cache = {}, cos = [], cosAt = 0, all = [], allAt = 0, busyLoad = false;
+  var cache = {}, cos = [], cosAt = 0, all = [], allAt = 0, busyLoad = false, againLoad = false, demo = [], uses = {}, usesOk = false;
   function aboById(id) { return find(S.abos, id) || find(S.aboWait, id) || find(all, id) || cache[id] || null; }
   G.views.aboPay = function (ctx) {
     var id = ctx.arg, a = aboById(id), ed = S.editor;
@@ -264,22 +267,55 @@
 
   /* ---------- L'éditeur ---------- */
   function load(force) {
-    if (busyLoad || (!force && Date.now() - cosAt < 60000)) return;
+    if (busyLoad) { if (force) againLoad = true; return; }   /* changé pendant une lecture : on relit juste après */
+    if (!force && Date.now() - cosAt < 60000) return;
     busyLoad = true;
-    Promise.all([G.db.collection('companies').get(), abos().orderBy('createdAt', 'desc').limit(500).get()]).then(function (r) {
+    function soft(p) { return p.catch(function () { return null; }); }   /* règle pas encore publiée : la page marche sans */
+    Promise.all([G.db.collection('companies').get(), abos().orderBy('createdAt', 'desc').limit(500).get(), soft(regl('demo').get()), soft(G.db.collection('usages').get())]).then(function (r) {
       cos = []; r[0].forEach(function (d) { var m = d.data() || {}; m.id = d.id; cos.push(m); });
       all = []; r[1].forEach(function (d) { var m = d.data() || {}; m.id = d.id; all.push(m); });
-      cosAt = allAt = Date.now(); busyLoad = false; G.refresh();
-    }, function (e) { busyLoad = false; cosAt = Date.now(); ui.toast('Lecture impossible. Vérifiez Internet.'); if (window.console) console.warn(e); });
+      demo = r[2] && r[2].exists && Array.isArray(r[2].get('ids')) ? r[2].get('ids') : []; uses = {}; usesOk = !!r[3]; if (r[3]) r[3].forEach(function (d) { uses[d.id] = d.data() || {}; });
+      cosAt = allAt = Date.now(); busyLoad = false; if (againLoad) { againLoad = false; load(true); } G.refresh();
+    }, function (e) { busyLoad = againLoad = false; cosAt = Date.now(); ui.toast('Lecture impossible. Vérifiez Internet.'); if (window.console) console.warn(e); });
   }
   function stale() { cosAt = 0; load(true); }
   /* État d'une entreprise : [mot, fond, couleur, genre] */
   function coState(c) {
     var u = G.untilOf(c), tr = str(c.plan) === '' || str(c.plan) === 'essai', n = left(u);
+    if (isDemo(c)) return ['Démo', BLUE, '#fff', 'demo'];
     if (!isFinite(u)) return ['Gratuit', BLUE_BG, BLUE, 'abo'];
     if (u < Date.now()) return ['Fini', RED_BG, RED, 'fini'];
     if (n <= 7) return ['Encore ' + U.plural(n, 'jour', 'jours'), ORANGE_BG, ORANGE, tr ? 'essai' : 'abo'];
     return tr ? ['Essai', GREY_BG, GREY, 'essai'] : ['Abonnée', GREEN_BG, GREEN, 'abo'];
+  }
+  function isDemo(c) { return demo.indexOf(c.id) >= 0; }
+  /* « Ouvert aujourd'hui », « Pas ouvert depuis 20 jours » (en orange à partir de 14 jours) */
+  function seen(x) {
+    var n = -U.daysUntil(num(x.lastAt));
+    return n <= 0 ? "Ouvert aujourd'hui" : n === 1 ? 'Ouvert hier' : n < 14 ? 'Ouvert il y a ' + n + ' jours' : 'Pas ouvert depuis ' + n + ' jours';
+  }
+  function useLine(c) {
+    var x = uses[c.id]; if (!x) return '';
+    var old = -U.daysUntil(num(x.lastAt)) >= 14;
+    return '<span' + (old ? ' style="color:' + ORANGE + '"' : '') + '>' + esc(seen(x) + ' · ' + U.plural(num(x.vehicles), 'véhicule', 'véhicules') + ' · ' + U.plural(num(x.trips30), 'voyage', 'voyages') + ' en 30 jours') + '</span>';
+  }
+  function useCard(c) {
+    if (!usesOk) return '';
+    var x = uses[c.id], p = planBy(str(c.plan)), h = ui.listHeader('Utilisation') + '<div class="card">';
+    if (!x) return h + '<p class="muted">Pas encore de nombres : ils arrivent quand le PDG ou un gestionnaire ouvre le logiciel.</p></div>';
+    h += ui.kv('Dernière ouverture', U.when(num(x.lastAt)), -U.daysUntil(num(x.lastAt)) >= 14 ? { color: ORANGE } : null) + ui.kv('Véhicules', String(num(x.vehicles))) + ui.kv('Chauffeurs', String(num(x.drivers))) +
+      ui.kv('Voyages des 30 derniers jours', String(num(x.trips30))) + ui.kv('Dernier voyage', num(x.lastTripAt) > 0 ? U.date(num(x.lastTripAt)) : 'Aucun');
+    if (p && num(x.vehicles) > p.max) h += ui.note('⚠ ' + num(x.vehicles) + ' véhicules : trop pour la formule ' + p.name + ' (' + p.sub + ').', RED, true);
+    return h + '<p class="small muted">Seulement des nombres : vous ne voyez jamais ses voyages, ses clients ni ses comptes.</p></div>';
+  }
+  /* Compte de démo : gratuit, sans date de fin, et compté dans aucun chiffre */
+  function setDemo(c, on) {
+    function mark() { regl('demo').set({ ids: demo.filter(function (i) { return i !== c.id; }).concat(on ? [c.id] : []), updatedAt: Date.now() }, { merge: true }).then(function () { stale(); ui.toast(on ? 'Compte de démo' : 'Ce compte est de nouveau un client'); }, G.refused()); }
+    if (on) ui.confirm('Compte de démo ?', '« ' + dash(str(c.name)) + ' » reste gratuit, sans date de fin, et ne compte plus dans vos entreprises clientes.', 'Oui, compte de démo', function () {
+      if (isFinite(G.untilOf(c))) activate(abos().doc(), { kind: 'gratuit', companyId: c.id, companyName: str(c.name), ownerUid: str(c.ownerUid), byUid: S.uid, byName: S.userName, phone: str(c.phone), buyer: buyer(c), hasPhoto: false, status: 'ok', createdAt: Date.now(), amount: 0, reason: 'Compte de démo' }, mark);
+      else mark();
+    }, false, 'Fermer');
+    else ui.confirm("Ce n'est plus un compte de démo ?", 'Cette entreprise compte de nouveau avec vos clients. Elle reste gratuite : pour changer, ouvrez la ligne « Gratuit » de « Ses paiements » et touchez « Annuler ce cadeau ».', 'Oui', function () { mark(); }, false, 'Fermer');
   }
   function need() { return '<div class="card"><p class="muted">Cette page est réservée à l\'éditeur de Gestion Transport Pro.</p></div>'; }
   var filt = 0;
@@ -301,8 +337,10 @@
         '<div class="row2"><button type="button" class="btn ghost rouget" data-act="no" data-arg="' + esc(str(a.id)) + '">Pas reçu</button><button type="button" class="btn amber" data-act="ok" data-arg="' + esc(str(a.id)) + '">J\'ai reçu l\'argent</button></div></div>';
     });
     if (!cosAt) return h + '<div class="card"><p class="muted">Chargement…</p></div>';
+    var mine = find(cos, S.companyId);
+    if (mine && !isDemo(mine)) { h += ui.notice('truck', '« ' + dash(str(mine.name)) + " » : c'est votre compte de démo ?", 'Oui', 'data-act="demo"'); ctx.on('demo', function () { setDemo(mine, true); }); }
     var L = cos.map(function (c) { return { c: c, s: coState(c), u: G.untilOf(c) }; }), m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
-    var A = L.filter(function (x) { return x.s[3] === 'abo'; }), E = L.filter(function (x) { return x.s[3] === 'essai'; }), F = L.filter(function (x) { return isFinite(x.u) && x.u >= Date.now() && left(x.u) <= 7; });
+    var A = L.filter(function (x) { return x.s[3] === 'abo'; }), E = L.filter(function (x) { return x.s[3] === 'essai'; }), Z = L.filter(function (x) { return x.s[3] === 'fini'; }), M = L.filter(function (x) { return x.s[3] === 'demo'; }), F = L.filter(function (x) { return x.s[3] !== 'demo' && isFinite(x.u) && x.u >= Date.now() && left(x.u) <= 7; });
     var pays = all.filter(function (a) { return a.kind === 'paie' && a.status === 'ok'; }), got = 0; pays.forEach(function (a) { if (num(a.okAt) >= m0.getTime()) got += num(a.amount); });
     function lines(l) { return l.map(function (x) { return [str(x.c.name), isFinite(x.u) ? "jusqu'au " + U.date(x.u) : 'Gratuit', '', 'aboCo/' + x.c.id]; }); }
     ctx.on('stat', function (b) {
@@ -313,13 +351,13 @@
     h += ui.band([['Abonnées', String(A.length), '', 'a'], ['En essai gratuit', String(E.length), '', 'e'], ['Finissent cette semaine', String(F.length), F.length ? '#FCD34D' : '', 'f'], ['Reçu ce mois · FCFA', U.money(got), '', 'm']]);
     var wv = S.aboCfg.wave || {}; h += '<div class="card">' + ui.kv('Paiement Wave automatique', wv.on === true ? 'Allumé · frais ' + String(waveFee()).replace('.', ',') + ' %' : 'Éteint', { act: 'waveSet', color: wv.on === true ? GREEN : GREY }) + '</div>';
     if (tab === 1) { var P = U.newest(all, 'createdAt'); return h + (P.length ? ui.search('Chercher une entreprise, un numéro de reçu', P.length) + payBox(P, true) : ui.empty('receipt', "Aucun paiement pour l'instant.")); }
-    var V = filt === 1 ? A : filt === 2 ? E : filt === 3 ? L.filter(function (x) { return x.s[3] === 'fini'; }) : L;
+    var V = filt === 1 ? A : filt === 2 ? E : filt === 3 ? Z : filt === 4 ? M : L;
     V = V.slice().sort(function (a, b) { return num(b.c.createdAt) - num(a.c.createdAt); });
-    h += ui.search('Chercher une entreprise, un numéro, un pays', V.length) + ui.filters([['État', ui.chips(['Toutes ' + L.length, 'Abonnées ' + A.length, 'En essai ' + E.length, 'Finies ' + (L.length - A.length - E.length)], filt, 'filt')]]);
+    h += ui.search('Chercher une entreprise, un numéro, un pays', V.length) + ui.filters([['État', ui.chips(['Toutes ' + L.length, 'Abonnées ' + A.length, 'En essai ' + E.length, 'Finies ' + Z.length].concat(M.length ? ['Démo ' + M.length] : []), filt, 'filt')]]);
     return h + (V.length ? ui.box(V.map(function (x) {
       var c = x.c;
       return '<button type="button" class="item" data-go="aboCo/' + esc(c.id) + '" data-k="' + esc(U.norm(str(c.name) + ' ' + str(c.phone) + ' ' + str(c.country) + ' ' + planName(str(c.plan)))) + '">' + ui.badge('truck', BLUE, ui.tint(BLUE, 0.86), 36) + '<span class="grow"><b data-notr>' + esc(dash(str(c.name))) + '</b><span>' +
-        esc(planName(str(c.plan)) + (isFinite(x.u) ? " · jusqu'au " + U.date(x.u) : '')) + '</span><span data-notr>' + esc([str(c.phone), str(c.country)].filter(Boolean).join(' · ')) + '</span></span>' + pill(x.s) + IC('chevron', 18, 'chev') + '</button>';
+        esc(planName(str(c.plan)) + (isFinite(x.u) ? " · jusqu'au " + U.date(x.u) : '')) + '</span><span data-notr>' + esc([str(c.phone), str(c.country)].filter(Boolean).join(' · ')) + '</span>' + useLine(c) + '</span>' + pill(x.s) + IC('chevron', 18, 'chev') + '</button>';
     }), ui.th('Entreprise', 'Formule et contact', { badge: 36, pill: 'État' })) : ui.empty('truck', 'Aucune entreprise ici.'));
   };
   function editNums() {
@@ -439,7 +477,10 @@
     var h = '<div class="card"><div class="abo-t">' + pill(s) + '<b>' + esc(planName(str(c.plan))) + '</b></div>' + ui.kv('Fin', isFinite(u) ? U.date(u) : 'Sans fin') + '<div class="kv"><span>Téléphone</span><b data-notr>' + esc(dash(str(c.phone))) + '</b></div><div class="kv"><span>E-mail</span><b data-notr>' + esc(dash(str(c.email))) + '</b></div>' +
       ui.kv('Pays', dash(str(c.country))) + ui.kv('Inscrite le', U.date(num(c.createdAt))) + '</div>' +
       '<div class="row2"><button type="button" class="btn amber" data-act="note">Paiement reçu</button><button type="button" class="btn ghost" data-act="gift">Offrir des jours</button></div>' +
-      (tel === '' ? '' : '<button type="button" class="btn ghost vertt full sous" data-act="wa">Écrire sur WhatsApp</button>') + (isFinite(u) ? ui.link('Rendre gratuit, sans date de fin', 'free') : '');
+      (tel === '' ? '' : '<button type="button" class="btn ghost vertt full sous" data-act="wa">Écrire sur WhatsApp</button>') + (isFinite(u) ? ui.link('Rendre gratuit, sans date de fin', 'free') : '') +
+      ui.link(isDemo(c) ? "Ce n'est plus un compte de démo" : 'Marquer comme compte de démo', 'demo');
+    ctx.on('demo', function () { setDemo(c, !isDemo(c)); });
+    h += useCard(c);
     return h + (L.length ? ui.listHeader('Ses paiements') + payBox(U.newest(L, 'createdAt')) : '');
   };
 
@@ -480,4 +521,19 @@
       var r = { blob: p.save(), name: 'Facture-' + str(a.no) + '.pdf', lang: 'fr' }; Pdf.MARK = mark; return r;
     }).catch(function (e) { Pdf.MARK = mark; throw e; });
   };
+
+  /* ---------- Utilisation (v65) : des nombres seulement, pour l'éditeur ----------
+     Une fois toutes les 12 heures au plus et par appareil, quand les listes sont vraiment arrivées du serveur. Refusé (règle pas publiée) : réessayé une heure après. */
+  function usageSend() {
+    if (!S.uid || !S.companyId || !(G.is.owner() || S.role === 'gestionnaire' || S.role === 'lecteur') || !S.fleetKnown || !S.tripsKnown) return;
+    var k = 'usage_' + S.companyId, now = Date.now(), n = 0, last = 0, H12 = DAY / 2;
+    if (now - G.prefs.num(k, 0) < H12) return;
+    S.trips.forEach(function (t) { var d = num(t.departAt) || num(t.createdAt); if (d > now) return; if (d > last) last = d; if (d >= now - 30 * DAY) n++; });
+    G.prefs.set(k, now);
+    G.db.collection('usages').doc(S.companyId).set({ lastAt: now, vehicles: S.trucks.length, drivers: S.drivers.length, trips30: n, lastTripAt: last, updatedAt: now })
+      .catch(function () { G.prefs.set(k, now - H12 + DAY / 24); });
+  }
+  G.usageSend = usageSend;
+  G.on('session', function () { setTimeout(usageSend, 20000); });
+  setInterval(usageSend, 10 * 60000);
 })();

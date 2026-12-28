@@ -161,6 +161,10 @@
     ab('w2', { companyId: 'c6', companyName: 'Ndar Fret', ownerUid: 'pc6', byUid: 'pc6', plan: 'convoi', months: 12, vehicles: 22, amount: 15000, ref: 'X1', createdAt: now - 5 * H });
     ab('o1', { companyId: 'c3', companyName: 'Baol Bus', ownerUid: 'pc3', plan: 'route', amount: 35000, status: 'ok', no: 'ABO-2026-0005', from: now - 26 * D, until: now + 4 * D, okAt: now - 2 * D, createdAt: now - 2 * D, mode: 'Orange Money', prev: { plan: 'essai', paidUntil: 0, trialEnds: 0 } });
     F['aboPhotos'].w1 = { img: 'AAAA', ownerUid: 'pc2' };
+    /* Utilisation et compte de démo (v65) : c6 n'a encore rien envoyé, c5 n'ouvre plus, c2 a trop de véhicules pour rien, c3 aussi */
+    var us = function (id, j, v, d, n, l) { F['usages'][id] = { lastAt: now - j * D, vehicles: v, drivers: d, trips30: n, lastTripAt: l < 0 ? 0 : now - l * D, updatedAt: now - j * D }; };
+    F['usages'] = {}; us('c2', 0, 4, 3, 12, 1); us('c3', 1, 19, 16, 88, 1); us('c4', 5, 31, 28, 140, 5); us('c5', 23, 2, 2, 0, 40);
+    if (window.FAUX_DEMO) F['aboReglages'].demo = { ids: ['c1'] };
   }
   window.FAUX = F;
 })();

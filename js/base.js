@@ -234,7 +234,7 @@
     stopListeners();
     ['trucks', 'drivers', 'stations', 'trips', 'expenses', 'invites', 'clients', 'payments', 'members', 'staff', 'payroll', 'deposits', 'bons', 'resets', 'accounts', 'cashMoves', 'cCash',
       'dTrucks', 'dDrivers', 'dStations', 'cTrips', 'cExpenses', 'dClients', 'cPayments', 'cPayroll', 'cDeposits'].forEach(function (k) { S[k].length = 0; });
-    S.accReady = false; S.cashReady = false; S.tripsKnown = false; S.pendingIds = {}; S.company = {}; S.companyName = ''; S.myMember = {}; S.uid = null; S.companyId = null; S.role = ''; S.userName = ''; S.myDriverId = ''; S.email = ''; S.ready = false;
+    S.accReady = false; S.cashReady = false; S.tripsKnown = false; S.fleetKnown = false; S.pendingIds = {}; S.company = {}; S.companyName = ''; S.myMember = {}; S.uid = null; S.companyId = null; S.role = ''; S.userName = ''; S.myDriverId = ''; S.email = ''; S.ready = false;
   }
 
   function loadProfile(userId) {
@@ -277,7 +277,7 @@
   }
 
   /* les voyages sont-ils arrivés ? Rien dans l'appareil et pas encore de réponse du serveur : on ne sait pas (v64) */
-  function known(target, n, fromCache) { if (target === S.trips && (n > 0 || !fromCache)) S.tripsKnown = true; }
+  function known(target, n, fromCache) { if (target === S.trips && (n > 0 || !fromCache)) S.tripsKnown = true; if (target === S.trucks && !fromCache) S.fleetKnown = true; }
   function listen(q, target, cancelled, isExpenses) {
     regs.push(q.onSnapshot({ includeMetadataChanges: true }, function (qs) {
       var keep = [], gone = [], pend = 0;
@@ -328,6 +328,7 @@
     /* 1) Tout ce que l'appareil connaît déjà : gratuit, sans réseau. */
     full.get({ source: 'cache' }).then(function (qs) {
       qs.forEach(function (d) { if (!store[d.id]) put(docMap(d)); });
+      if (target === S.trips) S.tripsKnown = true;
       rebuild();
     }, function () { });
     /* 2) Seulement les changements depuis la dernière fois. */

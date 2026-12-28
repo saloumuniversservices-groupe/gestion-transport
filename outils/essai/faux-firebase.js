@@ -20,7 +20,7 @@
   function wrote() { clearTimeout(again); again = setTimeout(function () { LIVE.slice().forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); }, 15); }
   function snapDoc(path, id) { var c = DB[path] || {}, d = c[id]; return { id: id, exists: !!d, data: function () { return d ? JSON.parse(JSON.stringify(d)) : undefined; }, get: function (k) { return d ? d[k] : undefined; }, metadata: { hasPendingWrites: false, fromCache: false } }; }
   /* L'abonnement : la base refuse tant que FAUX_ABO n'est pas mis ; « compteur » et les listes de l'éditeur : seulement avec FAUX_EDITEUR (comme les vraies règles) */
-  function non(path, id) { return path === 'aboReglages' && (!window.FAUX_ABO || (id === 'compteur' && !window.FAUX_EDITEUR)); }
+  function non(path, id) { return path === 'aboReglages' && (!window.FAUX_ABO || (id !== 'public' && !window.FAUX_EDITEUR)); }
   function Query(path, filters) { this.path = path; this.filters = filters || []; }
   Query.prototype.where = function (f, op, v) { return new Query(this.path, this.filters.concat([[f, op, v]])); };
   Query.prototype.orderBy = function () { return this; };
@@ -33,7 +33,8 @@
     }, this);
     return { docs: docs, size: docs.length, empty: !docs.length, forEach: function (f) { docs.forEach(f); }, metadata: { fromCache: false, hasPendingWrites: false }, docChanges: function () { return []; } };
   };
-  Query.prototype.get = function () { return Promise.resolve(this._run()); };
+  /* usages : lus par l'éditeur seul (v65) ; FAUX_SANS_USAGES : la règle n'est pas encore publiée */
+  Query.prototype.get = function () { return this.path === 'usages' && (!window.FAUX_EDITEUR || window.FAUX_SANS_USAGES) ? Promise.reject({ code: 'permission-denied', message: 'refusé' }) : Promise.resolve(this._run()); };
   /* FAUX_LENT = ['trips'] : rien dans l'appareil et le serveur n'a pas encore répondu */
   /* FAUX_REFUS = ['accounts'] : la base refuse de lire ces listes (règles pas publiées) */
   Query.prototype.onSnapshot = function (a, b, c) { var next = typeof a === 'function' ? a : b, no = typeof a === 'function' ? b : c, self = this; if ((window.FAUX_REFUS || []).some(function (x) { return new RegExp('/' + x + '$').test(self.path || self._path || ''); })) { setTimeout(function () { if (no) no({ code: 'permission-denied' }); }, 20); return function () { }; } var lent = (window.FAUX_LENT || []).some(function (x) { return new RegExp('/' + x + '$').test(self.path || ''); }); var f = function () { if (lent) { var v = new Query('rien')._run(); v.metadata = { fromCache: true, hasPendingWrites: false }; next(v); return; } next(self._run()); }; setTimeout(f, 20); LIVE.push(f); return function () { var i = LIVE.indexOf(f); if (i >= 0) LIVE.splice(i, 1); }; };

@@ -480,6 +480,17 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'edi-gratuit', writes: 1, init: U1 + EDI, hash: '#/aboCo/c6', steps: [{ click: '[data-act=free]' }, { click: '.sheet [data-ok]', wait: 700 }], dit: ['Sans fin'] },
     { ...TEL, name: 'edi-annuler', writes: 1, init: U1 + EDI, hash: '#/aboPay/o1', steps: [{ click: '[data-act=cancel]' }, { fill: ['[name=why]', 'Erreur de client'] }, { click: '.sheet [type=submit]', wait: 700 }], dit: ['Annulé'] },
     { ...TEL, name: 'edi-numeros', full: 0, writes: 1, init: U1 + EDI, hash: '#/abos', steps: [{ click: '[data-act=nums]' }, { fill: ['[name=vir]', 'CBAO 0000'] }, { click: '.sheet [type=submit]', wait: 500 }] },
+    /* Contrôler les entreprises (v65) : utilisation en nombres, compte de démo */
+    { ...TEL, name: 'edi-usage-liste', init: U1 + EDI + 'window.FAUX_DEMO=1;', hash: '#/abos', dit: ["Ouvert aujourd'hui · 4 véhicules · 12 voyages en 30 jours", 'Pas ouvert depuis 23 jours', 'Démo 1', 'Abonnées 2', 'En essai 1', 'Finies 2'], pasdit: ['compte de démo ?'] },
+    { name: 'edi-usage-liste-ordi', w: 1366, h: 768, init: U1 + EDI, full: 1, hash: '#/abos', dit: ["c'est votre compte de démo ?"] },
+    { ...TEL, name: 'edi-usage-page', init: U1 + EDI, hash: '#/aboCo/c3', dit: ['UTILISATION', 'Chauffeurs', '88', 'trop pour la formule Route', 'Seulement des nombres'] },
+    { ...TEL, name: 'edi-usage-rien', init: U1 + EDI, hash: '#/aboCo/c6', dit: ['Pas encore de nombres'] },
+    { ...TEL, name: 'edi-usage-pas-publie', init: U1 + EDI + 'window.FAUX_SANS_USAGES=1;', hash: '#/aboCo/c3', dit: ['Baol Bus', 'Offrir des jours'], pasdit: ['Dernière ouverture'] },
+    { ...TEL, name: 'edi-demo-marquer', full: 0, writes: 1, init: U1 + EDI, hash: '#/abos', steps: [{ click: '[data-act=demo]' }, { click: '.sheet [data-ok]', wait: 900 }], dit: ['Démo 1'], pasdit: ['compte de démo ?'], ecrit: ['aboReglages/demo', '"ids":["c1"]'], pasecrit: ['"plan":"offert"'] },
+    { ...TEL, name: 'edi-demo-essai', writes: 1, init: U1 + EDI, hash: '#/aboCo/c6', steps: [{ click: '[data-act=demo]' }, { click: '.sheet [data-ok]', wait: 1200 }], dit: ['Démo', 'Sans fin', "Ce n'est plus un compte de démo"], ecrit: ['"plan":"offert"', '"ids":["c6"]', 'Compte de démo'] },
+    { ...TEL, name: 'edi-demo-retirer', writes: 1, init: U1 + EDI + 'window.FAUX_DEMO=1;', hash: '#/aboCo/c1', steps: [{ click: '[data-act=demo]' }, { click: '.sheet [data-ok]', wait: 900 }], dit: ['Marquer comme compte de démo'], ecrit: ['"ids":[]'] },
+    { ...TEL, name: 'usage-envoi', full: 0, writes: 1, init: U1, steps: [{ eval: 'window.GTP.usageSend();window.GTP.usageSend()', wait: 300 }, { eval: "if (window.FAUX_WRITES.filter(function (w) { return w[1] === 'usages/c1'; }).length !== 1) throw new Error('envoyé ' + window.FAUX_WRITES.length + ' fois')" }], ecrit: ['usages/c1', '"vehicles":3'] },
+    { ...TEL, name: 'usage-chauffeur', full: 0, writes: 1, init: 'window.FAUX_ROLE="chauffeur";' + U1, steps: [{ eval: 'window.GTP.usageSend()', wait: 300 }], pasecrit: ['usages/'] },
     { ...TEL, name: 'inscription-30j', init: '', dit: ['Essayer gratuitement 30 jours'] },
     /* La barre du haut comme Gestion SU (v50) : recherche avec résultats dessous, menu qui se plie, plein écran */
     ...[1000, 1100, 1200, 1280, 1366, 1536, 1920].map(w => ({ name: 'barre-' + w, w, h: 760, init: U1, pasdit: ['Rechercher : voyage, client'] })),
