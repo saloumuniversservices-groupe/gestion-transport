@@ -21,7 +21,7 @@
       '<a class="btn amber full" href="' + window.GTP_U.esc(G.appPage()) + '">Télécharger l\'application</a>';
     if (/Windows NT/.test(ua)) return p("Le logiciel aura son icône sur votre ordinateur et s'ouvrira dans sa propre fenêtre, sans Chrome.") +
       '<a class="btn amber full" href="' + G.winFile + '" download>Télécharger pour Windows</a>' +
-      steps(['Ouvrez le fichier téléchargé.', 'Si Windows affiche « Windows a protégé votre ordinateur », touchez « Informations complémentaires », puis « Exécuter quand même ».', "Touchez « Terminer » : le logiciel s'ouvre, et son icône reste sur le bureau."]) +
+      steps(["Ouvrez le fichier téléchargé. Si le navigateur hésite, touchez « Conserver ».", 'Si Windows affiche « Windows a protégé votre ordinateur », touchez « Informations complémentaires », puis « Exécuter quand même ».', "À la fin, touchez « Fermer » : le logiciel s'ouvre, et son icône reste sur le bureau."]) +
       (ask ? '<button type="button" class="link" data-inst>Ou l\'installer avec ce navigateur</button>' : '');
     if (ask) return p('Le logiciel aura son icône sur votre ordinateur et s\'ouvrira dans sa propre fenêtre.') + '<button type="button" class="btn full" data-inst>Installer le logiciel</button>';
     if (/Edg\//.test(ua)) return p('Avec Microsoft Edge :') + steps(['Touchez les trois points, en haut à droite.', 'Touchez « Applications », puis « Installer ce site en tant qu\'application ».', 'Touchez « Installer ».']);

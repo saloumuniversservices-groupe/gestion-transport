@@ -24,13 +24,11 @@ Write-Host "GARDE" (Get-ItemProperty "HKCU:\Software\$nom" | Out-String)
 Remove-Item "$env:TEMP\gtp-essai.log" -ErrorAction SilentlyContinue
 $srv = Start-Process node -ArgumentList 'essai-win/serveur.js' -PassThru -NoNewWindow; Start-Sleep 2
 $p = Start-Process "$dir\$nom.exe" -ArgumentList '--essai=http://localhost:8123/' -PassThru; Start-Sleep 12; Vue 'accueil'
-node essai-win/pas.js; Vue 'facture'
-Write-Host "PRESSE-PAPIERS" ([System.Windows.Forms.Clipboard]::GetFileDropList())
-node essai-win/pas.js imprimer; Start-Sleep 5; Vue 'impression'
-[System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2
-node essai-win/pas.js telecharger; Start-Sleep 3; Vue 'telechargement'
-node essai-win/pas.js plein; Start-Sleep 3; Vue 'plein-ecran'
-node essai-win/pas.js normal; Start-Sleep 2
+node essai-win/pas2.js plein; Start-Sleep 1; Vue 'plein-ecran'
+node essai-win/pas2.js normal; Start-Sleep 1; Vue 'normal'
+node essai-win/pas2.js facture; Vue 'telechargement'
+node essai-win/pas2.js appel
+$d = 'C:\Program Files\Windows Defender\MpCmdRun.exe'; if (Test-Path $d) { & $d -Scan -ScanType 3 -File "$PWD\essai-win\gestion-transport-pro-windows.exe" -DisableRemediation | % { Write-Host "DEFENDER" $_ }; & $d -Scan -ScanType 3 -File $dir -DisableRemediation | % { Write-Host "DEFENDER2" $_ } }
 # 4. Sans Internet : le logiciel gardé s'ouvre quand même, puis la page « Pas de connexion » la toute première fois
 $q = Get-Process $nom; $q.CloseMainWindow() | Out-Null; Start-Sleep 4; Stop-Process -Id $srv.Id -Force; Start-Sleep 1
 $p = Start-Process "$dir\$nom.exe" -ArgumentList '--essai=http://localhost:8199/' -PassThru; Start-Sleep 9; Vue 'sans-internet'
