@@ -1,0 +1,11 @@
+name: Essai du paquet Microsoft Store
+on: { push: { branches: ['essai-store'] } }
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: powershell -ExecutionPolicy Bypass -File essai-win/store.ps1
+        shell: cmd
