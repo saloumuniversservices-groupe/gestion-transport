@@ -42,11 +42,14 @@ final class Essai: XCTestCase {
         let par = safari.buttons.matching(NSPredicate(format: "label ==[c] 'Partager' OR label ==[c] 'Partager…' OR identifier == 'ShareButton'")).firstMatch
         if par.waitForExistence(timeout: 4) { par.tap(); print("TOUCHE Partager"); sleep(3) } else { print("PAS TROUVE Partager") }
         vue(p + "03-partager"); arbre(safari, p + "partager")
+        sleep(3)
         let ac = NSPredicate(format: "label ==[c] 'Sur l’écran d’accueil' OR label ==[c] \"Sur l'écran d'accueil\"")
-        for i in 0..<5 { let e = safari.descendants(matching: .any).matching(ac).firstMatch
-            if e.exists && e.isHittable { e.tap(); print("TOUCHE Sur l'écran d'accueil (\(i))"); break }
-            let v = safari.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'En voir plus' OR label ==[c] 'Afficher plus'")).firstMatch
-            if v.exists && v.isHittable { v.tap(); print("TOUCHE \(v.label)") } else { safari.swipeUp(); print("DIT glisse vers le haut") } ; sleep(3); vue(p + "04-\(i)"); arbre(safari, p + "partager-\(i)") }
+        /* on fait glisser la fenêtre de partage vers le haut (ou « En voir plus »), et on attend qu'elle ne bouge plus */
+        for i in 0..<4 {
+            safari.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 0.05, thenDragTo: safari.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))); sleep(4); vue(p + "04-\(i)")
+            let q = safari.staticTexts.matching(ac); print("DIT « Sur l'écran d'accueil » : \(q.count)")
+            if q.count > 0 { let f = q.element(boundBy: 0).frame, e = safari.frame; print("DIT place \(f)"); if f.midY > 60 && f.midY < e.height - 30 { safari.coordinate(withNormalizedOffset: CGVector(dx: f.midX / e.width, dy: f.midY / e.height)).tap(); print("TOUCHE Sur l'écran d'accueil"); break } }
+        }
         sleep(2); vue(p + "05-ajouter"); arbre(safari, p + "ajouter")
         let aj = safari.buttons.matching(NSPredicate(format: "label ==[c] 'Ajouter'")).firstMatch
         if aj.waitForExistence(timeout: 4) { aj.tap(); print("TOUCHE Ajouter") } else { print("PAS TROUVE Ajouter"); let bj = bord.buttons.matching(NSPredicate(format: "label ==[c] 'Ajouter'")).firstMatch; if bj.exists { bj.tap(); print("TOUCHE Ajouter (bureau)") } }
