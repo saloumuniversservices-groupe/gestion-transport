@@ -1,6 +1,6 @@
 /* Gestion Transport Pro — Flotte : « Suivi en direct » (carte de tous les véhicules en route) et « À surveiller ».
-   Repris de renderLive() et renderAlerts() de MainActivity.java. Les positions viennent de l'application Android du chauffeur :
-   elle seule suit le trajet du départ au retour, même écran éteint. */
+   Repris de renderLive() et renderAlerts() de MainActivity.java. Les positions viennent du téléphone du chauffeur :
+   l'application Android suit le trajet même écran éteint ; sur iPhone, le logiciel suit tant qu'il reste ouvert à l'écran (js/chauffeur.js, v62). */
 (function () {
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, C = G.calc, ui = G.ui;

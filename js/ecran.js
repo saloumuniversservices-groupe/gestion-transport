@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '61';
+  var APP_V = G.APP_V = '62';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -398,16 +398,17 @@
     });
   }
   G.encodePhoto = encodePhoto;
-  /* Branche les deux touches photo d'une fenêtre ; la photo choisie est dans sh.photo (JPEG en base64). */
-  ui.photoWire = function (sh) {
-    sh.photo = null;
-    var lbl = sh.body.querySelector('[data-photo-label]'), prev = sh.body.querySelector('[data-photo-prev]');
-    Array.prototype.forEach.call(sh.body.querySelectorAll('[data-photo-in]'), function (inp) {
+  /* Branche les deux touches photo d'une fenêtre ; la photo choisie est dans sh.photo (JPEG en base64).
+     Deux photos dans la même fenêtre (reçu et pompe) : root = la zone de la photo, name = où la garder (sh[name]). */
+  ui.photoWire = function (sh, root, name) {
+    root = root || sh.body; name = name || 'photo'; sh[name] = null;
+    var lbl = root.querySelector('[data-photo-label]'), prev = root.querySelector('[data-photo-prev]');
+    Array.prototype.forEach.call(root.querySelectorAll('[data-photo-in]'), function (inp) {
       inp.onchange = function () {
         var f = inp.files && inp.files[0]; if (!f) return;
         if (lbl) lbl.textContent = I.t('Préparation de la photo…');
         encodePhoto(f, 1280, 380000).then(function (b64) {
-          sh.photo = b64;
+          sh[name] = b64;
           if (lbl) { lbl.textContent = I.t('Photo prête (' + Math.floor(b64.length * 3 / 4 / 1024) + " Ko). Elle sera envoyée à l'enregistrement."); lbl.style.color = '#047857'; }
           if (prev) { prev.src = 'data:image/jpeg;base64,' + b64; prev.hidden = false; }
         }, function () { if (lbl) lbl.textContent = I.t('Image illisible'); });
@@ -464,7 +465,7 @@
     app.innerHTML = '<div class="auth-busy"><div class="spin"></div><div>' + esc(text || 'Chargement…') + '</div></div>';
   }
   function showLogin() {
-    shellOn = false; closeSheets(); document.body.classList.remove('menu-on');
+    shellOn = false; closeSheets(); document.body.classList.remove('menu-on', 'chauf');
     var proofs = [['map', 'Chaque camion suivi en direct'], ['fuel', 'Carburant payé par bon, zéro fraude'], ['receipt', 'Factures PDF en 1 minute']];
     var c = P.byFrenchName(G.loginCountry()) || P.get('SN');
     app.innerHTML = '<div class="auth"><div class="auth-in">' +
@@ -483,8 +484,8 @@
       '<div class="small" style="color:#C7D2FE;text-align:center;padding:8px 0 0">Sans carte bancaire · ' + P.AF.length + ' pays · ' + I.CODES.length + ' langues</div>' +
       '<button type="button" class="link blanc" data-act="join">J\'ai un code d\'accès</button>' +
       (G.install && G.install.can() ? '<button type="button" class="link blanc" data-act="install">Installer le logiciel</button>' : '') +
-      '<div class="small" style="color:#C7D2FE;text-align:center;padding:10px 0 0">Les chauffeurs utilisent l\'application Android Gestion Transport Pro.</div>' +
-      '<a class="link blanc" target="_blank" rel="noopener" href="' + esc(G.appPage()) + '">Télécharger l\'application</a>' +
+      (G.install && G.install.ios ? '' : '<div class="small" style="color:#C7D2FE;text-align:center;padding:10px 0 0">Chauffeur avec un téléphone Android : prenez l\'application, elle suit le trajet même écran éteint.</div>' +
+        '<a class="link blanc" target="_blank" rel="noopener" href="' + esc(G.appPage()) + '">Télécharger l\'application</a>') +
       '<div class="small" style="color:#C7D2FE;text-align:center;padding:6px 0 0">Version ' + esc(APP_V) + '</div>' +
       '</div></div>';
     acts = {
@@ -495,7 +496,7 @@
       forgot: function () {
         var raw = document.getElementById('lId').value.trim();
         if (!raw) { ui.toast("Écrivez d'abord votre e-mail."); return; }
-        if (raw.indexOf('@') < 0) { ui.alert('Code secret oublié', "Les chauffeurs demandent un nouveau code depuis l'application Android, écran de connexion, « Mot de passe oublié ? »."); return; }
+        if (raw.indexOf('@') < 0) { driverForgot(raw); return; }
         G.resetPassword(raw).then(function () { ui.alert('E-mail envoyé', 'Un lien pour changer le mot de passe a été envoyé à ' + raw + '.'); },
           function (err) { ui.alert('Erreur', G.authError(err)); });
       }
@@ -508,6 +509,25 @@
       showBusy('Connexion…');
       G.signIn(raw, pw, keep).then(null, function (err) { showLogin(); document.getElementById('lId').value = raw; ui.alert('Connexion impossible', G.authError(err)); });
     };
+  }
+  /* Chauffeur : « Code secret oublié ? » (driverForgot de l'application) : la demande arrive chez le PDG et les gestionnaires */
+  function driverForgot(raw) {
+    var k = G.phoneKey(raw);
+    if (k.length < 9) { ui.toast("Écrivez d'abord votre numéro de téléphone."); return; }
+    function back(f) { showLogin(); document.getElementById('lId').value = raw; f(); }
+    showBusy('Vérification…');
+    G.resetGet(k).then(function (d) {
+      var st = str(d.status), DAY = 86400000;
+      back(function () {
+        if (st === 'retire') { ui.alert('Accès retiré', 'Votre accès a été retiré. Contactez votre PDG.'); return; }
+        if (st === 'envoye' && Date.now() - num(d.decidedAt) < DAY) { ui.alert('Code envoyé', "Votre PDG vous a envoyé un code par WhatsApp. Touchez « J'ai un code d'accès » et écrivez-le, puis choisissez un nouveau code secret."); return; }
+        if (st === 'demande' && Date.now() - num(d.createdAt) < DAY) { ui.alert('Demande déjà envoyée', 'Votre PDG ou votre gestionnaire va vous envoyer un nouveau code par WhatsApp.'); return; }
+        ui.confirm('Code secret oublié ?', 'Une demande sera envoyée à votre PDG et à vos gestionnaires. Ils vous enverront un nouveau code par WhatsApp.', 'OK', function () {
+          G.resetAsk(k).then(function () { ui.alert('Demande envoyée', "Votre PDG va vous envoyer un code. Si votre numéro n'est pas enregistré dans l'entreprise, contactez-le directement."); },
+            function (err) { ui.alert('Demande impossible', err && err.message || ''); });
+        });
+      });
+    }, function (err) { back(function () { ui.alert('Erreur', 'Vérifiez la connexion Internet.\n\n' + (err && err.message || '')); }); });
   }
   function authPage(inner) {
     shellOn = false; closeSheets(); document.body.classList.remove('menu-on');
@@ -556,6 +576,7 @@
     authPage('<form class="card" id="fJoin"><h2>Code d\'accès</h2><div class="small muted" style="padding:0 0 10px">Écrivez le code reçu de votre PDG (8 caractères).</div>' +
       inp('jCode', 'text', 'Ex. K7PM-3XQA', { cap: 'characters', value: code0 }) +
       '<button type="button" class="btn amber full" data-act="paste">Coller le code</button><button type="submit" class="btn full sous">Vérifier le code</button></form>' +
+      (G.install && G.install.ios && G.install.can() ? '<div class="card"><b>Sur iPhone</b><p class="small muted">Mettez d\'abord le logiciel sur votre écran d\'accueil, puis entrez le code en ouvrant son icône : vous resterez connecté.</p><button type="button" class="btn ghost full" data-act="install">Installer le logiciel</button></div>' : '') +
       '<button type="button" class="btn sombre full" data-act="login">Retour</button>');
     var box = document.getElementById('jCode');
     /* On peut coller tout le message WhatsApp : seul le code est gardé. */
@@ -573,23 +594,30 @@
       showBusy('Vérification du code…');
       G.inviteGet(c).then(function (inv) {
         if (!inv) { showJoin(G.fmtCode(c)); ui.alert('Code invalide', "Ce code n'existe pas, a déjà servi ou a expiré. Demandez un nouveau code à votre PDG."); return; }
-        if (str(inv.role) === 'chauffeur') { showLogin(); ui.confirm('Code de chauffeur', "Ce code est celui d'un chauffeur : il s'utilise dans l'application Android Gestion Transport Pro, avec « J'ai un code d'accès ».", "Télécharger l'application", function () { location.href = G.appPage(); }, false, 'Fermer'); return; }
         showJoinAccount(c, inv, {});
       }, function (err) { showJoin(G.fmtCode(c)); ui.alert('Erreur', 'Vérifiez la connexion Internet.\n\n' + (err && err.message || '')); });
     };
   }
   function showJoinAccount(code, inv, keep) {
-    authPage('<form class="card" id="fAcc" autocomplete="on"><h2 data-notr>' + esc(str(inv.companyName)) + '</h2><div class="small fort" style="color:#047857;padding:0 0 10px">' + esc('Accès ' + G.roleLabel(str(inv.role))) + '</div>' +
+    var drv = str(inv.role) === 'chauffeur';
+    if (drv) authPage('<form class="card" id="fAcc" autocomplete="on"><h2 data-notr>' + esc(str(inv.companyName)) + '</h2><div class="small fort" style="color:#047857;padding:0 0 10px">' + esc('Accès chauffeur pour ') + '<span data-notr>' + esc(str(inv.driverName)) + '</span></div>' +
+      (/Android/.test(navigator.userAgent) ? '<p class="small muted">Votre téléphone est un Android : prenez plutôt l\'application, elle suit le trajet même écran éteint. Ce code y marche aussi. <a href="' + esc(G.appPage()) + '">Télécharger l\'application</a></p>' : '') +
+      '<div class="field"><span>Nom</span></div>' + inp('aName', 'text', 'Votre nom complet', { cap: 'words', value: keep.name != null ? keep.name : str(inv.driverName), auto: 'name' }) +
+      '<div class="field"><span>Téléphone (servira pour se connecter)</span></div>' + inp('aMail', 'tel', 'Votre numéro de téléphone', { value: keep.email != null ? keep.email : str(inv.driverPhone), auto: 'username' }) +
+      '<div class="field"><span>Code secret</span></div>' + inp('aPw', 'password', 'Choisissez un code secret (6 chiffres)', { auto: 'new-password' }) +
+      '<button type="submit" class="btn full">Créer mon accès</button><p class="small muted">Pour vous connecter plus tard : votre numéro de téléphone et ce code secret.</p></form><button type="button" class="btn sombre full" data-act="login">Retour</button>');
+    else authPage('<form class="card" id="fAcc" autocomplete="on"><h2 data-notr>' + esc(str(inv.companyName)) + '</h2><div class="small fort" style="color:#047857;padding:0 0 10px">' + esc('Accès ' + G.roleLabel(str(inv.role))) + '</div>' +
       '<div class="field"><span>Nom</span></div>' + inp('aName', 'text', 'Votre nom complet', { cap: 'words', value: keep.name, auto: 'name' }) +
       '<div class="field"><span>E-mail</span></div>' + inp('aMail', 'email', 'Votre adresse e-mail', { value: keep.email, auto: 'username' }) +
       '<div class="field"><span>Mot de passe</span></div>' + inp('aPw', 'password', 'Mot de passe (8 caractères minimum)', { auto: 'new-password' }) +
       '<button type="submit" class="btn full">Créer mon accès</button></form><button type="button" class="btn sombre full" data-act="login">Retour</button>');
     acts = { lang: chooseLanguage, login: showLogin };
+    if (drv) document.getElementById('aPw').setAttribute('inputmode', 'numeric');
     document.getElementById('fAcc').onsubmit = function (e) {
       e.preventDefault();
       var n = val('aName').trim(), email = val('aMail').trim(), pw = val('aPw');
-      if (n === '' || email.indexOf('@') < 0) { ui.toast('Remplissez tous les champs.'); return; }
-      if (pw.length < 8) { ui.toast('Le mot de passe doit avoir 8 caractères.'); return; }
+      if (n === '' || (drv ? G.phoneKey(email).length < 9 : email.indexOf('@') < 0)) { ui.toast('Remplissez tous les champs.'); return; }
+      if (pw.length < (drv ? 6 : 8)) { ui.toast(drv ? 'Le code secret doit avoir 6 chiffres.' : 'Le mot de passe doit avoir 8 caractères.'); return; }
       showBusy("Création de l'accès…");
       G.joinWithCode(code, inv, n, email, pw).then(null, function (err) {
         if (err && err.refused) { showLogin(); ui.alert('Accès refusé', "Le code n'est plus valable. Demandez un nouveau code.\n\n" + err.message); return; }
@@ -614,21 +642,13 @@
     sh.el.setAttribute('data-notr', '');
   }
   G.chooseLanguage = chooseLanguage;
-  /* la page du site où un chauffeur télécharge l'application Android (v58) */
+  /* la page du site : l'application Android, le programme Windows et les étapes sur iPhone (v58) */
   G.appPage = function () { return 'https://saloumuniversservices-groupe.com/transport' + (I.lang && I.lang !== 'fr' ? '?l=' + I.lang : ''); };
   /* Le programme Windows (outils/windows), sur le site : toujours la même adresse, le fichier est remplacé à chaque version. */
   G.winFile = 'https://saloumuniversservices-groupe.com/app/gestion-transport-pro-windows.exe';
-  function showDriver() {
-    shellOn = false; closeSheets();
-    app.innerHTML = '<div class="auth"><div class="auth-in"><div class="auth-top"><img src="img/icon-192.png" alt=""><b>Gestion Transport Pro</b></div>' +
-      '<div class="card"><h2>Espace chauffeur</h2><p>Bonjour ' + esc(S.userName) + '. Vos missions, vos dépenses et vos bons de carburant sont dans l\'application Android Gestion Transport Pro : elle seule peut suivre le trajet du départ au retour.</p>' +
-      '<p class="muted small">Ce logiciel est réservé au PDG, aux gestionnaires et aux observateurs.</p><a class="btn amber full" href="' + esc(G.appPage()) + '">Télécharger l\'application</a><button type="button" class="btn full" data-act="out">Se déconnecter</button></div></div></div>';
-    acts = { out: function () { G.logout(); } };
-  }
-
   /* ---------- Charpente ---------- */
   function buildShell() {
-    shellOn = true;
+    shellOn = true; document.body.classList.toggle('chauf', G.is.driver());   /* le chauffeur (js/chauffeur.js) : ses pages, sans menu */
     app.innerHTML = '<div id="voile"></div><aside id="menu" aria-label="Menu"></aside><div id="main"><header id="top"></header><div id="sync" hidden></div><main id="content"></main></div>';
     document.getElementById('voile').onclick = closeMenu;
   }
@@ -698,7 +718,7 @@
   function headSize() { var t = document.querySelector('#menu .m-top'); if (t) document.body.style.setProperty('--m-top', t.offsetHeight + 'px'); }
   window.addEventListener('resize', headSize);
   function buildMenu() {
-    var m = document.getElementById('menu'); if (!m) return;
+    var m = document.getElementById('menu'); if (!m || G.is.driver()) return;
     var sc = cur.screen, has = G.has, is = G.is, h = '';
     h += '<div class="m-top">' + G.logoTag('m-logo') + '<b data-notr>' + esc(S.companyName || 'Mon entreprise') + '</b><span>Gestion Transport Pro</span>' +
       '</div><div class="m-list">';   /* la recherche est dans la barre du haut (v50) */
@@ -797,6 +817,10 @@
   function setHead(o) {
     var t = document.getElementById('top'); if (!t) return;
     var crumb = crumbFor(cur.screen), key = cur.screen + '/' + cur.arg;
+    if (G.is.driver()) {   /* sa mission en haut, le Retour ailleurs ; ni menu ni recherche */
+      t.innerHTML = '<div class="t-row"><button type="button" class="t-ico t-back" data-act="back" aria-label="Retour">' + IC('back', 24) + '</button><div class="t-tt"><b>' + esc(o.title) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</div></div>';
+      return;
+    }
     if (G.bar.busy(key)) return;
     t.innerHTML = '<div class="t-row">' + G.bar.foldBtn() + /* toutes les pages ont la flèche Retour (le propriétaire, 27/12/2026) ; les pages du menu gardent aussi les trois traits */
       (o.back ? '' : menuBtn) + '<button type="button" class="t-ico t-back" data-act="back" aria-label="Retour">' + IC('back', 24) + '</button>' +
@@ -865,9 +889,11 @@
   }
 
   /* ---------- Pages ---------- */
+  var CHAUF = { driver: 1, expense: 1, guide: 1, about: 1, privacy: 1 };   /* un chauffeur n'ouvre que ses propres pages (v62) */
   function parse() {
     var h = location.hash.replace(/^#\/?/, ''), i = h.indexOf('/');
     var sc = i < 0 ? h : h.substring(0, i), arg = i < 0 ? '' : decodeURIComponent(h.substring(i + 1));
+    if (G.is.driver() && !CHAUF[sc]) return { screen: 'driver', arg: '' };
     return { screen: sc || 'home', arg: arg };
   }
   /* Ouvre une page. Les onglets passent par l'adresse (« trips/1 »). */
@@ -938,11 +964,13 @@
         (S.role === 'gestionnaire' ? '<p class="small muted">Vos tâches : ' + esc(G.permSummary(S.myMember.perms)) + '</p>' : '') +
         '<p class="small muted">Version ' + esc(APP_V) + '</p>' +
         '<div class="row2"><button type="button" class="btn ghost" data-x="lang">Langue</button><button type="button" class="btn" data-x="out">Se déconnecter</button></div>' +
+        '<div class="liens">' + (G.is.driver() ? '<button type="button" class="link" data-x="guide">Guide d\'utilisation</button>' : '') +
         (G.bar.can() ? '<button type="button" class="link" data-act="full">' + (G.bar.isFull() ? 'Quitter le plein écran' : 'Plein écran') + '</button>' : '') +
         (G.install.can() ? '<button type="button" class="link" data-x="inst">Installer sur cet appareil</button>' : '') +
-        '<button type="button" class="link" data-x="reload">Tout recharger</button>' + (G.appli ? G.appli.account() : ''));
+        '<button type="button" class="link" data-x="reload">Tout recharger</button></div>' + (G.appli ? G.appli.account() : ''));
       if (G.appli) G.appli.wire(sh);
       if (sh.body.querySelector('[data-x=inst]')) sh.body.querySelector('[data-x=inst]').onclick = function () { sh.after = function () { G.install.open(); }; sh.close(); };
+      if (sh.body.querySelector('[data-x=guide]')) sh.body.querySelector('[data-x=guide]').onclick = function () { sh.after = function () { G.go('guide'); }; sh.close(); };
       sh.body.querySelector('[data-x=reload]').onclick = function () { location.reload(); };
       sh.body.querySelector('[data-x=lang]').onclick = function () { sh.close(); setTimeout(chooseLanguage, 50); };
       sh.body.querySelector('[data-x=out]').onclick = function () { sh.close(); setTimeout(function () { G.logout(); }, 50); };
@@ -978,7 +1006,6 @@
   G.on('login', showLogin);
   G.on('busy', showBusy);
   G.on('session', function () {
-    if (G.is.driver()) { showDriver(); return; }
     buildShell();
     navN = (history.state && history.state.n) || 0;
     if (!history.state) history.replaceState({ n: navN, s: 0 }, '', location.hash || '#/home');

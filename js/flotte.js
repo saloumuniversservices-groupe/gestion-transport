@@ -1,7 +1,7 @@
 /* Gestion Transport Pro — Flotte : véhicules, chauffeurs et codes d'accès.
    Repris de MainActivity.java (renderTrucks, renderTruck, editTruck, renderDrivers, renderDriverView, editDriver, accessState, createInvite,
    showCodeDialog, revokeDriver, cancelCode, openResets, resetDriverAccess), avec les mêmes mots et les mêmes cases.
-   Un chauffeur n'a qu'un code d'accès à la fois ; le code s'utilise dans l'application Android. */
+   Un chauffeur n'a qu'un code d'accès à la fois ; le code s'utilise dans l'application Android, ou dans le logiciel sur iPhone (v62). */
 (function () {
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, C = G.calc, ui = G.ui, PAYS = window.GTP_PAYS;
@@ -236,7 +236,7 @@
     var valid = (validMs || WEEK) < WEEK ? '24 heures' : '7 jours', who = driver ? str(driver.name) : G.roleLabel(role);
     var msg = (driver ? 'Bonjour ' + str(driver.name) + ',' : 'Bonjour,') + '\n\n' +
       'Voici votre accès *' + G.roleLabel(role).toLowerCase() + '* ' + "à l'application *Gestion Transport Pro* de *" + S.companyName + '*.\n\n' +
-      "1. Installez l'application.\n" +
+      (driver ? '1. Installez-la sur votre téléphone, Android ou iPhone :\n' : "1. Installez l'application.\n") +
       "2. Appuyez sur « J'ai un code d'accès ».\n" +
       '3. Écrivez ce code : *' + fmtCode(code) + '*\n\n' +
       "Astuce : copiez tout ce message, puis touchez « Coller le code » dans l'application.\n\n" +

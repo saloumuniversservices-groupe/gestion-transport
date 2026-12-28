@@ -1,4 +1,4 @@
-# Gestion Transport Pro — le logiciel (PDG, gestionnaires, observateurs)
+# Gestion Transport Pro — le logiciel (PDG, gestionnaires, observateurs, et chauffeurs sur iPhone)
 
 Logiciel web de **Gestion Transport Pro** : il s'ouvre sur téléphone, iPhone et ordinateur, à l'adresse
 https://transport.saloumuniversservices-groupe.com (GitHub Pages, fichier `CNAME` ; chez Cloudflare : `transport` en CNAME vers
@@ -9,7 +9,8 @@ les types d'appareil, au lieu d'une application publiée seulement sur le Play S
 ensemble** :
 - **le logiciel** (ce dépôt) pour le PDG, les gestionnaires et les observateurs ;
 - **l'application Android** (dépôt privé `transport-manager-pro`, sources dans `transport_manager-X.Y.Z.zip`) reste pour les chauffeurs :
-  elle seule peut suivre le trajet même écran éteint. Un chauffeur qui se connecte au logiciel voit une page qui le renvoie à l'application.
+  elle seule peut suivre le trajet même écran éteint. Un chauffeur avec un iPhone
+  utilise ce logiciel (son espace à lui, `js/chauffeur.js`, v62), qui suit le trajet tant qu'il reste ouvert à l'écran.
 - **Même base, mêmes comptes** : projet Firebase `transport-manager-pro` (Auth e-mail + mot de passe, Firestore). Ce que le chauffeur fait
   dans l'application se voit tout de suite dans le logiciel, et l'inverse.
 
@@ -67,6 +68,7 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
   Abonnement ou essai terminé : `GTP.lockedAlert()`, rien ne s'écrit.
 - `js/installer.js` (`G.install`) : installer le logiciel sur l'appareil (v58).
 - `js/abos.js` : « Mon abonnement » (PDG) et « Abonnements » (l'éditeur seulement), v51.
+- `js/chauffeur.js` (`G.suivi`) : l'espace du chauffeur (v62) : sa mission, le suivi, le carburant avec un bon, ses dépenses.
 - `js/barre.js` (`G.bar`) : recherche de la barre du haut, menu qui se plie, plein écran (v50).
 - `js/ecran.js` : connexion, menu (même rangement que `buildDrawer()`), barre du haut, pages (`GTP.go('trips/1')`, adresse `#/trips/1`),
   fenêtres et briques (`GTP.ui` : `row`, `list`, `listHeader`, `sheet`, `alert`, `confirm`, `choose`, `toast`, `pill`, `badge`, `tabs`, `section`,
@@ -137,7 +139,7 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
     `GTP.createInvite(rôle, chauffeur, tâches, durée)` (écrit `invites/{code}` et, pour un chauffeur, `accessState: 'code'`, `accessCode`, `accessAt` dans le
     même lot ; **ces écritures-là n'ont pas `updatedAt`**, comme l'application : les règles n'acceptent que ces cases), `GTP.showCodeDialog`, retirer un accès
     (`members.revoked` + `drivers.accessState: 'retire'`), `GTP.cancelCode` (le seul vrai effacement : `invites/{code}`), code secret oublié
-    (`GTP.openResets` : nouveau code de 24 heures, ou refus). Le code d'un chauffeur s'utilise dans l'application Android.
+    (`GTP.openResets` : nouveau code de 24 heures, ou refus). Le code d'un chauffeur s'utilise dans l'application Android, ou dans le logiciel (iPhone, v62).
   - `js/equipe.js` : écrans `access` (Équipe et accès : « + Gestionnaire » avec ses tâches, « + Chauffeur », « + Observateur », fiche d'un membre, retirer ou
     rétablir un accès, changer les tâches, codes en attente), `audit` (les 300 dernières actions, relues au plus une fois par minute : le plan gratuit de
     Firebase compte les lectures), `settings` (Infos de l'entreprise : une page, « Modifier » ouvre la fiche ; dans l'application c'est seulement une fenêtre),
@@ -145,7 +147,7 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
     Ces deux fiches écrivent seulement les cases que les règles permettent au PDG.
   - **Page de connexion** (`js/ecran.js`, `js/base.js`) : « Essayer gratuitement 30 jours » (60 jusqu'à la v50) = créer une entreprise (`GTP.signUp` : compte, puis `companies`
     et `users` dans un lot, `plan: 'essai'`) ; « J'ai un code d'accès » = un gestionnaire ou un observateur crée son accès (`GTP.inviteGet`,
-    `GTP.joinWithCode` : `users`, `invites` marqué `used`, `members`) ; un code de chauffeur est renvoyé vers l'application. Pendant qu'un compte se crée,
+    `GTP.joinWithCode` : `users`, `invites` marqué `used`, `members`) ; un code de chauffeur ouvre son espace (v62 ; avant : renvoyé vers l'application). Pendant qu'un compte se crée,
     `holdProfile` empêche de charger une fiche pas encore écrite. Le message d'un code pour un gestionnaire ou un observateur a une ligne de plus : l'adresse du logiciel.
   - `GTP.changes()` ne compte plus une case absente devenue vide (« », 0, non) comme un changement.
   - **Pas repris, voulu** : le verrouillage par empreinte (un navigateur ne sait pas), `migrateDriverAccess()` et la remise à « retire » d'une demande de code
@@ -280,7 +282,16 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
     3) `js/installer.js` : sous Windows, « Télécharger pour Windows » d'abord ; l'installation par le navigateur reste en petit lien. Mac : Safari, « Ajouter au Dock ».
     4) **Pas signé** (un certificat s'achète) : Windows peut afficher « Windows a protégé votre ordinateur » ; la page l'explique. Le Microsoft Store enlèverait ce message (inscription gratuite, aussi pour une entreprise depuis mai 2026) : à proposer.
     5) **Essai dans un vrai Windows** : branche `essai-windows` (`.github/workflows/essai-windows.yml`, `essai-win/`, part à chaque envoi sur cette branche) : installation, ouverture du vrai logiciel, puis une fausse entreprise (`--essai=http://localhost:…`, accepté seulement pour cette machine) : facture, copie, impression, téléchargement, plein écran, sans Internet, antivirus, désinstallation ; images en base64 dans le journal. Tout passe le 28/12/2026. Pas encore essayé : une vraie imprimante, un vrai envoi dans WhatsApp.
-  - **v61, installer sur iPhone, les bonnes étapes** (28/12/2026) : essayé sur le simulateur d'Apple (iOS 26.5, iPhone 17, en français) : le logiciel s'affiche bien ; dans Safari, « Partager » est maintenant derrière les trois points en bas à droite : les étapes le disent (logiciel et page du site). **Essai sur iPhone** : branche `essai-iphone` (`.github/workflows/essai-iphone.yml`, `essai-ios/`, ordinateur Mac de GitHub : 10 à 20 minutes) ; la suite de l'essai (icône sur l'écran d'accueil, partage, impression) reste à finir. **Chauffeurs avec un iPhone** : demandé par le propriétaire le 28/12/2026, plan montré, à décider.
+  - **v61, installer sur iPhone, les bonnes étapes** (28/12/2026) : essayé sur le simulateur d'Apple (iOS 26.5, iPhone 17, en français) : le logiciel s'affiche bien ; dans Safari, « Partager » est maintenant derrière les trois points en bas à droite : les étapes le disent (logiciel et page du site). **Essai sur iPhone** : branche `essai-iphone` (`.github/workflows/essai-iphone.yml`, `essai-ios/`, ordinateur Mac de GitHub : 10 à 20 minutes) ; la suite de l'essai (icône sur l'écran d'accueil, partage, impression) reste à finir. Chauffeurs avec un iPhone : voir la v62.
+  - **v62, l'espace du chauffeur, pour ceux qui ont un iPhone** (le propriétaire, 28/12/2026 : « version iPhone pour ceux qui utilisent iPhone », « pour les chauffeurs », plan en deux étapes montré, « Oui » pour l'étape 1) : `js/chauffeur.js` :
+    1) **Qui le voit** : un compte `chauffeur` qui se connecte au logiciel (`body.chauf` : ni menu, ni recherche, une colonne de 620 px sur ordinateur). Ses pages seulement : `driver` (accueil), `expense`, `guide`, `about`, `privacy` (`CHAUF` de `js/ecran.js`) ; toute autre adresse ramène à sa mission. Il ne lit que ses voyages (`driverId`) et ses saisies (`byUid`), comme l'application (`startListeners` de `js/base.js`). Sur un téléphone Android, le logiciel lui propose toujours l'application.
+    2) **Entrer** : « J'ai un code d'accès » avec son code, son numéro et un code secret de 6 chiffres (`joinWithCode` : compte `<numéro>@tel.transportmanager.app`, `users`, `invites`, `members`, `logins/{numéro}`, comme l'application) ; code oublié = une demande dans `resets/{numéro}`, que le PDG voit comme avant. **Sur iPhone, l'icône d'abord, le code ensuite** : l'icône de l'écran d'accueil a sa propre mémoire, séparée de Safari.
+    3) **La mission** : contrôle avant départ (Bon / Problème), départ, « Je suis arrivé » (nom, photo du bon ou signature au doigt), « Je suis de retour ». **Carburant** : demander un bon, code à donner au pompiste, « Saisir le plein » (compteur, photo de la pompe et du reçu, mêmes contrôles que l'application), bon refusé. **Dépense** avec « Qui a payé ? ». Le bon en cours est gardé sur l'appareil (`bon_<entreprise>_<compte>`).
+    4) **Mêmes écritures que l'application, une par une** (les règles de la base les acceptent ainsi) : ne pas réunir `tracking`, les étapes, `delivery`, `checklist` dans une seule modification. Chaque lecture et chaque écriture comparée le 28/12/2026 avec les vraies règles publiées (relues en entier, rien changé) : elles sont toutes permises.
+    5) **Le suivi** (`G.suivi`, même rythme que `TrackingService` : une position par minute au plus ou tous les 300 m, un signal toutes les 10 minutes à l'arrêt) marche **seulement tant que le logiciel est ouvert à l'écran** : une page web ne reçoit plus de position quand l'iPhone est verrouillé ou qu'une autre application (Maps, WhatsApp) est devant. L'écran est gardé allumé (`wakeLock`) ; quand il s'éteint ou qu'on change d'application, `tracking: false` part tout de suite ; au retour le suivi reprend et le chauffeur voit « Le suivi s'est arrêté de … à … ». Chez le PDG, la page d'un voyage dit « Aucune position depuis … » après 20 minutes sans position (aussi pour Android). **Ne jamais promettre un suivi écran éteint sur iPhone** : il faudrait une vraie application sur l'App Store (étape 2 : compte Apple Developer du propriétaire, 99 dollars par an ; pas décidé).
+    6) Bas d'écran et encoche de l'iPhone : `env(safe-area-inset-*)` à la fin de `css/app.css`.
+    7) Le message du code d'accès d'un chauffeur dit « 1. Installez-la sur votre téléphone, Android ou iPhone ». La page `/transport` du site a l'étape du chauffeur sur iPhone. 52 phrases ajoutées aux 4 dictionnaires.
+    8) Essais `ch-*` (`window.FAUX_MISSION` = prete, arrivee, rentree, aucune ; `FAUX_LITRES` ; `gps: [lat, lng]`, `{ gps }`, `{ signe: '.signe' }`, `ecrit: […]` / `pasecrit` = ce qui doit partir ou pas vers la base ; `'ch-*'` lance tout le groupe).
 - **À reprendre dans l'application Android (liste d'avant la 3.1 ; ne concerne plus que les pages du chauffeur et les PDF faits par l'application, car le PDG voit maintenant le logiciel)** : 1) le tampon « PAYÉE » 10 points plus bas ; 2) le titre « Reçus des dépôts » du relevé qui passe à la page suivante
   avec sa première photo ; 3) l'en-tête des PDF qui garde l'entreprise à gauche et le titre à droite en arabe ; 4) « Permis expiré » (pas « expirée ») ; 5) « Bonjour, » (pas « Bonjour , »)
   dans le message d'un code sans chauffeur ; 6) les colonnes Date et Véhicule du rapport du mois ; 7) les salaires dans le rapport PDF du mois (à décider) ; 8) les 49 phrases des dictionnaires.
@@ -288,7 +299,7 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
   le chauffeur envoie au même moment) ; une création écrit la fiche entière, comme `save()` de l'application.
 - Essais : `outils/essai/essai.js` : `file` choisit une photo (`outils/essai/recu.jpg`, un faux reçu), `wa: 1` lit le message préparé pour WhatsApp au lieu
   de l'ouvrir, `pdf: 'nom'` garde le PDF fabriqué dans `/tmp/gtp-vues/nom.pdf` (à regarder avec `pdftoppm -png`) ; la fausse base sait faire `runTransaction`.
-  Toute la suite (377 essais) prend environ 12 minutes. `LANGUES=1` relève les phrases pas traduites.
+  Toute la suite (542 essais) prend environ 15 minutes. `LANGUES=1` relève les phrases pas traduites.
 
 ## La base (Firestore), comme l'application l'utilise
 - `users/{uid}` : `companyId`, `role` (`patron` = PDG, `gestionnaire`, `lecteur` = observateur, `chauffeur`), `name`, `driverId`.
@@ -333,6 +344,8 @@ les captures vont dans `/tmp/gtp-vues`. `faux-firebase.js` imite Firebase, `donn
   - `bons` : lus par `seesAll` ; créés par le chauffeur ; `can('depenses')` passe demande / urgence → approuve / refuse avec seulement status,
     amount, code, price, payMode, reason, decidedBy, decidedByName, decidedAt, updatedAt.
   - `receipts` (photos) : lus par `seesAll` ; écrits par depenses ou compta. `audit` : lu par le patron et l'observateur ; créé avec `byUid` = soi.
+  - **Le chauffeur** (v62) : lit `companies`, `trucks`, `drivers`, `stations`, ses `trips`, ses `expenses`, ses `bons`, ses `receipts` (`byUid`) ; écrit sur son voyage seulement driverStartedAt, driverArrivedAt, driverReturnedAt, tracking,
+    lastLat, lastLng, lastSpeed, lastAt, checklist, delivery, updatedAt ; ses dépenses (`byUid` et `driverId` = lui, pas vérifiées) ; sur un plein fait avec un bon, ensuite seulement `note` ; son bon : demande → annule, approuve → utilise / abandonne.
   - À la racine : `invites` (créés par le patron pour gestionnaire / lecteur, par `inviter` pour un chauffeur avec `drivers.accessState: 'code'` et
     `accessCode` = le code), `logins/{numéro}` (e-mail du compte), `resets/{numéro}` (staff : status envoye / refuse / retire + decidedAt),
     `config/app` (lecture seule), `deletionRequests/{uid}`.

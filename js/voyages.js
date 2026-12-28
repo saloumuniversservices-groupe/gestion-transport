@@ -204,6 +204,7 @@
   G.on('page', function (screen, arg) { if (trackTrip && !(screen === 'trip' && arg === trackTrip)) unwatchTrack(); });
 
   /* Frise Départ → Arrivée → Retour (missionSteps) */
+  G.missionSteps = missionSteps;
   function missionSteps(t) {
     var names = ['Départ', 'Arrivée', 'Retour'], at = [num(t.driverStartedAt), num(t.driverArrivedAt), num(t.driverReturnedAt)];
     return '<div class="frise">' + names.map(function (n, i) {
@@ -222,6 +223,9 @@
     }
     watchTrack(tid);
     h += '<div class="ligne">' + ui.pill(live ? 'Suivi en direct' : 'Suivi arrêté', live ? GREEN_BG : '#F3F4F6', live ? DGREEN : GREY) + '<span class="muted small">' + esc('Dernière position ' + U.ago(num(t.lastAt))) + '</span></div>';
+    /* plus rien depuis un moment (v62) : on dit pourquoi, pour ne pas croire que le véhicule est arrêté */
+    var quiet = num(t.driverStartedAt) > 0 ? Math.floor((Date.now() - num(t.lastAt)) / 60000) : 0;
+    if (quiet >= 20) h += '<div class="gps-non doux"><b>' + esc('Aucune position depuis ' + (quiet < 60 ? quiet + ' min' : Math.floor(quiet / 60) + ' h ' + (quiet % 60 > 0 ? quiet % 60 + ' min' : ''))) + '</b><span>Téléphone éteint ou sans réseau. Sur iPhone, le suivi s\'arrête aussi quand l\'écran s\'éteint ou qu\'une autre application est ouverte.</span></div>';
     var lat = dbl(t.lastLat), lng = dbl(t.lastLng);
     h += G.mapBox('trip_' + tid, { line: trackPts, markers: [{ lat: lat, lng: lng, label: dash(str(t.truckPlate)) + ' · ' + U.ago(num(t.lastAt)), color: live ? '#16A34A' : '#6B7280' }] }, 300);
     var km = 0, i;

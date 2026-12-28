@@ -38,7 +38,7 @@
       a.userChoice.then(function (r) { if (r && r.outcome === 'accepted') { done = true; sh.close(); } else paint(); }, paint);
     });
   }
-  G.install = { can: function () { return !G.appli && !installed(); }, open: open };
+  G.install = { ios: ios, android: android, can: function () { return !G.appli && !installed(); }, open: open };
   G.common.install = open;
 
   /* Venu du site (« Installer sur l'ordinateur ») : la fenêtre s'ouvre toute seule, une seule fois. */
