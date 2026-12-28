@@ -40,14 +40,14 @@ final class Essai: XCTestCase {
         let par = safari.buttons.matching(NSPredicate(format: "label ==[c] 'Partager' OR label ==[c] 'Partager…' OR identifier == 'ShareButton'")).firstMatch
         if par.waitForExistence(timeout: 4) { par.tap(); print("TOUCHE Partager"); sleep(3) } else { print("PAS TROUVE Partager") }
         vue(p + "03-partager"); arbre(safari, p + "partager")
-        let ac = NSPredicate(format: "label CONTAINS[c] 'écran d’accueil' OR label CONTAINS[c] \"écran d'accueil\"")
-        for i in 0..<4 { let e = safari.cells.matching(ac).firstMatch, b = safari.buttons.matching(ac).firstMatch
-            if e.exists && e.isHittable { e.tap(); print("TOUCHE cellule écran d'accueil"); break } ; if b.exists && b.isHittable { b.tap(); print("TOUCHE bouton écran d'accueil"); break }
-            let v = safari.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'Afficher plus' OR label ==[c] 'Voir plus' OR label ==[c] 'En voir plus'")).firstMatch
-            if v.exists && v.isHittable { v.tap(); print("TOUCHE \(v.label)") } else { safari.swipeUp() } ; sleep(2); vue(p + "04-\(i)"); arbre(safari, p + "partager-\(i)") }
+        let ac = NSPredicate(format: "label ==[c] 'Sur l’écran d’accueil' OR label ==[c] \"Sur l'écran d'accueil\"")
+        for i in 0..<5 { let e = safari.descendants(matching: .any).matching(ac).firstMatch
+            if e.exists && e.isHittable { e.tap(); print("TOUCHE Sur l'écran d'accueil (\(i))"); break }
+            let v = safari.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'En voir plus' OR label ==[c] 'Afficher plus'")).firstMatch
+            if v.exists && v.isHittable { v.tap(); print("TOUCHE \(v.label)") } else { safari.swipeUp(); print("DIT glisse vers le haut") } ; sleep(3); vue(p + "04-\(i)"); arbre(safari, p + "partager-\(i)") }
         sleep(2); vue(p + "05-ajouter"); arbre(safari, p + "ajouter")
         let aj = safari.buttons.matching(NSPredicate(format: "label ==[c] 'Ajouter'")).firstMatch
-        if aj.waitForExistence(timeout: 4) { aj.tap(); print("TOUCHE Ajouter") } else { print("PAS TROUVE Ajouter") }
+        if aj.waitForExistence(timeout: 4) { aj.tap(); print("TOUCHE Ajouter") } else { print("PAS TROUVE Ajouter"); let bj = bord.buttons.matching(NSPredicate(format: "label ==[c] 'Ajouter'")).firstMatch; if bj.exists { bj.tap(); print("TOUCHE Ajouter (bureau)") } }
         sleep(3); vue(p + "06-bureau")
     }
     func ouvre(_ nom: String) -> XCUIApplication {
