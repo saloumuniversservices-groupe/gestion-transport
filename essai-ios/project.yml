@@ -1,0 +1,7 @@
+name: Essai
+options: { bundleIdPrefix: sn.essai, deploymentTarget: { iOS: '17.0' } }
+targets:
+  App: { type: application, platform: iOS, sources: [App], settings: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: sn.essai.app, CODE_SIGNING_ALLOWED: NO } }
+  Test: { type: bundle.ui-testing, platform: iOS, sources: [Test], dependencies: [{ target: App }], settings: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: sn.essai.test, TEST_TARGET_NAME: App, CODE_SIGNING_ALLOWED: NO } }
+schemes:
+  Test: { build: { targets: { App: all, Test: [test] } }, test: { targets: [Test] } }

@@ -1,0 +1,10 @@
+name: Essai sur iPhone (simulateur)
+on: { push: { branches: ['essai-iphone'] } }
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash essai-ios/essai.sh
