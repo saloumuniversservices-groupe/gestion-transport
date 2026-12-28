@@ -2,9 +2,21 @@
 cd "$(dirname "$0")"; mkdir -p /tmp/gtp-ios /tmp/cle
 sw_vers | tr '\n' ' '; xcodebuild -version | tr '\n' ' '; echo
 # Un certificat pour cet essai seulement (la position demande https)
-( cd /tmp/cle; openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 60 -subj "/CN=Essai GTP" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign"
-  openssl req -newkey rsa:2048 -nodes -keyout s.key -out s.csr -subj "/CN=localhost"; printf "subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n" > s.ext
-  openssl x509 -req -in s.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out s.pem -days 30 -extfile s.ext ) >/dev/null 2>&1; ls /tmp/cle | tr '\n' ' '; echo
+cat > /tmp/cle/ca.cnf <<'FIN'
+[req]
+prompt=no
+distinguished_name=dn
+x509_extensions=ext
+[dn]
+CN=Essai GTP
+[ext]
+basicConstraints=critical,CA:TRUE
+keyUsage=critical,keyCertSign,cRLSign
+subjectKeyIdentifier=hash
+FIN
+printf "subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\nauthorityKeyIdentifier=keyid\n" > /tmp/cle/s.ext
+( cd /tmp/cle; openssl req -x509 -newkey rsa:2048 -nodes -sha256 -keyout ca.key -out ca.pem -days 60 -config ca.cnf
+  openssl req -newkey rsa:2048 -nodes -keyout s.key -out s.csr -subj "/CN=localhost"; openssl x509 -req -sha256 -in s.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out s1.pem -days 30 -extfile s.ext; cat s1.pem ca.pem > s.pem ) >/tmp/cle/journal.txt 2>&1; tail -3 /tmp/cle/journal.txt; openssl verify -CAfile /tmp/cle/ca.pem /tmp/cle/s1.pem
 node serveur.js /tmp/cle > /tmp/journal.txt 2>&1 & sleep 1
 brew install xcodegen >/dev/null 2>&1; xcodegen generate --quiet
 U=$(xcrun simctl list devices available -j | python3 -c "
@@ -16,7 +28,7 @@ xcrun simctl boot $U; xcrun simctl bootstatus $U >/dev/null
 xcrun simctl spawn $U defaults write "Apple Global Domain" AppleLanguages -array fr-FR; xcrun simctl spawn $U defaults write "Apple Global Domain" AppleLocale -string fr_SN
 xcrun simctl shutdown $U; xcrun simctl boot $U; xcrun simctl bootstatus $U >/dev/null
 for k in 1 2 3 4 5; do xcrun simctl keychain $U add-root-cert /tmp/cle/ca.pem && echo "CERTIFICAT mis ($k)" && break; echo "CERTIFICAT refusé ($k)"; sleep 10; done
-openssl version; openssl x509 -in /tmp/cle/s.pem -noout -subject -issuer -dates -ext subjectAltName,extendedKeyUsage 2>&1 | tr '\n' ' '; echo; openssl verify -CAfile /tmp/cle/ca.pem /tmp/cle/s.pem
+openssl version
 xcrun simctl status_bar $U override --time "09:41" --batteryState charged --batteryLevel 100
 # Le camion roule de Dakar vers Mbour, à 20 mètres par seconde
 xcrun simctl location $U start --speed=20 --interval=2 14.6928,-17.4467 14.7391,-17.2600 14.7167,-17.0900 14.4200,-16.9600
@@ -24,6 +36,7 @@ xcodebuild build-for-testing -project Essai.xcodeproj -scheme Test -destination 
 for k in 1 2 3; do xcrun simctl openurl $U "https://localhost:8443/" && break; sleep 15; done; sleep 20
 echo "$U" > /tmp/appareil
 passe() { xcodebuild test-without-building -project Essai.xcodeproj -scheme Test -destination "id=$U" -derivedDataPath /tmp/dd -only-testing:Test/Essai/$1 2>&1 | grep -E "^(ETAPE|TOUCHE|PAS TROUVE|APP|ECRAN|DIT)|error:|Test Case|failed" | cut -c1-300; }
+passe testSafari
 passe testChauffeur
 xcrun simctl terminate $U com.apple.webapp 2>/dev/null; xcrun simctl openurl $U "https://localhost:8444/"; sleep 14
 passe testPdg

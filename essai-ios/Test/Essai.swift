@@ -33,9 +33,9 @@ final class Essai: XCTestCase {
         safari.activate(); sleep(3); vue(p + "01-safari")
         let x = safari.buttons.matching(NSPredicate(format: "label ==[c] 'Fermer' OR label ==[c] 'Close'")); for i in 0..<min(x.count, 4) { let e = x.element(boundBy: i); if e.exists && e.isHittable { e.tap(); print("TOUCHE Fermer \(i)"); sleep(1); break } }
         /* certificat de l'essai pas encore accepté : on le dit et on passe quand même */
-        if safari.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'pas privée'")).firstMatch.exists { print("DIT certificat pas accepté"); for m in ["Afficher les détails", "visiter ce site", "Visiter le site"] { let e = safari.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", m)).firstMatch; if e.waitForExistence(timeout: 4) { e.tap(); print("TOUCHE \(m)"); sleep(3) } } ; vue(p + "01b-certificat") }
+        if safari.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'pas privée'")).firstMatch.exists { print("DIT certificat pas accepté"); for m in ["Afficher les détails", "visiter ce site", "Visiter le site web", "Visiter le site"] { let e = safari.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", m)).firstMatch; if e.waitForExistence(timeout: 4) { e.tap(); print("TOUCHE \(m)"); sleep(3) } } ; vue(p + "01b-certificat") }
         let plus = safari.buttons.matching(NSPredicate(format: "identifier CONTAINS[c] 'More' OR label ==[c] 'Plus' OR label CONTAINS[c] 'Autres' OR label CONTAINS[c] 'Menu de la page'")).firstMatch
-        if plus.waitForExistence(timeout: 4) { plus.tap(); print("TOUCHE trois points -> \(plus.label) / \(plus.identifier)"); sleep(2) } else { print("PAS TROUVE trois points") }
+        if plus.waitForExistence(timeout: 4) { plus.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); print("TOUCHE trois points -> \(plus.label) / \(plus.identifier)"); sleep(2) } else { print("PAS TROUVE trois points") }
         vue(p + "02-plus"); arbre(safari, p + "plus")
         let aide = safari.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] 'Afficher les signets'")).firstMatch
         if aide.exists { safari.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.664)).tap(); sleep(1); if plus.exists { plus.tap(); sleep(2) }; vue(p + "02b") }
@@ -61,36 +61,34 @@ final class Essai: XCTestCase {
         if i.exists { i.tap() } else { print("PAS TROUVE icône \(nom)") }
         sleep(8); print("APP \(web.state.rawValue)"); return web.state == .runningForeground ? web : bord
     }
-    func testChauffeur() throws {
-        continueAfterFailure = true
-        installe("a")
-        let l = ouvre("Transport Pro"); vue("b01-ouvert"); arbre(l, "b-ouvert")
-        _ = bouton(l, "Passer", 4); vue("b02-accueil")
-        _ = bouton(l, "Démarrer le trajet"); vue("b03-controle"); arbre(l, "b-controle")
+    func parcours(_ l: XCUIApplication, _ p: String, _ rouvre: () -> Void) {
+        vue(p + "01-ouvert"); arbre(l, p + "ouvert")
+        _ = bouton(l, "Passer", 4); vue(p + "02-accueil")
+        _ = bouton(l, "Démarrer le trajet"); vue(p + "03-controle"); arbre(l, p + "controle")
         let r = l.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'Bon'")); print("DIT réponses « Bon » : \(r.count)")
-        var y: [CGFloat] = []
-        for i in 0..<min(r.count, 12) { let e = r.element(boundBy: i); if !e.exists { continue }; let f = e.frame; if y.contains(where: { abs($0 - f.midY) < 20 }) { continue }; y.append(f.midY)
-            if e.isHittable { e.tap() } else { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } }
-        sleep(1); vue("b04-repondu")
-        _ = bouton(l, "Valider et démarrer"); vue("b05-question"); arbre(bord, "b-question"); autorise(); sleep(4); vue("b06-bonne-route"); autorise()
-        _ = bouton(l, "Merci", 3); sleep(3); vue("b07-suivi"); arbre(l, "b-suivi")
-        sleep(45); vue("b08-suivi-45s")
-        /* Il ouvre autre chose, puis revient */
-        XCUIDevice.shared.press(.home); print("DIT autre application"); sleep(30); bord.icons["Transport Pro"].tap(); sleep(8); vue("b09-revenu")
-        /* Écran éteint, puis rallumé */
+        var y: [CGFloat] = [], fr: [CGRect] = []; for i in 0..<min(r.count, 14) { let e = r.element(boundBy: i); if e.exists { fr.append(e.frame) } }
+        let t = l.frame; for f in fr { if y.contains(where: { abs($0 - f.midY) < 25 }) || f.midY < 60 || f.midY > t.height - 10 { continue }; y.append(f.midY); l.coordinate(withNormalizedOffset: CGVector(dx: f.midX / t.width, dy: f.midY / t.height)).tap(); usleep(400000) }
+        print("DIT touchés : \(y)"); sleep(1); vue(p + "04-repondu")
+        _ = bouton(l, "Valider et démarrer"); vue(p + "05-question"); arbre(bord, p + "question"); autorise(); sleep(4); vue(p + "06-bonne-route"); autorise()
+        _ = bouton(l, "Merci", 3); sleep(3); vue(p + "07-suivi"); arbre(l, p + "suivi"); sleep(40); vue(p + "08-suivi-40s")
+        XCUIDevice.shared.press(.home); print("DIT autre application"); sleep(30); rouvre(); sleep(6); vue(p + "09-revenu")
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); print("DIT écran éteint"); sleep(25)
-        XCUIDevice.shared.press(.home); sleep(2); bord.swipeUp(); sleep(4); vue("b10-rallume")
-        if web.state != .runningForeground { _ = ouvre("Transport Pro") }
-        _ = bouton(l, "Dépense"); vue("b11-depense"); _ = bouton(l, "Péage"); vue("b12-peage")
-        let c = l.textFields.firstMatch; if c.waitForExistence(timeout: 3) { c.tap(); sleep(2); c.typeText("3000"); sleep(1); vue("b13-clavier") }
-        _ = bouton(l, "Prendre une photo"); sleep(2); vue("b14-photo"); arbre(l, "b-photo"); arbre(bord, "b-photo-bord")
-        for m in ["Annuler", "Fermer", "Cancel"] { let e = l.buttons[m].firstMatch; if e.exists && e.isHittable { e.tap(); sleep(2); break } }
-        vue("b15-apres-photo"); l.terminate(); sleep(1); _ = ouvre("Transport Pro"); vue("b16-rouvert"); autorise()
+        XCUIDevice.shared.press(.home); sleep(2); bord.swipeUp(); sleep(4); vue(p + "10-rallume"); if l.state != .runningForeground { rouvre(); sleep(5) }
+        _ = bouton(l, "Dépense"); vue(p + "11-depense"); _ = bouton(l, "Péage"); vue(p + "12-peage")
+        let c = l.webViews.textFields.firstMatch; if c.waitForExistence(timeout: 3) { c.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(2); l.typeText("3000"); sleep(1); vue(p + "13-clavier") }
+        _ = bouton(l, "Prendre une photo"); sleep(2); vue(p + "14-photo"); arbre(l, p + "photo")
+    }
+    func testSafari() throws {
+        continueAfterFailure = true; safari.activate(); sleep(3)
+        for _ in 0..<2 { if safari.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'pas privée'")).firstMatch.exists { print("DIT certificat pas accepté"); for m in ["Afficher les détails", "visiter ce site", "Visiter le site web"] { let e = safari.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", m)).firstMatch; if e.waitForExistence(timeout: 4) { e.tap(); print("TOUCHE \(m)"); sleep(3) } } } }
+        parcours(safari, "s") { self.safari.activate() }
+    }
+    func testChauffeur() throws {
+        continueAfterFailure = true; installe("a"); let l = ouvre("Transport Pro")
+        parcours(l, "b") { XCUIDevice.shared.press(.home); sleep(1); self.bord.icons["Transport Pro"].tap() }
+        l.terminate(); sleep(1); _ = ouvre("Transport Pro"); vue("b16-rouvert"); autorise()
         _ = bouton(l, "Carburant"); sleep(3); autorise(); vue("b17-bon")
-        let s = l.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'Fermer'")).firstMatch; if s.exists { s.tap(); sleep(2) }
         XCUIDevice.shared.orientation = .landscapeLeft; sleep(3); vue("b18-couche"); XCUIDevice.shared.orientation = .portrait; sleep(2)
-        _ = bouton(l, "Je suis arrivé"); sleep(1); vue("b19-arrivee")
-        if let a = trouve(l, ["Effacer la signature"], 3) { let o = a.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: -3)); o.press(forDuration: 0.1, thenDragTo: a.coordinate(withNormalizedOffset: CGVector(dx: 1.4, dy: -5))); sleep(1); vue("b20-signature") }
     }
     func testPdg() throws {
         continueAfterFailure = true
