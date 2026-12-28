@@ -120,6 +120,7 @@ class Fenetre : Form
             var dossier = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Programme.Nom, Programme.Essai == null ? "Donnees" : "Essai");
             Directory.CreateDirectory(dossier);
             var o = new CoreWebView2EnvironmentOptions { Language = CultureInfo.CurrentUICulture.Name };
+            if (Programme.Essai != null) o.AdditionalBrowserArguments = "--remote-debugging-port=9333";
             var env = await CoreWebView2Environment.CreateAsync(null, dossier, o);
             await web.EnsureCoreWebView2Async(env);
         }

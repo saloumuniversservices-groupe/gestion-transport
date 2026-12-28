@@ -15,7 +15,6 @@ Stop-Process -Id $p.Id -Force
 Get-ChildItem $dir -Recurse -File | % { Write-Host "FICHIER" $_.FullName.Substring($dir.Length) $_.Length }
 Write-Host "BUREAU" (Test-Path "$([Environment]::GetFolderPath('Desktop'))\$nom.lnk") "MENU" (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\$nom.lnk") "DESINST" (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GestionTransportPro').DisplayName
 # 2. Le vrai logiciel en ligne : la page de connexion
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333'
 $p = Start-Process "$dir\$nom.exe" -PassThru; Start-Sleep 15; Vue 'vrai-logiciel'
 # une 2e ouverture ne fait pas une 2e fenêtre
 Start-Process "$dir\$nom.exe"; Start-Sleep 3; Write-Host "OUVERTS" @(Get-Process $nom -ErrorAction SilentlyContinue).Count
