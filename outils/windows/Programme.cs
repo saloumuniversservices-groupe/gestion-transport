@@ -55,7 +55,7 @@ static class Programme
         }
     }
 
-    public static void Note(string t) { if (Essai != null) try { File.AppendAllText(Essai, t + Environment.NewLine, Encoding.UTF8); } catch { } }
+    public static void Note(string t) { if (Essai != null) try { File.AppendAllText(Essai, DateTime.Now.ToString("HH:mm:ss ") + t + Environment.NewLine, Encoding.UTF8); } catch { } }
 }
 
 /* Les quelques phrases du programme, dans la langue de Windows */

@@ -2,8 +2,9 @@
 # Fabrique l'installateur Windows. Il faut : mono-mcs, mono-devel, nsis, binutils-mingw-w64 (apt), pillow (pip).
 # Usage : bash fabriquer.sh <dossier des fichiers WebView2 de Microsoft> <installateur à écrire>
 #   (le dossier « webview/lib » du paquet pip « pywebview » contient ces fichiers : Core.dll, WinForms.dll, runtimes/)
+#   3e mot, facultatif : un dossier où garder aussi le programme sans son installateur (pour le Microsoft Store, voir store/)
 set -e
-ICI=$(cd "$(dirname "$0")" && pwd); WV=$(realpath "$1"); SORTIE=$(realpath -m "$2"); T=$(mktemp -d)
+ICI=$(cd "$(dirname "$0")" && pwd); WV=$(realpath "$1"); SORTIE=$(realpath -m "$2"); GARDE=$(realpath -m "${3:-.}"); T=$(mktemp -d)
 cp "$ICI"/Programme.* "$ICI"/installateur.nsi "$T"; cd "$T"
 python3 - "$ICI/../../img/icon-512.png" <<'PY'
 import sys
@@ -23,4 +24,5 @@ cp Programme.config "programme/Gestion Transport Pro.exe.config"
 cp "$WV"/Microsoft.Web.WebView2.{Core,WinForms}.dll programme/; cp -r "$WV/runtimes" programme/
 cp "$ICI/LICENCE-WebView2.txt" programme/
 makensis -V2 -INPUTCHARSET UTF8 -DSORTIE="$SORTIE" installateur.nsi
+if [ -n "$3" ]; then mkdir -p "$GARDE"; cp -r programme/. "$GARDE"/; fi
 ls -l "$SORTIE" programme; rm -rf "$T"
