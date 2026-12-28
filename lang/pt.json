@@ -2751,5 +2751,7 @@
  "Offert": "Oferecido",
  "Jours offerts": "Dias grátis",
  "{n} jours offerts": "{n} dias grátis",
- "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise et son abonnement, jamais ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "Só os membros da empresa, segundo a sua função. Um motorista só vê os seus próprios registos. O editor só vê os dados da empresa e a sua assinatura, nunca as viagens, os clientes nem as contas. Os dados não são vendidos nem usados para publicidade."
+ "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise et son abonnement, jamais ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "Só os membros da empresa, segundo a sua função. Um motorista só vê os seus próprios registos. O editor só vê os dados da empresa e a sua assinatura, nunca as viagens, os clientes nem as contas. Os dados não são vendidos nem usados para publicidade.",
+ "Il est en haut du logiciel, sur les factures et sur les rapports.": "Está no topo do programa, nas faturas e nos relatórios.",
+ "Pas encore de logo. Il sera en haut du logiciel, sur les factures et sur les rapports.": "Ainda não há logótipo. Ficará no topo do programa, nas faturas e nos relatórios."
 }

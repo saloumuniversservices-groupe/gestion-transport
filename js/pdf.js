@@ -205,7 +205,7 @@
     var src = G.S && G.S.company ? String(G.S.company.logo || '') : '';
     if (src === markSrc) return;
     markSrc = src; Pdf.MARK = null;
-    if (src !== '') Pdf.img(src).then(function (im) { if (markSrc === src) Pdf.MARK = im; });
+    if (src !== '') G.logoImg().then(function (im) { if (markSrc === src) Pdf.MARK = im; });
   }
   G.on('session', markSync); G.on('refresh', markSync);
 

@@ -2751,5 +2751,7 @@
  "Offert": "Regalado",
  "Jours offerts": "Días gratis",
  "{n} jours offerts": "{n} días gratis",
- "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise et son abonnement, jamais ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "Solo los miembros de la empresa, según su función. Un conductor solo ve sus propios registros. El editor solo ve los datos de la empresa y su suscripción, nunca sus viajes, clientes ni cuentas. Los datos no se venden ni se usan para publicidad."
+ "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise et son abonnement, jamais ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "Solo los miembros de la empresa, según su función. Un conductor solo ve sus propios registros. El editor solo ve los datos de la empresa y su suscripción, nunca sus viajes, clientes ni cuentas. Los datos no se venden ni se usan para publicidad.",
+ "Il est en haut du logiciel, sur les factures et sur les rapports.": "Está en la parte superior del programa, en las facturas y en los informes.",
+ "Pas encore de logo. Il sera en haut du logiciel, sur les factures et sur les rapports.": "Aún no hay logo. Estará en la parte superior del programa, en las facturas y en los informes."
 }

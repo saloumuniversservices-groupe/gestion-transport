@@ -2751,5 +2751,7 @@
  "Offert": "Offered",
  "Jours offerts": "Free days",
  "{n} jours offerts": "{n} free days",
- "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise et son abonnement, jamais ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "Only the company's members, according to their role. A driver only sees their own entries. The publisher only sees the company's details and its subscription, never its trips, customers or accounts. The data is neither sold nor used for advertising."
+ "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise et son abonnement, jamais ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "Only the company's members, according to their role. A driver only sees their own entries. The publisher only sees the company's details and its subscription, never its trips, customers or accounts. The data is neither sold nor used for advertising.",
+ "Il est en haut du logiciel, sur les factures et sur les rapports.": "It is at the top of the software, on invoices and on reports.",
+ "Pas encore de logo. Il sera en haut du logiciel, sur les factures et sur les rapports.": "No logo yet. It will be at the top of the software, on invoices and on reports."
 }

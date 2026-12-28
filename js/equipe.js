@@ -156,8 +156,8 @@
     function v(x) { return '<span data-notr>' + esc(dash(str(x))) + '</span>'; }
     function kv(label, html) { return '<div class="kv"><span>' + esc(label) + '</span><b>' + html + '</b></div>'; }
     /* Le logo a sa carte tout en haut, avec sa touche (le propriétaire, 26/12/2026 : « je ne vois pas où mettre le logo ») */
-    var lg = '<div class="card logo-carte">' + (str(co.logo) !== '' ? '<img class="logo-co" alt="" src="data:image/jpeg;base64,' + esc(str(co.logo)) + '">' : ui.badge('image', '#1E3A8A', '#EFF6FF', 52)) +
-      '<div class="grow"><b>' + esc("Logo de l'entreprise") + '</b><p class="small muted">' + esc(str(co.logo) !== '' ? 'Il est sur les factures, les rapports et en décor du logiciel.' : 'Pas encore de logo. Il sera sur les factures, les rapports et en décor du logiciel.') + '</p>' +
+    var lg = '<div class="card logo-carte">' + (str(co.logo) !== '' ? G.logoTag('logo-co') : ui.badge('image', '#1E3A8A', '#EFF6FF', 52)) +
+      '<div class="grow"><b>' + esc("Logo de l'entreprise") + '</b><p class="small muted">' + esc(str(co.logo) !== '' ? 'Il est en haut du logiciel, sur les factures et sur les rapports.' : 'Pas encore de logo. Il sera en haut du logiciel, sur les factures et sur les rapports.') + '</p>' +
       (G.is.viewer() ? '' : '<button type="button" class="btn orange" data-act="edit">' + esc(str(co.logo) !== '' ? 'Changer le logo' : 'Choisir le logo') + '</button>') + '</div></div>';
     var need = [['Téléphone', co.phone], ['E-mail', co.email], ['Adresse', co.address], ['NINEA', co.ninea], ['RCCM', co.rccm], ['Logo', co.logo]], miss = need.filter(function (x) { return str(x[1]) === ''; }).map(function (x) { return x[0]; });
     var pct = Math.round((need.length - miss.length) * 100 / need.length);
@@ -179,7 +179,7 @@
     sh[name] = null;
     inp.onchange = function () {
       var f = inp.files && inp.files[0]; if (!f) return;
-      G.encodePhoto(f, maxPx, maxBytes).then(function (b64) { sh[name] = b64; prev.src = 'data:image/jpeg;base64,' + b64; prev.hidden = false; }, function () { ui.toast('Image illisible.'); });
+      G.encodePhoto(f, maxPx, maxBytes, name === 'logo').then(function (b64) { sh[name] = b64; prev.src = 'data:image/jpeg;base64,' + b64; prev.hidden = false; }, function () { ui.toast('Image illisible.'); });
       inp.value = '';
     };
   }

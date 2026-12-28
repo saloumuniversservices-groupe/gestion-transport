@@ -65,7 +65,7 @@
   D.buildInvoice = function (t, no, at) {
     var lg = I.docLang(D.tripLang(t));
     brand();
-    return I.need(lg).then(function () { return Promise.all([Pdf.img(str(S.company.logo)), Pdf.img(str(S.company.payQr))]); }).then(function (im) {
+    return I.need(lg).then(function () { return Promise.all([G.logoImg(), Pdf.img(str(S.company.payQr))]); }).then(function (im) {
       var logo = im[0], qr = im[1], W = Pdf.W, M = Pdf.M, draft = no === D.DRAFT;
       var p = new Pdf(S.companyName + ' · Facture ' + no, lg);
       /* Présentation comme la facture de Gestion SU (demande du propriétaire, 26/12/2026) : bande de couleur en haut, titre et numéro à droite,
@@ -191,7 +191,7 @@
   D.statementPdf = function (s, deps, fills, opening, start, periodLabel) {
     brand();
     var ids = deps.filter(function (d) { return d.hasPhoto === true; }).map(function (d) { return str(d.id); });
-    return Promise.all([Pdf.img(str(S.company.logo))].concat(ids.map(function (id) { return G.photo(id).then(Pdf.img, function () { return null; }); }))).then(function (im) {
+    return Promise.all([G.logoImg()].concat(ids.map(function (id) { return G.photo(id).then(Pdf.img, function () { return null; }); }))).then(function (im) {
       var logo = im[0], photos = {}, W = Pdf.W, M = Pdf.M, name = str(s.name);
       ids.forEach(function (id, i) { photos[id] = im[i + 1]; });
       var p = new Pdf(S.companyName + ' · Relevé ' + name), x0 = M, top = M;
@@ -249,7 +249,7 @@
   D.depositPdf = function (d) {
     brand();
     var id = str(d.id);
-    return Promise.all([Pdf.img(str(S.company.logo)), d.hasPhoto === true ? G.photo(id).then(Pdf.img, function () { return null; }) : null]).then(function (im) {
+    return Promise.all([G.logoImg(), d.hasPhoto === true ? G.photo(id).then(Pdf.img, function () { return null; }) : null]).then(function (im) {
       var W = Pdf.W, M = Pdf.M, p = new Pdf(S.companyName + ' · Reçu de dépôt'), top = head(p, im[0], 16, 60, false), bm = im[1];
       p.textAt('REÇU DE DÉPÔT', 330, top, W - M - 330, 20, true, Pdf.BLUE, 'r');
       p.textAt('Réf. ' + id.substring(0, 8).toUpperCase() + '\n' + U.date(num(d.date)), 330, top + 30, W - M - 330, 10, true, Pdf.INK, 'r');
@@ -279,7 +279,7 @@
     brand();
     var id = str(e.id);
     function ph(pid, on) { return on ? G.photo(pid).then(Pdf.img, function () { return null; }) : null; }
-    return Promise.all([Pdf.img(str(S.company.logo)), ph(id, e.hasPhoto === true), ph(id + '_p', e.hasPump === true)]).then(function (im) {
+    return Promise.all([G.logoImg(), ph(id, e.hasPhoto === true), ph(id + '_p', e.hasPump === true)]).then(function (im) {
       var W = Pdf.W, M = Pdf.M, p = new Pdf(S.companyName + ' · Vérification de plein'), top = head(p, im[0], 16, 60, false), a = im[1], b = im[2];
       p.textAt('VÉRIFICATION DE PLEIN', 300, top, W - M - 300, 18, true, Pdf.BLUE, 'r');
       var when = num(e.date) > 0 ? num(e.date) : num(e.createdAt);
@@ -313,7 +313,7 @@
   function inR(v, s, e) { return v >= s && v < e; }
   D.reportPdf = function (s, e, label) {
     brand();
-    return Pdf.img(str(S.company.logo)).then(function (logo) {
+    return G.logoImg().then(function (logo) {
       var W = Pdf.W, M = Pdf.M, p = new Pdf(S.companyName + ' · Rapport ' + label), x0 = M;
       if (logo) { p.image(logo, M, M, 54, 54); x0 = M + 64; }
       p.textAt(S.companyName, x0, M, 300, 15, true, Pdf.NAVY, 'l');
@@ -436,7 +436,7 @@
     brand();
     var st = C.payState(p0[0], month);
     var lines = S.payroll.filter(function (x) { return str(x.staffId) === p0[0] && str(x.month) === month; }).sort(function (a, b) { return num(a.date) - num(b.date); });
-    return Pdf.img(str(S.company.logo)).then(function (logo) {
+    return G.logoImg().then(function (logo) {
       var W = Pdf.W, M = Pdf.M, pdf = new Pdf(S.companyName + ' · Reçu de salaire ' + ml), x0 = M, info = '', co = S.company;
       if (logo) { pdf.image(logo, M, M, 60, 60); x0 = M + 72; }
       pdf.textAt(S.companyName, x0, M, 300, 16, true, Pdf.NAVY, 'l');

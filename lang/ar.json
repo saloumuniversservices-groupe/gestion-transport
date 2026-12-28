@@ -2751,5 +2751,7 @@
  "Offert": "هدية",
  "Jours offerts": "أيام مجانية",
  "{n} jours offerts": "{n} أيام مجانية",
- "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise et son abonnement, jamais ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "أعضاء الشركة فقط حسب دورهم. لا يرى السائق إلا إدخالاته. يرى الناشر فقط معلومات الشركة واشتراكها، ولا يرى أبدًا رحلاتها ولا عملاءها ولا حساباتها. لا تُباع البيانات ولا تُستخدم للإعلان."
+ "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise et son abonnement, jamais ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "أعضاء الشركة فقط حسب دورهم. لا يرى السائق إلا إدخالاته. يرى الناشر فقط معلومات الشركة واشتراكها، ولا يرى أبدًا رحلاتها ولا عملاءها ولا حساباتها. لا تُباع البيانات ولا تُستخدم للإعلان.",
+ "Il est en haut du logiciel, sur les factures et sur les rapports.": "يظهر في أعلى البرنامج وعلى الفواتير والتقارير.",
+ "Pas encore de logo. Il sera en haut du logiciel, sur les factures et sur les rapports.": "لا يوجد شعار بعد. سيظهر في أعلى البرنامج وعلى الفواتير والتقارير."
 }

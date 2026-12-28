@@ -195,7 +195,10 @@
       if (has('voyages')) acts += tuileAct('add', '#B45309', 'Nouveau voyage', 'Ajouter', 'data-act="tripNew"');
       if (has('clients')) acts += tuileAct('money', '#047857', 'Encaisser', 'Ouvrir', 'data-go="clients/1"');
     }
-    var h = '<section class="salut"><div class="grow"><h2>' + esc(mon ? (first ? 'Bonne semaine, ' + first + ' !' : 'Bonne semaine !') : (first ? 'Bonjour ' + first : 'Bonjour')) + '</h2><div class="small">' + sub + '</div>' +
+    /* Le haut de l'accueil, jusqu'aux périodes, sur fond blanc : sur téléphone, le logo de l'entreprise en grand (v52) ; sans logo, le PDG voit la touche pour l'ajouter */
+    var logo = G.logoTag('');
+    var h = '<div class="haut">' + (logo !== '' ? '<div class="h-logo">' + logo + '</div>' : is.owner() ? '<button type="button" class="h-logo vide" data-go="settings">' + IC('image', 20) + '<span>Ajoutez votre logo</span></button>' : '') +
+      '<section class="salut"><div class="grow"><h2>' + esc(mon ? (first ? 'Bonne semaine, ' + first + ' !' : 'Bonne semaine !') : (first ? 'Bonjour ' + first : 'Bonjour')) + '</h2><div class="small">' + sub + '</div>' +
       (mon ? '<div class="small">' + esc(WEEK_BOSS[U.weekOfYear() % WEEK_BOSS.length]) + '</div>' : '') + '</div></section>';
     if (is.viewer()) h += '<div class="card blue">Accès en lecture seule : vous voyez tout, en direct, sans pouvoir modifier.</div>';
     if (!(is.owner() && is.trial() && !is.locked())) h += planBanner();
@@ -211,7 +214,7 @@
     h += '<div class="deux-b"><button type="button" class="boite' + (al.length ? ' rouge' : '') + '" data-go="alerts">' + IC('warning', 22) + '<span class="grow"><b>' + esc('Alertes · ' + al.length) + '</b><small>' +
       esc(al.length ? al.slice(0, 2).map(function (x) { return x[0]; }).join(' · ') + (al.length > 2 ? '…' : '') : 'Rien à signaler') + '</small></span></button>' +
       '<button type="button" class="boite" data-act="todo">' + IC('check', 22) + '<span class="grow"><b>' + esc('À faire · ' + todo.length) + '</b><small>' +
-      esc(todo.length ? todo.slice(0, 2).map(function (x) { return x[0]; }).join(' · ') + (todo.length > 2 ? '…' : '') : 'Tout est à jour') + '</small></span></button></div>';
+      esc(todo.length ? todo.slice(0, 2).map(function (x) { return x[0]; }).join(' · ') + (todo.length > 2 ? '…' : '') : 'Tout est à jour') + '</small></span></button></div></div>';
     ctx.on('todo', function () {
       var sh = ui.sheet("À faire aujourd'hui", '<p class="small muted">' + esc(todo.length ? 'Touchez une ligne pour ouvrir sa page.' : 'Tout est à jour.') + '</p>' + todo.map(function (x, n) {
         return '<button type="button" class="kv dt-l" data-td="' + n + '"><span style="color:' + x[2] + '">' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></button>';

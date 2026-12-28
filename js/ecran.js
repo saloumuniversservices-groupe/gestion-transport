@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '51';
+  var APP_V = G.APP_V = '52';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -329,14 +329,27 @@
     return '<div class="field"><span>' + esc(title) + '</span><div class="row2 haut"><label class="btn">Prendre une photo<input type="file" accept="image/*" capture="environment" hidden data-photo-in></label>' +
       '<label class="btn ghost">Galerie<input type="file" accept="image/*" hidden data-photo-in></label></div><p class="small muted" data-photo-label>' + esc(text || "Aucune photo pour l'instant.") + '</p><img class="photo-prev" alt="" data-photo-prev hidden></div>';
   };
-  function encodePhoto(file, maxPx, maxBytes) {
+  /* La place du dessin dans une image à fond blanc : { x, y, w, h }, ou null s'il n'y a pas de blanc à couper */
+  function cropBox(im) {
+    var W = im.naturalWidth, H = im.naturalHeight, z = Math.min(1, 800 / Math.max(W, H)), w = Math.max(1, Math.round(W * z)), h = Math.max(1, Math.round(H * z));
+    var c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h);
+    var d = g.getImageData(0, 0, w, h).data, x0 = w, y0 = h, x1 = -1, y1 = -1, i, j, k;
+    for (j = 0; j < h; j++) for (i = 0; i < w; i++) { k = (j * w + i) * 4; if (Math.min(d[k], d[k + 1], d[k + 2]) < 225) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; } }
+    if (x1 < x0) return null;
+    x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(w, x1 + 3); y1 = Math.min(h, y1 + 3);
+    if ((x1 - x0) * (y1 - y0) > w * h * 0.95) return null;
+    return { x: Math.floor(x0 / z), y: Math.floor(y0 / z), w: Math.min(W, Math.ceil((x1 - x0) / z)), h: Math.min(H, Math.ceil((y1 - y0) / z)) };
+  }
+  /* crop : un logo, on coupe d'abord le blanc laissé autour (il se voit alors en grand partout) */
+  function encodePhoto(file, maxPx, maxBytes, crop) {
     return new Promise(function (ok, ko) {
       var url = URL.createObjectURL(file), im = new Image();
       im.onload = function () {
         try {
-          var sc = Math.min(1, maxPx / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round(im.naturalWidth * sc)); c.height = Math.max(1, Math.round(im.naturalHeight * sc));
-          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+          var b = (crop && cropBox(im)) || { x: 0, y: 0, w: im.naturalWidth, h: im.naturalHeight };
+          var sc = Math.min(1, maxPx / Math.max(b.w, b.h)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(b.w * sc)); c.height = Math.max(1, Math.round(b.h * sc));
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height);
           var q = 70, b64;
           for (;;) { b64 = c.toDataURL('image/jpeg', q / 100).replace(/^data:[^,]*,/, ''); if (b64.length * 3 / 4 <= maxBytes || q <= 30) break; q -= 10; }
           URL.revokeObjectURL(url); ok(b64);
@@ -640,8 +653,7 @@
   function buildMenu() {
     var m = document.getElementById('menu'); if (!m) return;
     var sc = cur.screen, has = G.has, is = G.is, h = '';
-    var lg = str(S.company && S.company.logo);
-    h += '<div class="m-top">' + (lg !== '' ? '<img class="m-logo" alt="" src="data:image/jpeg;base64,' + esc(lg) + '">' : '') + '<b data-notr>' + esc(S.companyName || 'Mon entreprise') + '</b><span>Gestion Transport Pro</span>' +
+    h += '<div class="m-top">' + G.logoTag('m-logo') + '<b data-notr>' + esc(S.companyName || 'Mon entreprise') + '</b><span>Gestion Transport Pro</span>' +
       '</div><div class="m-list">';   /* la recherche est dans la barre du haut (v50) */
     h += mItem('home', 'Accueil', null, sc === 'home', 'home');
     /* Rangement du 26/12/2026 (le propriétaire : « séparer les factures, les bons de carburant et les dépenses des chauffeurs, revoir les rubriques et les ranger ») */
@@ -751,9 +763,7 @@
     if (G.bar.busy(key)) return;
     t.innerHTML = '<div class="t-row">' + G.bar.foldBtn() + menuBtn + '<div class="t-co" data-notr>' + esc(S.companyName || 'Mon entreprise') + '</div><span class="gs-ici"></span>' + findBtn + G.bar.fullBtn() + clockHTML() +
       '<button type="button" class="t-ico" data-go="activity/0" aria-label="Reçus des chauffeurs">' + IC('bell', 24) + (unseen > 0 ? '<i>' + Math.min(unseen, 99) + '</i>' : '') + '</button>' +
-      '<button type="button" class="t-ico t-acc" data-act="account" aria-label="Mon compte">' + IC('person', 24) + '</button>' + whoHTML() + '</div>' +
-      /* sur téléphone : la case de recherche sous la barre ; elle ouvre la page Recherche (le Retour revient à l'accueil) */
-      '<button type="button" class="t-cherche" data-go="search">' + IC('search', 18) + '<span>Rechercher : voyage, client, véhicule…</span></button>';
+      '<button type="button" class="t-ico t-acc" data-act="account" aria-label="Mon compte">' + IC('person', 24) + '</button>' + whoHTML() + '</div>';   /* sur téléphone, la recherche est la petite loupe de la barre (v52) */
     G.bar.put(t, key);
     /* un nom long : les lettres se serrent un peu jusqu'à tenir sur deux lignes */
     var co = t.querySelector('.t-co'), px = parseFloat(getComputedStyle(co).fontSize) || 16;
@@ -925,18 +935,34 @@
     cur = parse(); render();
   });
   G.on('refresh', schedule);
-  /* Le logo de l'entreprise en décor, en arrière-plan de tout le logiciel, comme dans Gestion SU (demande du propriétaire, 26/12/2026) */
-  var decoSrc = null;
-  function decoLogo() {
-    var src = S.company ? str(S.company.logo) : '';
-    if (src === decoSrc) return;
-    decoSrc = src;
-    var st = document.getElementById('decoLogo');
-    if (!st) { st = document.createElement('style'); st.id = 'decoLogo'; document.head.appendChild(st); }
-    st.textContent = src === '' ? '' : '#main::after{background-image:url("data:image/jpeg;base64,' + src.replace(/[^A-Za-z0-9+/=]/g, '') + '")}';
-    document.body.classList.toggle('a-logo', src !== '');
+  /* Le logo de l'entreprise (v52), pareil pour chaque entreprise : net, sans rien derrière les textes. Le blanc laissé autour du dessin est coupé tout seul
+     (cropBox), dans le menu, en haut de l'accueil et dans les PDF ; G.logoTag(style) = l'image, G.logoImg() = l'image prête pour un PDF. */
+  var logoRaw = '', logoUrl = '', logoJob = Promise.resolve(null);
+  function logoSync() {
+    var src = S.company ? str(S.company.logo).replace(/[^A-Za-z0-9+/=]/g, '') : '';
+    if (src === logoRaw) return;
+    logoRaw = src; logoUrl = '';
+    logoJob = src === '' ? Promise.resolve(null) : new Promise(function (ok) {
+      var im = new Image(), raw = 'data:image/jpeg;base64,' + src;
+      function done(o, url) {
+        if (src === logoRaw) { logoUrl = url; [].forEach.call(document.querySelectorAll('[data-logo]'), function (x) { x.src = url; }); }
+        ok(o);
+      }
+      im.onerror = function () { ok(null); };
+      im.onload = function () {
+        try {
+          var b = cropBox(im); if (!b) { done(im, raw); return; }
+          var c = document.createElement('canvas'); c.width = b.w; c.height = b.h;
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, b.w, b.h); g.drawImage(im, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+          var o = new Image(), url = c.toDataURL('image/png'); o.onload = function () { done(o, url); }; o.onerror = function () { done(im, raw); }; o.src = url;
+        } catch (e) { done(im, raw); }
+      };
+      im.src = raw;
+    });
   }
-  G.on('refresh', decoLogo); G.on('session', decoLogo);
+  G.logoImg = function () { logoSync(); return logoJob; };
+  G.logoTag = function (cls) { logoSync(); return logoRaw === '' ? '' : '<img class="' + cls + '" data-logo alt=""' + (logoUrl !== '' ? ' src="' + logoUrl + '"' : '') + '>'; };
+  G.on('refresh', logoSync); G.on('session', logoSync);
   G.on('sync', updateSyncBar);
   G.on('toast', ui.toast);
   G.on('locked', function (t, m) { ui.confirm(t, m, "S'abonner", function () { G.go('abo'); }, false, 'Fermer'); });

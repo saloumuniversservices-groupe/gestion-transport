@@ -68,10 +68,10 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...VER, name: 'ver-depot-clients', hash: '#/comptes', full: 0, steps: [{ click: '[data-act=cptDep]', wait: 500 }, { select: ['select[name=from]', 'cli'], wait: 700 }], dit: ['Quel argent ?'] },
     /* Chaque pays (v45) : sa monnaie, ses moyens de paiement, ses banques ; les centimes arrondis ; un virement EFT ou InstaPay est déjà à la banque */
     /* Le logiciel dans l'application Android (application 3.1) : une fausse application note ce que le logiciel lui demande */
-    { ...TEL, name: 'appli-connexion', init: '', appli: { id: 'sarr@exemple.com', pw: 'bon' }, full: 0, wait: 1500, dit: ['Bonjour Mamadou'], app: ['ready'] },
+    { ...TEL, name: 'appli-connexion', init: '', appli: { id: 'sarr@exemple.com', pw: 'bon' }, full: 0, wait: 1500, dit: ['Mamadou'], app: ['ready'] },
     { ...TEL, name: 'appli-deja-ouvert', appli: {}, full: 0, wait: 1200, app: ['ready'] },
     { ...TEL, name: 'appli-mauvais-code', init: '', appli: { id: 'sarr@exemple.com', pw: 'faux' }, full: 0, wait: 1500, dit: ['Se connecter'], app: ['ready'] },
-    { ...TEL, name: 'appli-autre-compte', init: 'window.FAUX_USER={uid:"u9",email:"autre@exemple.com"};', appli: { id: 'sarr@exemple.com', pw: 'bon' }, full: 0, wait: 1800, dit: ['Bonjour Mamadou'], app: ['ready'] },
+    { ...TEL, name: 'appli-autre-compte', init: 'window.FAUX_USER={uid:"u9",email:"autre@exemple.com"};', appli: { id: 'sarr@exemple.com', pw: 'bon' }, full: 0, wait: 1800, dit: ['Mamadou'], app: ['ready'] },
     { ...TEL, name: 'appli-compte', appli: {}, full: 0, wait: 1200, steps: [{ eval: "GTP.common.account()", wait: 500 }, { click: '[data-x=lock]', wait: 600 }], dit: ['Application 3.1', 'Supprimer mon compte'], app: ['setLock true'] },
     { ...TEL, name: 'appli-deconnexion', appli: {}, full: 0, wait: 1200, steps: [{ eval: "GTP.logout()", wait: 500 }], app: ['logout'] },
     { ...TEL, name: 'appli-client', appli: {}, hash: '#/trip/v1', full: 0, wait: 1200, steps: [{ click: '[data-act=invPreview]', wait: 1800 }, { click: '[data-v=client]', wait: 700 }], app: ['share ', 'application/pdf', '221338001122'] },
@@ -80,6 +80,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'appli-langue', appli: {}, full: 0, wait: 1200, steps: [{ eval: "GTP_I18N.set('en')", wait: 600 }], app: ['setLang en'] },
     /* Accueil (v49) : Alertes et À faire, les périodes, puis les cases avec « Nouveau voyage » et « Encaisser » ; le nom long de l'entreprise sur un petit téléphone */
     { ...TEL, w: 360, name: 'accueil-nom-long', hash: '#/home', full: 1, steps: [{ eval: "GTP.S.companyName='Saloum univers Services groupe';GTP.S.company.name=GTP.S.companyName;GTP.homeHead()", wait: 300 }], dit: ['Nouveau voyage', 'Encaisser'] },
+    { ...TEL, name: 'accueil-sans-logo', init: U1 + 'window.FAUX_LOGO="";', hash: '#/home', full: 0, dit: ['Ajoutez votre logo'], steps: [] },
+    { ...TEL, name: 'accueil-ajouter-logo', init: U1 + 'window.FAUX_LOGO="";', hash: '#/home', full: 0, dit: ['Pas encore de logo.', 'Choisir le logo'], steps: [{ click: '.h-logo.vide', wait: 500 }] },
     { ...TEL, name: 'accueil-nouveau-voyage', hash: '#/home', full: 0, steps: [{ click: '.tuile[data-act=tripNew]', wait: 500 }], dit: ['Départ', 'Client'] },
     { ...TEL, name: 'accueil-encaisser', hash: '#/home', full: 0, steps: [{ click: '.tuile[data-go="clients/1"]', wait: 500 }], dit: ['Créances'] },
     { ...TEL, name: 'accueil-gestionnaire', init: U1 + GEST, hash: '#/home', full: 0 }, { ...TEL, name: 'accueil-observateur', init: U1 + OBS, hash: '#/home', full: 0, pasdit: ['Nouveau voyage'] },
@@ -417,7 +419,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { name: 'barre-gestionnaire', w: 1366, h: 768, init: U1 + GEST, steps: [{ type: ['.gs input', 'sa'], wait: 500 }], pasdit: ['CLIENTS (', 'FACTURES ('] },
     { name: 'barre-anglais', w: 1366, h: 768, init: "localStorage.setItem('gtp_lang','en');" + U1, steps: [{ type: ['.gs input', 'dakar'], wait: 500 }], dit: ['All'] },
     { name: 'barre-arabe', w: 1366, h: 768, init: "localStorage.setItem('gtp_lang','ar');" + U1, steps: [{ type: ['.gs input', 'dakar'], wait: 500 }] },
-    { name: 'barre-tel', w: 390, h: 800, init: U1, steps: [{ click: '.t-cherche' }], dit: ['Tapez au moins 2 lettres.'] },
+    { name: 'barre-tel', w: 390, h: 800, init: U1, steps: [{ click: '#top .t-find' }], dit: ['Tapez au moins 2 lettres.'] },
     { name: 'barre-tel-petit', w: 360, h: 700, init: U1 }, { name: 'barre-tel-menu', w: 390, h: 800, init: U1, steps: [{ click: '.t-menu' }, { eval: "if (document.querySelector('#menu').textContent.indexOf('Rechercher') >= 0) throw new Error('la recherche est encore dans le menu')" }] },
     { name: 'barre-tel-page', w: 360, h: 700, init: U1, hash: '#/trucks' }, { name: 'barre-tel-fiche', w: 360, h: 700, init: U1, hash: '#/alerts' },
     { ...TEL, name: 'barre-tel-filtre', hash: '#/search', steps: [{ type: ['[data-area=global]', 'sa'] }, { click: '.tab:has-text("Clients")', wait: 500 }], dit: ['CLIENTS ('], pasdit: ['VOYAGES ('] },
