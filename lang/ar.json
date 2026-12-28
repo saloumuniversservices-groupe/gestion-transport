@@ -2859,5 +2859,8 @@
  "Touchez « En voir plus » (le rond avec une flèche vers le bas). Sur un iPhone plus ancien, faites glisser la liste vers le haut.": "اضغط الدائرة الأخيرة التي فيها سهم إلى الأسفل. في iPhone أقدم، مرّر القائمة إلى الأعلى.",
  "Position introuvable pour l'instant": "تعذّر تحديد الموقع حاليًا",
  "Le logiciel réessaie tout seul.": "البرنامج يعيد المحاولة تلقائيًا.",
- "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise, son abonnement et des nombres d'utilisation (dernière ouverture, nombre de véhicules, de chauffeurs et de voyages), jamais le détail de ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "أعضاء الشركة فقط حسب دورهم. لا يرى السائق إلا إدخالاته. يرى الناشر فقط معلومات الشركة واشتراكها وأرقام الاستخدام (آخر فتح، وعدد المركبات والسائقين والرحلات)، ولا يرى أبدًا تفاصيل رحلاتها ولا عملاءها ولا حساباتها. لا تُباع البيانات ولا تُستخدم للإعلان."
+ "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise, son abonnement et des nombres d'utilisation (dernière ouverture, nombre de véhicules, de chauffeurs et de voyages), jamais le détail de ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "أعضاء الشركة فقط حسب دورهم. لا يرى السائق إلا إدخالاته. يرى الناشر فقط معلومات الشركة واشتراكها وأرقام الاستخدام (آخر فتح، وعدد المركبات والسائقين والرحلات)، ولا يرى أبدًا تفاصيل رحلاتها ولا عملاءها ولا حساباتها. لا تُباع البيانات ولا تُستخدم للإعلان.",
+ "+ Nouveau compte": "+ حساب جديد",
+ "+ Nouveau voyage": "+ رحلة جديدة",
+ "Voir ou modifier ›": "عرض أو تعديل ›"
 }

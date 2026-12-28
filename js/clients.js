@@ -194,7 +194,7 @@
     if (!cl) { ctx.head({ title: 'Client', back: true }); return '<div class="card"><p class="muted">Ce client est introuvable.</p></div>'; }
     var id = str(cl.id), bal = C.clientBalance(id), cc = D.clientCountry(cl);
     I.need(D.clientLang(cl));   /* sa langue est prête avant qu'on touche « Relancer » */
-    ctx.head({ title: str(cl.name), sub: (str(cl.phone) === '' ? '' : str(cl.phone) + ' · ') + PAYS.flag(cc ? cc[0] : '') + ' ' + I.nameOf(D.clientLang(cl)), back: true, action: G.has('clients') ? { label: 'Modifier', act: 'edit' } : null });
+    ctx.head({ title: str(cl.name), sub: (str(cl.phone) === '' ? '' : str(cl.phone) + ' · ') + PAYS.flag(cc ? cc[0] : '') + ' ' + I.nameOf(D.clientLang(cl)), back: true, action: G.has('clients') ? { label: 'Modifier le client', act: 'edit' } : null });
     ctx.on('edit', function () { editClient(cl, null); });
     ctx.on('remind', function () { remindClient(cl); });
     ctx.on('pay', function () { editPayment(null, '', id); });

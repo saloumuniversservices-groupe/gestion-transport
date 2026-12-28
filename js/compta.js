@@ -442,7 +442,7 @@
     if (!p || !G.canPay()) { ctx.head({ title: 'Salaire', back: true }); return card('<p class="muted">Cette fiche est introuvable.</p>'); }
     var mMs = payMonthMs(), month = C.monthKey(mMs), can = G.canPay() && !G.is.viewer() && !C.isClosed(mMs);
     var other = p[0].indexOf('d_') === 0 || p[0].indexOf('m_') === 0 ? null : find(S.staff, p[0]);
-    ctx.head({ title: p[1], sub: p[2] + ' · ' + payMonthLabel(), back: true, action: can ? { label: 'Salaire', act: 'salEdit' } : null });
+    ctx.head({ title: p[1], sub: p[2] + ' · ' + payMonthLabel(), back: true, action: can ? { label: 'Modifier le salaire', act: 'salEdit' } : null });
     ctx.on('salEdit', function () {
       if (!other) { editSalary(p); return; }
       ui.choose(p[1], [{ label: 'Modifier le salaire', value: 's' }, { label: "Modifier l'employé", value: 'e' }], function (v) { if (v === 's') editSalary(p); else editOtherEmployee(other); });

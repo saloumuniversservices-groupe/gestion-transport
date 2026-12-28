@@ -71,7 +71,7 @@
     var t = find(S.trucks, ctx.arg);
     if (!t) { ctx.head({ title: 'Véhicule', back: true }); return '<div class="card"><p class="muted">Ce véhicule est introuvable.</p></div>'; }
     var id = str(t.id), st = str(t.status), month = U.periodStart(2), curT = null;
-    ctx.head({ title: str(t.plate), sub: C.vtypeLabel(t) + (str(t.type) === '' ? '' : ' · ' + str(t.type)), back: true, action: G.has('flotte') && !G.is.viewer() ? { label: 'Modifier', act: 'edit' } : null });
+    ctx.head({ title: str(t.plate), sub: C.vtypeLabel(t) + (str(t.type) === '' ? '' : ' · ' + str(t.type)), back: true, action: G.has('flotte') && !G.is.viewer() ? { label: 'Modifier le véhicule', act: 'edit' } : null });
     ctx.on('edit', function () { editTruck(t); });
     ctx.on('oil', function () { G.editExpense(null, null, 'Vidange', id); });
     ctx.on('repair', function () { ui.choose('Entretien', [{ label: 'Pneus', value: 'Pneus' }, { label: 'Réparation', value: 'Réparation' }], function (v) { G.editExpense(null, null, v, id); }); });
@@ -397,7 +397,7 @@
     var d = find(S.drivers, ctx.arg);
     if (!d) { ctx.head({ title: 'Chauffeur', back: true }); return '<div class="card"><p class="muted">Ce chauffeur est introuvable.</p></div>'; }
     var id = str(d.id), acc = accessState(d), canRevoke = G.has('inviter') && !G.is.viewer() && acc === 'actif';
-    ctx.head({ title: str(d.name), sub: dash(str(d.phone)), back: true, action: (G.has('flotte') || canRevoke) && !G.is.viewer() ? { label: 'Modifier', act: 'edit' } : null });
+    ctx.head({ title: str(d.name), sub: dash(str(d.phone)), back: true, action: (G.has('flotte') || canRevoke) && !G.is.viewer() ? { label: 'Modifier le chauffeur', act: 'edit' } : null });
     ctx.on('edit', function () {
       if (!canRevoke) { editDriver(d); return; }
       var it = [];

@@ -149,7 +149,7 @@
 
   G.views.settings = function (ctx) {
     var co = S.company, owner = G.is.owner();
-    ctx.head({ title: "Infos de l'entreprise", sub: S.companyName, action: owner && !G.is.viewer() ? { label: 'Modifier', act: 'edit' } : null });
+    ctx.head({ title: "Infos de l'entreprise", sub: S.companyName, action: owner && !G.is.viewer() ? { label: 'Modifier les infos', act: 'edit' } : null });
     ctx.on('edit', editSettings);
     ctx.on('pay', function () { editPayMethods(G.country()); });
     if (!owner) return '<div class="card"><p class="muted">Seul le PDG voit et modifie les infos de l\'entreprise.</p></div>';

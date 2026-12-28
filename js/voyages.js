@@ -125,7 +125,7 @@
   G.views.trips = function (ctx) {
     var tab = parseInt(ctx.arg, 10) || 0; if (tab < 0 || tab > 3) tab = 0;
     G.tabs.trips = tab;
-    ctx.head({ title: 'Voyages', sub: S.trips.length + ' voyage' + (S.trips.length > 1 ? 's' : ''), action: G.has('voyages') ? { label: '+ Nouveau', act: 'tripNew' } : null });
+    ctx.head({ title: 'Voyages', sub: S.trips.length + ' voyage' + (S.trips.length > 1 ? 's' : ''), action: G.has('voyages') ? { label: '+ Nouveau voyage', act: 'tripNew' } : null });
     var h = G.tripTabs(tab);
     if (tab === 2) {
       var cs = U.newest(S.cTrips, 'cancelledAt');
@@ -345,7 +345,7 @@
       return '<div class="card"><p class="muted">' + (fresh[tripId] && Date.now() - fresh[tripId] < 8000 ? 'Enregistrement…' : S.trips.length || S.cTrips.length ? 'Ce voyage est introuvable.' : 'Chargement…') + '</p><button type="button" class="btn" data-go="trips/0">Voyages</button></div>';
     }
     var op = open(t), locked = C.isLocked(t), closed = C.isClosed(num(t.departAt)), price = num(t.price);
-    ctx.head({ title: C.route(t), sub: 'Départ ' + U.dateTime(num(t.departAt)), action: C.canEditTrip(t) ? { label: 'Modifier', act: 'edit' } : null, back: true });
+    ctx.head({ title: C.route(t), sub: 'Départ ' + U.dateTime(num(t.departAt)), action: C.canEditTrip(t) ? { label: 'Modifier le voyage', act: 'edit' } : null, back: true });
     var h = '<div class="tete"><div class="pills">' +
       ui.pill(op ? 'En route' : C.isArchived(t) ? 'Archivé' : locked ? 'Terminé · verrouillé' : 'Arrivé · à terminer', op ? AMBER : locked ? GREEN_BG : ORANGE_BG, op ? INK : locked ? DGREEN : ORANGE) +
       (str(t.truckPlate) !== '' ? '<span data-notr>' + ui.pill(str(t.truckPlate), NAVY2, '#fff') + '</span>' : '') +

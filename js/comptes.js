@@ -602,8 +602,8 @@
 
   /* ---------- La page « Comptes de l'entreprise » ---------- */
   function modeIcon(m) { return m === 'Espèces' ? 'money' : m === 'Chèques' ? 'doc' : 'phone_'; }
-  function tile(at, icon, c, name, v, nt) {
-    return '<button type="button" class="tuile" ' + at + '>' + ui.badge(icon, c, ui.tint(c, 0.86), 38) + '<span class="grow"><small' + (nt ? ' data-notr' : '') + '>' + esc(name) + '</small><b' + (v < 0 ? ' style="color:' + RED + '"' : '') + '>' + esc((v < 0 ? '− ' : '') + U.money(Math.abs(v))) + '</b><i>Voir le détail ›</i></span></button>';
+  function tile(at, icon, c, name, v, nt, ed) {   /* ed : un compte qu'on peut modifier */
+    return '<button type="button" class="tuile" ' + at + '>' + ui.badge(icon, c, ui.tint(c, 0.86), 38) + '<span class="grow"><small' + (nt ? ' data-notr' : '') + '>' + esc(name) + '</small><b' + (v < 0 ? ' style="color:' + RED + '"' : '') + '>' + esc((v < 0 ? '− ' : '') + U.money(Math.abs(v))) + '</b><i>' + (ed ? 'Voir ou modifier ›' : 'Voir le détail ›') + '</i></span></button>';
   }
   function modesAll(B) {   /* les cases du compte de départ : espèces, chaque moyen de l'entreprise, chèques, et ceux qui ont déjà reçu de l'argent */
     var o = ['Espèces'].concat(mobiles(), ['Chèques']); B.pays.forEach(function (x) { if (o.indexOf(x.m) < 0) o.push(x.m); }); return o;
@@ -630,7 +630,7 @@
     cliM = '';
     var B = K.book(); needOld(B);
     var op = L.filter(function (a) { return a.closed !== true; }), cl = L.filter(function (a) { return a.closed === true; }), MD = modesAll(B);
-    ctx.head({ title: "Comptes de l'entreprise", sub: op.length + (op.length > 1 ? ' comptes' : ' compte'), action: can ? { label: '+ Compte', act: 'cptNew' } : null });
+    ctx.head({ title: "Comptes de l'entreprise", sub: op.length + (op.length > 1 ? ' comptes' : ' compte'), action: can ? { label: '+ Nouveau compte', act: 'cptNew' } : null });
     var h = badNotice(ctx, B);
     if (B.un.length) h += ui.notice('money', B.un.length + (B.un.length > 1 ? ' sommes à ranger dans un compte' : ' somme à ranger dans un compte'), 'Ranger', 'data-go="comptes/ranger"', 'rouge');
     B.neg.forEach(function (id) { h += ui.notice('warning', '« ' + K.name(id) + ' » : ' + cash(B.bal[id]) + '. ' + I.t("Une entrée manque, ou une sortie est dans le mauvais compte."), 'Voir', 'data-go="compte/' + esc(id) + '"', 'rouge'); });
@@ -653,7 +653,7 @@
       (can && B.cli > 0 ? '<button type="button" class="btn full sous" data-act="cptVers">Verser à la banque</button>' : '') + '</section>';
     /* 2) les comptes de l'entreprise */
     h += '<section class="card cpt-b"><div class="cpt-t"><span class="grow"><b>' + esc("Comptes de l'entreprise") + '</b><small>' + esc("Banque, caisse… : l'argent déjà versé ou déposé") + '</small></span><b class="cpt-n" style="color:' + (B.co < 0 ? RED : GREEN) + '">' + esc(cash(B.co)) + '</b></div><div class="tuiles cpt">' + op.map(function (a) {
-      return tile('data-go="compte/' + esc(str(a.id)) + '"', KIND_I[str(a.kind)] || 'money', KIND_C[str(a.kind)] || BLUE, str(a.name), B.bal[str(a.id)], 1);
+      return tile('data-go="compte/' + esc(str(a.id)) + '"', KIND_I[str(a.kind)] || 'money', KIND_C[str(a.kind)] || BLUE, str(a.name), B.bal[str(a.id)], 1, can);
     }).join('') + '</div>' + (can ? '<div class="row2 sous"><button type="button" class="btn" data-act="cptDep">Faire un dépôt</button><button type="button" class="btn ghost" data-act="cptOut">' + esc("Retirer de l'argent") + '</button></div>' : '') + '</section>';
     var stn = 0; S.stations.forEach(function (s) { stn += C.stationBalance(str(s.id))[2]; });
     var wd = withDrivers();
@@ -670,7 +670,7 @@
   function cliPage(ctx, can) {
     var B = K.book(), MD = modesAll(B); needOld(B);
     cliM = ctx.arg === 'clients' ? '' : ctx.arg.slice(8);
-    ctx.head({ title: 'Paiements des clients', sub: 'Pas encore versés à la banque', action: can && B.cli > 0 ? { label: 'Verser', act: 'cptVers' } : null });
+    ctx.head({ title: 'Paiements des clients', sub: 'Pas encore versés à la banque', action: can && B.cli > 0 ? { label: 'Verser à la banque', act: 'cptVers' } : null });
     var all = B.pays.filter(function (x) { return cliM === '' || x.m === cliM; }).sort(function (a, b) { return U.startOfDay(b.r.d) - U.startOfDay(a.r.d) || b.r.at - a.r.at; });
     var ve = B.mv.filter(function (r) { return r.tr && /_a$/.test(r.k) && isCli(r.acc) && (cliM === '' || r.acc === CLI + cliM); }), s = ui.since(per), wait = 0;
     all.forEach(function (x) { wait += x.rest; });
@@ -724,7 +724,7 @@
     if (!a) { ctx.head({ title: 'Compte' }); return '<div class="card"><p class="muted">Compte introuvable.</p></div>'; }
     if (!S.cashReady) { ctx.head({ title: str(a.name) }); return LOAD; }
     var B = K.book(), v = B.bal[id], dep = B.dep[id], l = B.mv.filter(function (r) { return r.acc === id; }), can = !G.is.viewer(); needOld(B);
-    ctx.head({ title: str(a.name), sub: I.t(KIND_N[str(a.kind)] || '') + (str(a.mode) ? ' · ' + str(a.mode) : '') + (a.closed === true ? ' · ' + I.t('fermé') : isHab(a) && K.open(modeOfAcc(a)).length > 1 ? ' · ' + I.t('compte habituel') : ''), action: can ? { label: 'Modifier', act: 'cptEdit' } : null });
+    ctx.head({ title: str(a.name), sub: I.t(KIND_N[str(a.kind)] || '') + (str(a.mode) ? ' · ' + str(a.mode) : '') + (a.closed === true ? ' · ' + I.t('fermé') : isHab(a) && K.open(modeOfAcc(a)).length > 1 ? ' · ' + I.t('compte habituel') : ''), action: can ? { label: 'Modifier le compte', act: 'cptEdit' } : null });
     ctx.on('cptEdit', function () { editAccount(a); }); ctx.on('cptCount', function () { count(a); }); ctx.on('cptDep', function () { if (str(a.kind) === 'banque') deposit('', id); else deposit(id, ''); }); ctx.on('cptOut', function () { takeOut(id); });
     var inM = monthOf(l, function (r) { return r.a > 0 ? r.a : 0; }), outM = monthOf(l, function (r) { return r.a < 0 ? -r.a : 0; });
     ctx.on('stat', function (x) {

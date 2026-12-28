@@ -940,3 +940,8 @@ a.a-verif { text-decoration: none; }
   .hero, .tete { margin-inline: calc(-1 * max(14px, env(safe-area-inset-left))) calc(-1 * max(14px, env(safe-area-inset-right))); padding-inline: max(18px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-right)); }
   .auth { padding-inline: max(18px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-right)); }
 }
+
+/* La touche orange du haut dit toujours ce qu'elle fait : « Modifier le compte », « + Nouveau voyage » (v68) */
+.t-fait { flex: none; white-space: nowrap; }
+@media (max-width: 699px), (min-width: 1000px) and (max-width: 1199px) { #top .t-fait { white-space: normal; max-width: 112px; padding: 6px 10px; line-height: 1.2; font-size: 14px; text-align: center; } .t-fait svg { display: none; } }
+@media (max-width: 400px) { #top .t-fait { max-width: 102px; padding: 6px 7px; font-size: 13px; } }

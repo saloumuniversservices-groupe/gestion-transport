@@ -77,7 +77,7 @@
     if (!s) { ctx.head({ title: 'Comptes station', back: true }); return '<div class="card"><p class="muted">Cette station est introuvable.</p></div>'; }
     var sid = str(s.id), bal = C.stationBalance(sid), avg = C.avgFill(sid);
     var sub = str(s.city) + (str(s.phone) === '' ? '' : (str(s.city) === '' ? '' : ' · ') + str(s.phone));
-    ctx.head({ title: str(s.name), sub: sub || null, back: true, action: G.canEditStations() ? { label: 'Modifier', act: 'edit' } : null });
+    ctx.head({ title: str(s.name), sub: sub || null, back: true, action: G.canEditStations() ? { label: 'Modifier la station', act: 'edit' } : null });
     ctx.on('edit', function () { editStation(s); });
     ctx.on('deposit', function () { editDeposit(s); });
     ctx.on('statement', function () { statementDialog(s); });
