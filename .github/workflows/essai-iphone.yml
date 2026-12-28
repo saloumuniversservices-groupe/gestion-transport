@@ -3,8 +3,9 @@ on: { push: { branches: ['essai-iphone'] } }
 permissions: { contents: read }
 jobs:
   essai:
-    runs-on: macos-latest
-    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - run: bash essai-ios/essai.sh
