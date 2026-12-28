@@ -36,8 +36,11 @@ xcodebuild build-for-testing -project Essai.xcodeproj -scheme Test -destination 
 for k in 1 2 3; do xcrun simctl openurl $U "https://localhost:8443/" && break; sleep 15; done; sleep 20
 echo "$U" > /tmp/appareil
 passe() { xcodebuild test-without-building -project Essai.xcodeproj -scheme Test -destination "id=$U" -derivedDataPath /tmp/dd -only-testing:Test/Essai/$1 2>&1 | grep -E "^(ETAPE|TOUCHE|PAS TROUVE|APP|ECRAN|DIT)|error:|Test Case|failed" | cut -c1-300; }
-passe testSafari
+route() { xcrun simctl location $U start --speed=20 --interval=2 14.6928,-17.4467 14.7391,-17.2600 14.7167,-17.0900 14.4200,-16.9600; }
+# la position disparaît 20 secondes après le départ, puis revient 25 secondes plus tard
+( for i in $(seq 1 400); do grep -q '"seul":true.*"suivi":"v1"' /tmp/journal.txt && break; sleep 2; done; sleep 30; date -u "+POSITION coupée %H:%M:%S"; xcrun simctl location $U clear; sleep 25; route; date -u "+POSITION revenue %H:%M:%S" ) > /tmp/coupure.txt 2>&1 &
 passe testChauffeur
+cat /tmp/coupure.txt
 xcrun simctl terminate $U com.apple.webapp 2>/dev/null; xcrun simctl openurl $U "https://localhost:8444/"; sleep 14
 passe testPdg
 echo "=== JOURNAL"; cut -c1-1000 /tmp/journal.txt | tail -150

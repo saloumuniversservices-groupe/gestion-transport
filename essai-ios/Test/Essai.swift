@@ -80,13 +80,13 @@ final class Essai: XCTestCase {
             l.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(forDuration: 0.05, thenDragTo: l.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))); sleep(1)
         }
         _ = bouton(l, "Valider et démarrer"); vue(p + "05-question"); arbre(bord, p + "question"); autorise(); sleep(4); vue(p + "06-bonne-route"); autorise()
-        _ = bouton(l, "Merci", 3); sleep(3); vue(p + "07-suivi"); arbre(l, p + "suivi"); sleep(40); vue(p + "08-suivi-40s")
+        _ = bouton(l, "Merci", 3); sleep(3); vue(p + "07-suivi"); arbre(l, p + "suivi"); for k in 0..<4 { sleep(22); vue(p + "08-suivi-\(k)") }
         XCUIDevice.shared.press(.home); print("DIT autre application"); sleep(30); rouvre(); sleep(6); vue(p + "09-revenu")
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); print("DIT écran éteint"); sleep(25)
         XCUIDevice.shared.press(.home); sleep(2); bord.swipeUp(); sleep(4); vue(p + "10-rallume"); if l.state != .runningForeground { rouvre(); sleep(5) }
         _ = bouton(l, "Dépense"); vue(p + "11-depense"); _ = bouton(l, "Péage"); vue(p + "12-peage")
         let c = l.webViews.textFields.firstMatch; if c.waitForExistence(timeout: 3) { c.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(2); l.typeText("3000"); sleep(1); vue(p + "13-clavier") }
-        _ = bouton(l, "Prendre une photo"); sleep(2); vue(p + "14-photo"); arbre(l, p + "photo")
+        for m in ["OK", "Terminé", "Done"] { let e = l.buttons.matching(NSPredicate(format: "label ==[c] %@", m)).firstMatch; if e.exists && e.isHittable { e.tap(); print("DIT clavier fermé"); sleep(1); break } }; touche(l, ["Prendre une photo"]); sleep(3); vue(p + "14-photo"); arbre(l, p + "photo")
     }
     func testSafari() throws {
         continueAfterFailure = true; safari.activate(); sleep(3)
@@ -95,7 +95,7 @@ final class Essai: XCTestCase {
     }
     func testChauffeur() throws {
         continueAfterFailure = true; installe("a"); let l = ouvre("Transport Pro")
-        parcours(l, "b") { XCUIDevice.shared.press(.home); sleep(1); self.bord.icons["Transport Pro"].tap() }
+        parcours(l, "b") { _ = self.ouvre("Transport Pro") }
         l.terminate(); sleep(1); _ = ouvre("Transport Pro"); vue("b16-rouvert"); autorise()
         _ = bouton(l, "Carburant"); sleep(3); autorise(); vue("b17-bon")
         XCUIDevice.shared.orientation = .landscapeLeft; sleep(3); vue("b18-couche"); XCUIDevice.shared.orientation = .portrait; sleep(2)
@@ -106,9 +106,6 @@ final class Essai: XCTestCase {
         let l = ouvre("PDG Essai"); vue("d01-ouvert"); arbre(l, "d-ouvert")
         l.swipeUp(); l.swipeUp(); l.swipeUp(); l.swipeUp(); sleep(1); vue("d02-bas"); l.swipeDown(velocity: .fast); l.swipeDown(velocity: .fast); l.swipeDown(velocity: .fast); l.swipeDown(velocity: .fast); sleep(1)
         _ = bouton(l, "Menu"); vue("d03-menu"); _ = bouton(l, "Factures"); sleep(1); vue("d04-factures"); arbre(l, "d-factures")
-        touche(l, ["FAC-2026-0008"]); vue("d05-facture"); _ = bouton(l, "Voir"); sleep(4); vue("d06-voir"); arbre(l, "d-voir")
-        _ = bouton(l, "Partager", 5, dernier: true); sleep(6); vue("d07-partage"); arbre(l, "d-partage")
-        for m in ["Fermer", "header.closeButton"] { let e = l.buttons[m].firstMatch; if e.exists && e.isHittable { e.tap(); print("TOUCHE \(m)"); sleep(2); break } }
-        vue("d08-apres"); _ = bouton(l, "Imprimer"); sleep(4); vue("d09-imprimer"); arbre(l, "d-imprimer"); arbre(bord, "d-imprimer-bord")
+        touche(l, ["FAC-2026-0008"]); vue("d05-facture"); _ = bouton(l, "Imprimer"); sleep(6); vue("d09-imprimer")
     }
 }
