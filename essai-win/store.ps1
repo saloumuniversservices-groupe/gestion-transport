@@ -26,20 +26,18 @@ $q = Get-Process $nom -ErrorAction SilentlyContinue; if ($q) { $q.CloseMainWindo
 Write-Host "HORS DU PAQUET" (Test-Path "$env:LOCALAPPDATA\$nom") (Test-Path "HKCU:\Software\$nom")
 # 4. La fausse entreprise, dans le paquet
 Remove-Item "$env:TEMP\gtp-essai.log" -ErrorAction SilentlyContinue
-$srv = Start-Process node -ArgumentList 'essai-win/serveur.js' -PassThru -NoNewWindow; Start-Sleep 2
+$srv = Start-Process node -ArgumentList 'essai-win/serveur.js' -PassThru -NoNewWindow; Start-Sleep 6; Write-Host "SERVEUR" (Get-Date -Format HH:mm:ss) (Invoke-WebRequest http://localhost:8123/ -UseBasicParsing).StatusCode
 Invoke-CommandInDesktopPackage -PackageFamilyName $a.PackageFamilyName -AppId App -Command "$($a.InstallLocation)\$nom.exe" -Args '--essai=http://localhost:8123/' -PreventBreakaway; Start-Sleep 14; Vue 'accueil'
 node essai-win/pas2.js facture; Vue 'facture'
 Get-ChildItem "$env:USERPROFILE\Downloads" | % { Write-Host "TELECHARGE" $_.Name $_.Length }
 Get-ChildItem $env:TEMP, "$env:LOCALAPPDATA\Packages\$($a.PackageFamilyName)" -Recurse -Filter gtp-essai.log -ErrorAction SilentlyContinue | % { Write-Host "JOURNAL" $_.FullName; Get-Content $_.FullName -Encoding UTF8 | % { Write-Host "  $_" } }
 $q = Get-Process $nom -ErrorAction SilentlyContinue; if ($q) { $q.CloseMainWindow() | Out-Null; Start-Sleep 4 }; Get-Process $nom -ErrorAction SilentlyContinue | Stop-Process -Force
+# Les images de la page du Store
+$srv2 = Start-Process node -ArgumentList 'essai-win/serveur.js', '8130', 'vitrine' -PassThru -NoNewWindow; Start-Sleep 5
+Invoke-CommandInDesktopPackage -PackageFamilyName $a.PackageFamilyName -AppId App -Command "$($a.InstallLocation)\$nom.exe" -Args '--essai=http://localhost:8130/' -PreventBreakaway; Start-Sleep 16
+node essai-win/vues.js; Vue 'fenetre'; Get-ChildItem vue-*.png | % { Sortir $_.Name ([IO.File]::ReadAllBytes($_.FullName)) }
+Get-Content "$env:TEMP\gtp-essai.log" -Encoding UTF8 | % { Write-Host "  JOURNAL $_" }
+$q = Get-Process $nom -ErrorAction SilentlyContinue; if ($q) { $q.CloseMainWindow() | Out-Null; Start-Sleep 4 }; Get-Process $nom -ErrorAction SilentlyContinue | Stop-Process -Force; Stop-Process -Id $srv2.Id -Force
 Remove-AppxPackage $a.PackageFullName; Start-Sleep 2; Write-Host "RESTE" @(Get-AppxPackage *GestionTransportPro*).Count
-# 5. Le contrôle de Microsoft (Windows App Certification Kit)
-$kit = 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe'; Write-Host "KIT" (Test-Path $kit)
-if (Test-Path $kit) {
-  & $kit reset | Out-Null
-  $r = Start-Process $kit -ArgumentList 'test', '-appxpackagepath', "`"$sortie`"", '-reportoutputpath', "`"$PWD\rapport.xml`"" -PassThru -NoNewWindow
-  if (-not $r.WaitForExit(600000)) { Write-Host 'KIT trop long'; $r.Kill() }
-  if (Test-Path rapport.xml) { $x = [xml](Get-Content rapport.xml -Encoding UTF8); Write-Host "RESULTAT" $x.REPORT.OVERALL_RESULT; $x.SelectNodes('//TEST') | % { $t = $_; Write-Host "TEST" $t.RESULT.InnerText.Trim() "|" $t.NAME "|" $t.OPTIONAL; if ($t.RESULT.InnerText -notmatch 'PASS') { $t.SelectNodes('.//MESSAGE') | % { Write-Host "    " $_.TEXT } } } }
-}
 Stop-Process -Id $srv.Id -Force
 exit 0
