@@ -833,15 +833,16 @@ details.dt-g > summary .dt-ft { color: var(--ink); }
 #content > .card + .row2, #content > .link + .row2 { margin-top: 12px; }
 #content > .row2 + .btn { margin-top: 10px; }
 
-/* ---------- Accueil sur téléphone (v52) : le haut de la page, jusqu'aux périodes, est à l'entreprise : son logo en grand sur fond blanc, puis le bonjour, Alertes et À faire ---------- */
+/* ---------- Accueil sur téléphone (v52, v55) : le haut de la page est à l'entreprise. Le logo est comme dans le menu : dans un cadre blanc, sur le bleu de la barre,
+   et à la même hauteur des deux côtés (--h-logo) ; puis le bonjour, Alertes et À faire sur fond blanc, jusqu'aux périodes ---------- */
 .h-logo { display: none; }
 @media (max-width: 999px) {
-  .accueil > .haut { background: #fff; margin-inline: -14px; padding: 10px 14px 14px; border-bottom: 1px solid #C9D3E8; }
-  /* toute la largeur (v53) ; un logo carré ou haut s'arrête à 200 px de haut */
-  .m-logo { height: auto; min-height: 70px; max-height: 172px; }
-  .h-logo { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; }
-  .h-logo img { display: block; width: 100%; height: auto; max-height: 200px; object-fit: contain; }
-  .h-logo.vide { min-height: 52px; gap: 8px; border: 1.5px dashed #C9D3E8; border-radius: 14px; background: var(--blue-bg); color: var(--blue); font-size: 14px; font-weight: 700; }
-  .haut .salut { padding-top: 8px; }
+  body { --h-logo: 160px; }
+  .accueil > .haut { display: flow-root; background: #fff; margin-inline: -14px; padding: 0 14px 14px; border-bottom: 1px solid #C9D3E8; }
+  .m-logo { height: var(--h-logo); }
+  .h-logo { display: block; margin-inline: -14px; padding: 4px 14px 14px; background: var(--navy); }
+  .h-logo img { display: block; width: 100%; height: var(--h-logo); object-fit: contain; background: #fff; border-radius: 14px; padding: 8px 10px; }
+  .h-logo.vide { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin: 0; margin-top: 12px; padding: 0; gap: 8px; border: 1.5px dashed #C9D3E8; border-radius: 14px; background: var(--blue-bg); color: var(--blue); font-size: 14px; font-weight: 700; }
+  .haut .salut { padding-top: 12px; }
   .haut .salut .small { color: #374151; }
 }
