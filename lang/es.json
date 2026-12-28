@@ -2793,5 +2793,14 @@
  "Ouvrez le menu « Fichier ».": "Abra el menú «Archivo».",
  "Touchez « Ajouter au Dock ».": "Haga clic en «Añadir al Dock».",
  "Ouvrez cette page avec Google Chrome ou Microsoft Edge pour installer le logiciel.": "Abra esta página con Google Chrome o Microsoft Edge para instalar el programa.",
- "Gestion Transport Pro": "Gestion Transport Pro"
+ "Gestion Transport Pro": "Gestion Transport Pro",
+ "Le logiciel aura son icône sur votre ordinateur et s'ouvrira dans sa propre fenêtre, sans Chrome.": "El programa tendrá su icono en su ordenador y se abrirá en su propia ventana, sin Chrome.",
+ "Télécharger pour Windows": "Descargar para Windows",
+ "Ouvrez le fichier téléchargé. Si le navigateur hésite, touchez « Conserver ».": "Abra el archivo descargado. Si el navegador duda, haga clic en «Conservar».",
+ "Si Windows affiche « Windows a protégé votre ordinateur », touchez « Informations complémentaires », puis « Exécuter quand même ».": "Si Windows muestra «Windows protegió su PC», haga clic en «Más información» y luego en «Ejecutar de todas formas».",
+ "À la fin, touchez « Fermer » : le logiciel s'ouvre, et son icône reste sur le bureau.": "Al final, haga clic en «Terminar»: el programa se abre y su icono queda en el escritorio.",
+ "Ou l'installer avec ce navigateur": "O instalarlo con este navegador",
+ "WhatsApp s'ouvre : faites Ctrl + V pour joindre le fichier.": "WhatsApp se abre: pulse Ctrl + V para adjuntar el archivo.",
+ "Fichier copié : faites Ctrl + V dans WhatsApp ou un e-mail.": "Archivo copiado: pulse Ctrl + V en WhatsApp o en un correo.",
+ "Le fichier ne se copie pas : touchez « Télécharger ».": "El archivo no se puede copiar: haga clic en «Descargar»."
 }

@@ -2793,5 +2793,14 @@
  "Ouvrez le menu « Fichier ».": "افتح قائمة «ملف».",
  "Touchez « Ajouter au Dock ».": "اضغط «إضافة إلى Dock».",
  "Ouvrez cette page avec Google Chrome ou Microsoft Edge pour installer le logiciel.": "افتح هذه الصفحة باستخدام Google Chrome أو Microsoft Edge لتثبيت البرنامج.",
- "Gestion Transport Pro": "Gestion Transport Pro"
+ "Gestion Transport Pro": "Gestion Transport Pro",
+ "Le logiciel aura son icône sur votre ordinateur et s'ouvrira dans sa propre fenêtre, sans Chrome.": "ستكون للبرنامج أيقونة على حاسوبك ويفتح في نافذته الخاصة، بدون Chrome.",
+ "Télécharger pour Windows": "تنزيل لويندوز",
+ "Ouvrez le fichier téléchargé. Si le navigateur hésite, touchez « Conserver ».": "افتح الملف الذي تم تنزيله. إذا تردد المتصفح، اضغط «احتفاظ».",
+ "Si Windows affiche « Windows a protégé votre ordinateur », touchez « Informations complémentaires », puis « Exécuter quand même ».": "إذا أظهر ويندوز رسالة حماية الحاسوب، اضغط «مزيد من المعلومات» ثم «التشغيل على أي حال».",
+ "À la fin, touchez « Fermer » : le logiciel s'ouvre, et son icône reste sur le bureau.": "في النهاية، اضغط «إنهاء»: يفتح البرنامج وتبقى أيقونته على سطح المكتب.",
+ "Ou l'installer avec ce navigateur": "أو ثبّته بهذا المتصفح",
+ "WhatsApp s'ouvre : faites Ctrl + V pour joindre le fichier.": "يفتح واتساب: اضغط Ctrl + V لإرفاق الملف.",
+ "Fichier copié : faites Ctrl + V dans WhatsApp ou un e-mail.": "تم نسخ الملف: اضغط Ctrl + V في واتساب أو في بريد إلكتروني.",
+ "Le fichier ne se copie pas : touchez « Télécharger ».": "لا يمكن نسخ الملف: اضغط «تنزيل»."
 }

@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '59';
+  var APP_V = G.APP_V = '60';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -616,6 +616,8 @@
   G.chooseLanguage = chooseLanguage;
   /* la page du site où un chauffeur télécharge l'application Android (v58) */
   G.appPage = function () { return 'https://saloumuniversservices-groupe.com/transport' + (I.lang && I.lang !== 'fr' ? '?l=' + I.lang : ''); };
+  /* Le programme Windows (outils/windows), sur le site : toujours la même adresse, le fichier est remplacé à chaque version. */
+  G.winFile = 'https://saloumuniversservices-groupe.com/app/gestion-transport-pro-windows.exe';
   function showDriver() {
     shellOn = false; closeSheets();
     app.innerHTML = '<div class="auth"><div class="auth-in"><div class="auth-top"><img src="img/icon-192.png" alt=""><b>Gestion Transport Pro</b></div>' +

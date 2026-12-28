@@ -55,3 +55,35 @@
     G.logout = function () { return Promise.resolve(out()).then(function () { A.logout(); }, function () { A.logout(); }); };
   });
 })();
+
+/* Le programme Windows (outils/windows, v60 ; le propriétaire, 28/12/2026 : « sur ordinateur, ça doit marcher sans Chrome ») : le logiciel dans sa propre
+   fenêtre. Un document à envoyer est copié par le programme : on n'a qu'à le coller (Ctrl + V) dans WhatsApp ou un e-mail ; il est aussi dans Téléchargements. */
+(function () {
+  'use strict';
+  var v = /GestionTransportPro-Windows\/([\d.]+)/.exec(navigator.userAgent), H = window.chrome && window.chrome.webview;
+  if (!v || !H) return;
+  window.GTP_WIN = v[1];
+  function put(o, k, f) { try { Object.defineProperty(o, k, { value: f, configurable: true, writable: true }); } catch (e) { o[k] = f; } }
+  function wa(d) { window.open('https://wa.me/' + (d.to || '') + '?text=' + encodeURIComponent(d.text || ''), '_blank', 'noopener'); }
+  put(navigator, 'canShare', function (d) { var f = d && d.files; return !f || (f.length === 1 && /\.(pdf|jpe?g|png|csv)$/i.test(f[0].name)); });
+  put(navigator, 'share', function (d) {
+    d = d || {}; var f = d.files && d.files[0];
+    if (!f) { wa({ text: [d.text, d.url].filter(Boolean).join('\n') }); return Promise.resolve(); }
+    return new Promise(function (ok, no) {
+      var r = new FileReader(); r.onerror = no;
+      r.onload = function () {
+        H.addEventListener('message', function fini(e) {
+          if (!e.data || e.data.t !== 'copie') return;
+          H.removeEventListener('message', fini);
+          var T = window.GTP.ui.toast;
+          if (!e.data.ok) { T('Le fichier ne se copie pas : touchez « Télécharger ».'); no(); return; }
+          var w = !!(d.to || d.text); if (w) wa(d);
+          T(w ? 'WhatsApp s\'ouvre : faites Ctrl + V pour joindre le fichier.' : 'Fichier copié : faites Ctrl + V dans WhatsApp ou un e-mail.');
+          ok();
+        });
+        H.postMessage({ t: 'copier', nom: f.name, b64: String(r.result).replace(/^data:[^,]*,/, '') });
+      };
+      r.readAsDataURL(f);
+    });
+  });
+})();
