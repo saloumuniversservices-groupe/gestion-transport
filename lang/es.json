@@ -2753,5 +2753,21 @@
  "{n} jours offerts": "{n} días gratis",
  "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise et son abonnement, jamais ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "Solo los miembros de la empresa, según su función. Un conductor solo ve sus propios registros. El editor solo ve los datos de la empresa y su suscripción, nunca sus viajes, clientes ni cuentas. Los datos no se venden ni se usan para publicidad.",
  "Il est en haut du logiciel, sur les factures et sur les rapports.": "Está en la parte superior del programa, en las facturas y en los informes.",
- "Pas encore de logo. Il sera en haut du logiciel, sur les factures et sur les rapports.": "Aún no hay logo. Estará en la parte superior del programa, en las facturas y en los informes."
+ "Pas encore de logo. Il sera en haut du logiciel, sur les factures et sur les rapports.": "Aún no hay logo. Estará en la parte superior del programa, en las facturas y en los informes.",
+ "Payer avec Wave": "Pagar con Wave",
+ "Payer {n} FCFA avec Wave": "Pagar {n} FCFA con Wave",
+ "Abonnement, TVA incluse": "Suscripción, IVA incluido",
+ "Frais de paiement Wave": "Gastos de pago de Wave",
+ "Total à payer": "Total a pagar",
+ "Vous confirmez dans Wave. L'abonnement s'active tout seul et votre facture est prête tout de suite.": "Usted confirma en Wave. La suscripción se activa sola y su factura está lista enseguida.",
+ "Payer autrement": "Pagar de otra forma",
+ "Nous préparons votre paiement…": "Estamos preparando su pago…",
+ "Ouvrir Wave": "Abrir Wave",
+ "Confirmez dans Wave, puis revenez ici : cette page se met à jour toute seule. Sur un ordinateur, scannez le code avec votre téléphone.": "Confirme en Wave y vuelva aquí: esta página se actualiza sola. En un ordenador, escanee el código con su teléfono.",
+ "En attente de votre paiement…": "Esperando su pago…",
+ "Paiement reçu. Merci !": "Pago recibido. ¡Gracias!",
+ "Cette demande est fermée. Si vous n'avez pas payé, recommencez.": "Esta solicitud está cerrada. Si no ha pagado, empiece de nuevo.",
+ "Wave ne répond pas. Réessayez dans un instant, ou payez autrement.": "Wave no responde. Inténtelo de nuevo en un momento o pague de otra forma.",
+ "Vous avez trop de véhicules pour cette formule. Choisissez la formule au-dessus.": "Tiene demasiados vehículos para esta fórmula. Elija la fórmula superior.",
+ "Trop de demandes. Réessayez dans une heure, ou payez autrement.": "Demasiadas solicitudes. Inténtelo dentro de una hora o pague de otra forma."
 }

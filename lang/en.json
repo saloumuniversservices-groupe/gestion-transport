@@ -2753,5 +2753,21 @@
  "{n} jours offerts": "{n} free days",
  "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise et son abonnement, jamais ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "Only the company's members, according to their role. A driver only sees their own entries. The publisher only sees the company's details and its subscription, never its trips, customers or accounts. The data is neither sold nor used for advertising.",
  "Il est en haut du logiciel, sur les factures et sur les rapports.": "It is at the top of the software, on invoices and on reports.",
- "Pas encore de logo. Il sera en haut du logiciel, sur les factures et sur les rapports.": "No logo yet. It will be at the top of the software, on invoices and on reports."
+ "Pas encore de logo. Il sera en haut du logiciel, sur les factures et sur les rapports.": "No logo yet. It will be at the top of the software, on invoices and on reports.",
+ "Payer avec Wave": "Pay with Wave",
+ "Payer {n} FCFA avec Wave": "Pay {n} FCFA with Wave",
+ "Abonnement, TVA incluse": "Subscription, VAT included",
+ "Frais de paiement Wave": "Wave payment fee",
+ "Total à payer": "Total to pay",
+ "Vous confirmez dans Wave. L'abonnement s'active tout seul et votre facture est prête tout de suite.": "You confirm in Wave. The subscription starts by itself and your invoice is ready right away.",
+ "Payer autrement": "Pay another way",
+ "Nous préparons votre paiement…": "We are preparing your payment…",
+ "Ouvrir Wave": "Open Wave",
+ "Confirmez dans Wave, puis revenez ici : cette page se met à jour toute seule. Sur un ordinateur, scannez le code avec votre téléphone.": "Confirm in Wave, then come back here: this page updates by itself. On a computer, scan the code with your phone.",
+ "En attente de votre paiement…": "Waiting for your payment…",
+ "Paiement reçu. Merci !": "Payment received. Thank you!",
+ "Cette demande est fermée. Si vous n'avez pas payé, recommencez.": "This request is closed. If you have not paid, start again.",
+ "Wave ne répond pas. Réessayez dans un instant, ou payez autrement.": "Wave is not responding. Try again in a moment, or pay another way.",
+ "Vous avez trop de véhicules pour cette formule. Choisissez la formule au-dessus.": "You have too many vehicles for this plan. Choose the plan above.",
+ "Trop de demandes. Réessayez dans une heure, ou payez autrement.": "Too many requests. Try again in an hour, or pay another way."
 }

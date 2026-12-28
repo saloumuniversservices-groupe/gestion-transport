@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gestion Transport Pro</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#13213F">
+<link rel="icon" href="img/icon-192.png">
+<style>
+body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #13213F; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #13213F; }
+main { background: #fff; border-radius: 18px; border-bottom: 5px solid #F59E0B; padding: 28px 24px; margin: 20px; max-width: 380px; text-align: center; }
+img { width: 72px; height: 72px; border-radius: 16px; }
+h1 { font-size: 22px; margin: 14px 0 6px; }
+p { margin: 0 0 18px; color: #4B5563; }
+a { display: block; padding: 13px 18px; border-radius: 12px; background: #1E3A8A; color: #fff; font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+<!-- La page où Wave ramène le client après son paiement (v57). Elle ne confirme rien elle-même : c'est le programme de paiement qui vérifie chez Wave. -->
+<main><img src="img/icon-192.png" alt=""><h1 id="t">Merci !</h1><p id="p">Revenez dans Gestion Transport Pro : votre abonnement s'active tout seul dès que Wave confirme.</p><a href="./#/abo" id="a">Ouvrir Gestion Transport Pro</a></main>
+<script>
+(function () {
+  var non = /[?&]non=1/.test(location.search), l = ''; try { l = localStorage.getItem('gtp_lang') || ''; } catch (e) { } l = (l || navigator.language || 'fr').slice(0, 2);
+  var T = {
+    fr: ['Merci !', "Revenez dans Gestion Transport Pro : votre abonnement s'active tout seul dès que Wave confirme.", 'Ouvrir Gestion Transport Pro', 'Paiement pas terminé', "Rien n'a été pris. Revenez dans Gestion Transport Pro pour recommencer."],
+    en: ['Thank you!', 'Go back to Gestion Transport Pro: your subscription starts by itself as soon as Wave confirms.', 'Open Gestion Transport Pro', 'Payment not finished', 'Nothing was taken. Go back to Gestion Transport Pro to try again.'],
+    es: ['¡Gracias!', 'Vuelva a Gestion Transport Pro: su suscripción se activa sola en cuanto Wave confirme.', 'Abrir Gestion Transport Pro', 'Pago no terminado', 'No se ha cobrado nada. Vuelva a Gestion Transport Pro para intentarlo de nuevo.'],
+    pt: ['Obrigado!', 'Volte ao Gestion Transport Pro: a sua assinatura ativa-se sozinha assim que a Wave confirmar.', 'Abrir Gestion Transport Pro', 'Pagamento não terminado', 'Nada foi cobrado. Volte ao Gestion Transport Pro para tentar de novo.'],
+    ar: ['شكرًا!', 'عد إلى Gestion Transport Pro: يبدأ اشتراكك تلقائيًا بمجرد تأكيد Wave.', 'افتح Gestion Transport Pro', 'لم يكتمل الدفع', 'لم يُخصم أي مبلغ. عد إلى Gestion Transport Pro للمحاولة مرة أخرى.']
+  }, x = T[l] || T.fr;
+  document.documentElement.lang = T[l] ? l : 'fr'; if (l === 'ar') document.documentElement.dir = 'rtl';
+  document.getElementById('t').textContent = non ? x[3] : x[0]; document.getElementById('p').textContent = non ? x[4] : x[1]; document.getElementById('a').textContent = x[2];
+})();
+</script>
+</body>
+</html>

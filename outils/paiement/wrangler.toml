@@ -1,0 +1,8 @@
+# Le programme de paiement du transport (Cloudflare Workers). Les secrets se mettent dans Cloudflare, jamais ici.
+name = "gtp-paiement"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[triggers]
+crons = ["*/10 * * * *"]

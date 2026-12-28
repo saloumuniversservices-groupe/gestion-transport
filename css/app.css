@@ -875,3 +875,8 @@ details.dt-g > summary .dt-ft { color: var(--ink); }
   .haut .boite small { display: none; }
   .bl { display: block; margin-top: 3px; }
 }
+
+/* Payer avec Wave (v57) */
+.abo-w8 { display: flex; align-items: center; gap: 12px; padding: 14px 0 4px; } .abo-w8[hidden] { display: none; } .abo-w8 p { margin: 0; }
+.abo-w8 .spin { width: 26px; height: 26px; flex: none; margin: 0; border-color: #D5DCEB; border-top-color: var(--amber); }
+

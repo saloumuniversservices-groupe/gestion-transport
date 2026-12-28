@@ -1,6 +1,21 @@
 /* Faux Firebase pour les essais : rien de vrai n'est touché. Données dans window.FAUX (chemin → { id: fiche }). */
 (function () {
   var DB = window.FAUX || {}, WRITES = window.FAUX_WRITES = [], LIVE = [], again = 0;
+  /* FAUX_WAVE : le programme de paiement (v57). 1 = paie au 2e regard ; 'non' = Wave en panne ; 'veh' = trop de véhicules ; 'ferme' = demande éteinte ; 'pasPret' = pas de clé */
+  if (window.FAUX_WAVE) (function () {
+    var vrai = window.fetch, vu = 0, M = window.FAUX_WAVE, R = function (o, st) { return Promise.resolve(new Response(JSON.stringify(o), { status: st || 200 })); };
+    window.fetch = function (u, o) {
+      u = String(u); if (u.indexOf('https://gtp-paiement.') !== 0) return vrai.apply(window, arguments);
+      WRITES.push(['fetch', u.replace(/^https:\/\/[^/]+/, ''), o && o.body || '']);
+      if (/\/pret$/.test(u)) return R({ pret: M !== 'pasPret' });
+      if (/\/commencer$/.test(u)) { var b = JSON.parse(o.body); if (M === 'non') return R({ erreur: 'wave' }, 502); if (M === 'veh') return R({ erreur: 'trop de véhicules' }, 409); return R(b.essai ? { ref: 'gx', url: 'https://pay.wave.com/c/x', price: 100, fee: 2, total: 102 } : { ref: 'gx', url: 'https://pay.wave.com/c/x', price: 15000, fee: 152, total: 15152 }); }
+      if (M === 'ferme') return R({ status: 'ferme' });
+      if (++vu < 2) return R({ status: 'ouvert' });
+      var n = Date.now(), c = DB.companies.c1; DB.abos['w-gx'] = { kind: 'paie', companyId: 'c1', companyName: c.name, ownerUid: 'u1', byUid: 'u1', plan: 'depart', months: 1, vehicles: 3, amount: 15152, price: 15000, fee: 152, mode: 'Wave', ref: 'T_WAVE9', auto: true, hasPhoto: false, buyer: { name: c.name, address: 'Dakar', country: 'Sénégal' },
+        status: 'ok', no: 'ABO-2026-0007', from: n, until: n + 31 * 86400000, okAt: n, createdAt: n, updatedAt: n, prev: { plan: 'essai' } }; c.plan = 'depart'; c.paidUntil = n + 31 * 86400000; wrote();
+      return R({ status: 'paye', abo: 'w-gx' });
+    };
+  })();
   /* Après une écriture, les listes en direct sont relues (comme Firebase le fait tout de suite sur l'appareil). */
   function wrote() { clearTimeout(again); again = setTimeout(function () { LIVE.slice().forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); }, 15); }
   function snapDoc(path, id) { var c = DB[path] || {}, d = c[id]; return { id: id, exists: !!d, data: function () { return d ? JSON.parse(JSON.stringify(d)) : undefined; }, get: function (k) { return d ? d[k] : undefined; }, metadata: { hasPendingWrites: false, fromCache: false } }; }
@@ -34,7 +49,7 @@
   };
   Query.prototype.add = function (v) { var d = this.doc(); return d.set(v).then(function () { return d; }); };
   var user = window.FAUX_USER || null, cbs = [];
-  var auth = { get currentUser() { return user; }, onAuthStateChanged: function (cb) { cbs.push(cb); setTimeout(function () { cb(user); }, 30); return function () { }; },
+  var auth = { get currentUser() { if (user && !user.getIdToken) user.getIdToken = function () { return Promise.resolve('jeton'); }; return user; }, onAuthStateChanged: function (cb) { cbs.push(cb); setTimeout(function () { cb(user); }, 30); return function () { }; },
     setPersistence: function () { return Promise.resolve(); },
     signInWithEmailAndPassword: function (e, p) { if (p !== 'bon') return Promise.reject({ code: 'auth/invalid-credential', message: 'invalid credential' }); user = { uid: 'u1', email: e }; cbs.forEach(function (cb) { cb(user); }); return Promise.resolve({ user: user }); },
     createUserWithEmailAndPassword: function (e, p) {

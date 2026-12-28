@@ -137,6 +137,7 @@
   if (window.FAUX_ABO) {
     F['aboReglages'] = { public: window.FAUX_ABO === 2 ? {} : { pay: [{ name: 'Wave', num: '77 000 00 00' }, { name: 'Orange Money', num: '78 000 00 00' }], nom: 'Saloum Univers Services Groupe' }, compteur: {} };
     F['aboReglages'].compteur['n' + new Date(now).getFullYear()] = 6;
+    if (window.FAUX_WAVE_FRAIS != null) F['aboReglages'].public.wave = { on: true, fee: window.FAUX_WAVE_FRAIS };
     F['abos'] = {}; F['aboPhotos'] = {};
     var ab = function (id, o) { F['abos'][id] = Object.assign({ kind: 'paie', companyId: cid, companyName: c1.name, ownerUid: 'u1', byUid: 'u1', byName: 'Mamadou Sarr', phone: c1.phone, plan: 'depart', months: 1, vehicles: 3, amount: 15000, mode: 'Wave', ref: 'T_ESSAI123', hasPhoto: false,
       buyer: { name: c1.name, address: 'Zone industrielle, Dakar', phone: c1.phone, ninea: '001234567', rccm: '', country: 'Sénégal' }, status: 'attente', createdAt: now - 2 * H, updatedAt: now - 2 * H }, o); };

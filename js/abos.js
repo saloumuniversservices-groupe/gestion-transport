@@ -5,6 +5,10 @@
    2) L'éditeur seulement : « Abonnements » (écran abos) : les paiements à confirmer (« J'ai reçu l'argent » active tout de suite), chaque entreprise, ses paiements.
    Données : abos/{id} (un paiement, ou des jours offerts), aboPhotos/{id} (le reçu), aboReglages/public (numéros à payer), aboReglages/compteur (numéros des factures),
    companies/{cid} : plan, paidUntil, trialEnds (écrits par l'éditeur seulement : ce sont les règles de la base qui le garantissent).
+   3) Payer avec Wave, tout seul (v57, le propriétaire, 28/12/2026 : « prendre des paiements automatiquement », « faire supporter les frais au client ») : le PDG touche
+   « Payer avec Wave », confirme dans Wave ; le programme de paiement (outils/paiement/worker.js, Cloudflare) relit le paiement chez Wave, active l'abonnement et fait la facture.
+   Éteint tant que l'éditeur ne l'allume pas (Abonnements › « Paiement Wave automatique », aboReglages/public.wave { on, fee }). « J'ai payé » reste pour les autres moyens.
+   PLANS, YEAR, withFee(), addMonths() et startOf() sont les mêmes que dans outils/paiement/worker.js : ils changent ensemble (outils/paiement/essai.mjs le vérifie).
    Rien ne s'efface, aucun message ne part tout seul. */
 (function () {
   'use strict';
@@ -16,6 +20,7 @@
     { id: 'route', name: 'Route', max: 15, price: 35000, sub: '6 à 15 véhicules' },
     { id: 'convoi', name: 'Convoi', max: 40, price: 75000, sub: '16 à 40 véhicules' }];
   var TVA = 18, YEAR = 10;   /* TVA en %, et le nombre de mois payés pour un an */
+  var PAY_URL = 'https://gtp-paiement.mbow72816.workers.dev';   /* le programme de paiement (aucun secret ici) */
   /* Qui vend (sur la facture de l'abonnement) */
   var ME = { name: 'SALOUM UNIVERS SERVICES GROUPE SARL', address: 'Cité Keur Gorgui, Dakar', ninea: '012911922', rccm: 'SN.DKR.2026.B.10704' };
 
@@ -26,6 +31,11 @@
   function cfa(n) { return U.money(n) + ' FCFA'; }
   function split(ttc) { var ht = Math.round(ttc / (1 + TVA / 100)); return { ht: ht, tva: ttc - ht }; }
   function monthsTxt(m) { return m === 12 ? '1 an' : m + ' mois'; }
+  /* Wave automatique : allumé par l'éditeur, pour une entreprise du Sénégal (le compte Wave est au Sénégal) */
+  function waveOn() { var w = S.aboCfg.wave, c = str(S.company.country); return !!(w && w.on === true) && (c === '' || c === 'Sénégal'); }
+  function waveFee() { var w = S.aboCfg.wave, f = w ? parseFloat(w.fee) : 0; return f > 0 ? Math.min(10, f) : 0; }   /* pas num() : il arrondit, et 1,5 % deviendrait 1 % */
+  /* Le total à demander pour que, les frais de Wave retirés, il reste le prix : 15 000 à 1 % → 15 152 */
+  function withFee(x) { var f = waveFee(); return f > 0 ? Math.ceil(x / (1 - f / 100) - 1e-9) : x; }
   /* n mois plus tard, le même jour (le 31 devient le dernier jour du mois) */
   function addMonths(ms, n) { var d = new Date(ms), j = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(j, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return d.getTime(); }
   /* Où commence ce qui est payé : après ce qui reste. Payé pendant les 5 jours de plus : à la date de fin, sinon aujourd'hui. */
@@ -41,7 +51,7 @@
   function odd(a) {
     var p = planBy(str(a.plan)), w = [];
     if (!p || a.kind !== 'paie' || a.byUid !== a.ownerUid) return '';
-    if (num(a.amount) !== priceOf(p, num(a.months))) w.push('Le prix de cette formule est ' + cfa(priceOf(p, num(a.months))) + ', pas ' + cfa(num(a.amount)) + '.');
+    if (num(a.amount) - num(a.fee) !== priceOf(p, num(a.months))) w.push('Le prix de cette formule est ' + cfa(priceOf(p, num(a.months))) + ', pas ' + cfa(num(a.amount)) + '.');
     if (num(a.vehicles) > p.max) w.push(num(a.vehicles) + ' véhicules enregistrés : trop pour cette formule.');
     return w.join(' ');
   }
@@ -103,6 +113,7 @@
     });
     ctx.on('tell', function () { G.openSupport(paidMsg(wait)); });
     ctx.on('paid', function () { paid(cur, sel.months); });
+    ctx.on('wave', function () { payWave(cur, sel.months); });
     /* 1) où j'en suis */
     var st = !isFinite(u) ? ['Gratuit', 'Votre entreprise utilise Gestion Transport Pro gratuitement.', GREEN] :
       locked ? [G.is.trial() ? 'Essai fini' : 'Abonnement fini', "Fini depuis le " + U.date(u) + ". Tout reste visible, rien n'est perdu. Les nouvelles saisies reprennent dès votre paiement confirmé.", RED] :
@@ -128,12 +139,18 @@
     }).join('') + '</div><p class="small muted">Tout est compris dans les trois formules : chauffeurs et gestionnaires sans limite.</p>';
     h += '<div class="card">' + ui.chips(['1 mois', '1 an, 2 mois offerts'], months === 12 ? 1 : 0, 'months') +
       ui.kv('Du ' + U.date(from), 'au ' + U.date(addMonths(from, months))) + ui.kv('Prix hors taxes', cfa(t.ht)) + ui.kv('TVA ' + TVA + ' %', cfa(t.tva)) + ui.kv('À payer, TVA incluse', cfa(ttc), { bold: true, color: BLUE }) + '</div>';
-    /* 3) où payer */
-    if (!pays.length) h += '<div class="card"><p class="muted">Pour payer, écrivez-nous sur WhatsApp : nous vous donnons le numéro.</p><button type="button" class="btn full vert" data-act="support">Écrire sur WhatsApp</button></div>';
-    else h += ui.section('Où payer', 'money', GREEN, pays.map(function (m) {
+    /* 3) où payer : Wave tout seul d'abord (quand il est allumé), puis à la main */
+    var auto = waveOn();
+    if (auto) {
+      var tot = withFee(ttc);
+      h += ui.section('Payer avec Wave', 'phone', BLUE, (tot > ttc ? ui.kv('Abonnement, TVA incluse', cfa(ttc)) + ui.kv('Frais de paiement Wave', cfa(tot - ttc)) : '') + ui.kv('Total à payer', cfa(tot), { bold: true, color: BLUE }) +
+        '<button type="button" class="btn amber full sous" data-act="wave">' + esc('Payer ' + cfa(tot) + ' avec Wave') + '</button><p class="small muted">Vous confirmez dans Wave. L\'abonnement s\'active tout seul et votre facture est prête tout de suite.</p>');
+    }
+    if (!pays.length && !auto) h += '<div class="card"><p class="muted">Pour payer, écrivez-nous sur WhatsApp : nous vous donnons le numéro.</p><button type="button" class="btn full vert" data-act="support">Écrire sur WhatsApp</button></div>';
+    else if (pays.length) h += ui.section(auto ? 'Payer autrement' : 'Où payer', 'money', GREEN, pays.map(function (m) {
       return '<div class="kv"><span>' + esc(str(m.name)) + '</span><b data-notr>' + esc(str(m.num)) + '</b><button type="button" class="abo-cp" data-act="copy" data-arg="' + esc(str(m.num)) + '">Copier</button></div>';
     }).join('') + (str(S.aboCfg.nom) !== '' ? '<p class="small muted">' + esc('Au nom de : ') + '<span data-notr>' + esc(str(S.aboCfg.nom)) + '</span></p>' : '') +
-      '<p class="small muted">Payez d\'abord, gardez le reçu, puis touchez la touche ci-dessous.</p><button type="button" class="btn amber full" data-act="paid">' + esc("J'ai payé " + cfa(ttc)) + '</button>');
+      '<p class="small muted">Payez d\'abord, gardez le reçu, puis touchez la touche ci-dessous.</p><button type="button" class="btn ' + (auto ? 'ghost' : 'amber') + ' full" data-act="paid">' + esc("J'ai payé " + cfa(ttc)) + '</button>');
     return h + others(l);
   };
   function others(l, but) { l = l.filter(function (a) { return a !== but; }); return l.length ? ui.listHeader('Mes paiements') + payBox(l) : ''; }
@@ -161,6 +178,52 @@
     if (sh) ui.photoWire(sh);
   }
 
+  /* ---------- Payer avec Wave (v57) : le programme de paiement prépare, le client confirme dans Wave, la fenêtre se met à jour toute seule ---------- */
+  function ask(path, body) {
+    return G.auth.currentUser.getIdToken().then(function (t) {
+      return fetch(PAY_URL + path, { method: body ? 'POST' : 'GET', headers: body ? { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' } : { Authorization: 'Bearer ' + t }, body: body ? JSON.stringify(body) : undefined });
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw { mot: j.erreur }; return j; }); });
+  }
+  var WHY = { 'trop de véhicules': 'Vous avez trop de véhicules pour cette formule. Choisissez la formule au-dessus.', 'trop de demandes': 'Trop de demandes. Réessayez dans une heure, ou payez autrement.', gratuit: 'Votre entreprise utilise Gestion Transport Pro gratuitement.' };
+  function payWave(p, months, test) {
+    var ttc = p ? priceOf(p, months) : 100, sh = ui.sheet(test ? 'Essayer Wave' : 'Payer avec Wave', ''), ref = '', timer = 0, busy = false, lost = 0;
+    function body(html) { if (!sh.closed) sh.body.innerHTML = (p ? '<p class="muted">' + esc(p.name + ' · ' + monthsTxt(months)) + '</p>' : '') + html; }
+    function wrong(text) {
+      body(ui.note(text, RED, true) + '<div class="row2"><button type="button" class="btn ghost" data-close>Fermer</button><button type="button" class="btn" data-x="again">Réessayer</button></div>');
+      if (!sh.closed) sh.body.querySelector('[data-x=again]').onclick = start;
+    }
+    function start() {
+      clearTimeout(timer); lost = 0; body('<div class="abo-w8"><div class="spin"></div><p>Nous préparons votre paiement…</p></div>');
+      ask('/commencer', test ? { essai: true } : { plan: p.id, months: months }).then(function (j) {
+        if (sh.closed) return; ref = j.ref; ttc = num(j.price);
+        body((num(j.fee) > 0 ? ui.kv(test ? 'Essai' : 'Abonnement, TVA incluse', cfa(ttc)) + ui.kv('Frais de paiement Wave', cfa(num(j.fee))) : '') + ui.kv('Total à payer', cfa(num(j.total)), { bold: true, color: BLUE }) +
+          '<a class="btn amber full sous" href="' + esc(/^https:\/\//.test(j.url) ? j.url : '#') + '" target="_blank" rel="noopener" data-x="open">Ouvrir Wave</a><p class="small muted">Confirmez dans Wave, puis revenez ici : cette page se met à jour toute seule. Sur un ordinateur, scannez le code avec votre téléphone.</p>' +
+          '<div class="abo-w8" hidden data-x="wait"><div class="spin"></div><p>En attente de votre paiement…</p></div>');
+        sh.body.querySelector('[data-x=open]').addEventListener('click', function () { var w = sh.body.querySelector('[data-x=wait]'); if (w) w.hidden = false; });
+        timer = setTimeout(look, 5000);
+      }, function (e) { wrong(WHY[e && e.mot] || 'Wave ne répond pas. Réessayez dans un instant, ou payez autrement.'); });
+    }
+    /* Où en est le paiement ? Toutes les 4 secondes tant que la fenêtre est ouverte, et dès qu'on revient dans le logiciel */
+    function look() {
+      clearTimeout(timer); if (sh.closed || busy || ref === '') return;
+      if (document.hidden) { timer = setTimeout(look, 4000); return; }
+      busy = true;
+      ask('/etat?ref=' + ref).then(function (j) {
+        busy = false; if (sh.closed) return; lost = 0;
+        if (j.status === 'paye') {
+          document.removeEventListener('visibilitychange', look);
+          sh.after = function () { ui.toast(test ? 'Wave marche : les 100 F sont arrivés.' : 'Paiement reçu. Merci !'); if (!test && j.abo) G.go('aboPay/' + j.abo); };
+          sh.close(); return;
+        }
+        if (j.status === 'ferme') { wrong("Cette demande est fermée. Si vous n'avez pas payé, recommencez."); return; }
+        timer = setTimeout(look, 4000);
+      }, function () { busy = false; lost++; timer = setTimeout(look, Math.min(30000, 4000 * lost)); });
+    }
+    document.addEventListener('visibilitychange', look);
+    sh.onClose = function () { clearTimeout(timer); document.removeEventListener('visibilitychange', look); };
+    start();
+  }
+
   /* ---------- Un paiement (le PDG voit les siens, l'éditeur tous) ---------- */
   var cache = {}, cos = [], cosAt = 0, all = [], allAt = 0, busyLoad = false;
   function aboById(id) { return find(S.abos, id) || find(S.aboWait, id) || find(all, id) || cache[id] || null; }
@@ -179,11 +242,12 @@
     ctx.on('pdf', send);
     var s = stateOf(a), t = split(num(a.amount));
     var h = '<div class="card"><div class="abo-t">' + pill(s) + (str(a.no) === '' ? '' : '<b data-notr>' + esc(str(a.no)) + '</b>') + '</div>' + ui.kv(a.kind === 'paie' ? 'Formule' : 'Offert', kindTxt(a));
+    if (num(a.fee) > 0) h += ui.kv('Abonnement, TVA incluse', cfa(num(a.amount) - num(a.fee))) + ui.kv('Frais de paiement Wave', cfa(num(a.fee)));
     if (a.kind === 'paie') h += ui.kv('Prix hors taxes', cfa(t.ht)) + ui.kv('TVA ' + TVA + ' %', cfa(t.tva)) + ui.kv('Payé, TVA incluse', cfa(num(a.amount)), { bold: true }) + ui.kv('Payé avec', dash(str(a.mode))) + (str(a.ref) === '' ? '' : ui.kv('Numéro du reçu', str(a.ref)));
     if (num(a.until) > 0) h += ui.kv('Période', 'du ' + U.date(num(a.from)) + ' au ' + U.date(num(a.until)));
     h += ui.kv(a.kind === 'paie' ? 'Envoyé le' : 'Noté le', U.dateTime(num(a.createdAt))) + (num(a.okAt) > 0 ? ui.kv('Confirmé le', U.dateTime(num(a.okAt))) : '') + (ed && num(a.vehicles) > 0 ? ui.kv('Véhicules enregistrés', String(num(a.vehicles))) : '');
     if (str(a.reason) !== '') h += '<p class="note" data-notr>' + esc(str(a.reason)) + '</p>';
-    if (ed && a.status === 'attente') h += oddNote(a);
+    if (ed && a.status === 'attente') h += oddNote(a) + (str(a.note) === '' ? '' : ui.note(str(a.note), '', false, true));
     if (a.hasPhoto === true) h += ui.link('Voir le reçu', 'photo');
     h += '</div>';
     if (a.status === 'ok' && a.kind === 'paie') h += '<div class="card"><b>Facture</b>' + ui.docBar({}) + '</div>';
@@ -224,7 +288,7 @@
     ctx.head({ title: 'Abonnements', sub: 'Gestion Transport Pro', action: S.editor ? { label: 'Mes numéros', act: 'nums' } : null });
     if (!S.editor) return need();
     load();
-    ctx.on('nums', editNums);
+    ctx.on('nums', editNums); ctx.on('waveSet', editWave);
     ctx.on('ok', function (b) { var a = aboById(b.getAttribute('data-arg')); if (a) accept(a); });
     ctx.on('no', function (b) { var a = aboById(b.getAttribute('data-arg')); if (a) refuse(a); });
     ctx.on('photo', function (b) { seePhoto(b.getAttribute('data-arg')); });
@@ -247,6 +311,7 @@
       if (k === 'm') ui.detail('Reçu ce mois', cfa(got), GREEN, pays.filter(function (a) { return num(a.okAt) >= m0.getTime(); }).map(function (a) { return [str(a.companyName), cfa(num(a.amount)), '', 'aboPay/' + a.id]; }), 'Dont TVA : ' + cfa(split(got).tva));
     });
     h += ui.band([['Abonnées', String(A.length), '', 'a'], ['En essai gratuit', String(E.length), '', 'e'], ['Finissent cette semaine', String(F.length), F.length ? '#FCD34D' : '', 'f'], ['Reçu ce mois · FCFA', U.money(got), '', 'm']]);
+    var wv = S.aboCfg.wave || {}; h += '<div class="card">' + ui.kv('Paiement Wave automatique', wv.on === true ? 'Allumé · frais ' + String(waveFee()).replace('.', ',') + ' %' : 'Éteint', { act: 'waveSet', color: wv.on === true ? GREEN : GREY }) + '</div>';
     if (tab === 1) { var P = U.newest(all, 'createdAt'); return h + (P.length ? ui.search('Chercher une entreprise, un numéro de reçu', P.length) + payBox(P, true) : ui.empty('receipt', "Aucun paiement pour l'instant.")); }
     var V = filt === 1 ? A : filt === 2 ? E : filt === 3 ? L.filter(function (x) { return x.s[3] === 'fini'; }) : L;
     V = V.slice().sort(function (a, b) { return num(b.c.createdAt) - num(a.c.createdAt); });
@@ -264,8 +329,23 @@
       ui.field('Virement (banque et numéro de compte)', 'vir', v('Virement'), '') + ui.field('Au nom de', 'nom', str(S.aboCfg.nom) || 'Saloum Univers Services Groupe', ''), 'Enregistrer', function (sh) {
       var pay = [['Wave', 'wave'], ['Orange Money', 'om'], ['Virement', 'vir']].map(function (x) { return { name: x[0], num: sh.val(x[1]) }; }).filter(function (x) { return x.num !== ''; });
       if (!pay.length) { ui.toast('Écrivez au moins un numéro.'); return false; }
-      regl('public').set({ pay: pay, nom: sh.val('nom'), updatedAt: Date.now() }).then(function () { ui.toast('Enregistré'); }, G.refused());
+      regl('public').set({ pay: pay, nom: sh.val('nom'), updatedAt: Date.now() }, { merge: true }).then(function () { ui.toast('Enregistré'); }, G.refused());
     }, true);
+  }
+
+  /* Allumer Wave automatique : seulement si le programme de paiement a ses clés. Les frais (%) s'ajoutent au prix du client. */
+  function editWave() {
+    var w = S.aboCfg.wave || {}, sh = ui.form('Paiement Wave automatique', '<p class="muted">Le client paie dans Wave, l\'abonnement s\'active et la facture se fait toute seule.</p>' + ui.select('État', 'on', [['', 'Éteint'], ['1', 'Allumé']], w.on === true ? '1' : '') +
+      ui.field('Frais ajoutés au prix du client (%)', 'fee', w.fee == null ? '1' : String(w.fee).replace('.', ','), 'Ex. 1', { mode: 'decimal' }) + '<p class="small muted">Mettez le taux que Wave vous prend. Écrivez 0 si vous payez les frais vous-même.</p>' +
+      '<button type="button" class="link" data-x="test">Essayer avec 100 F, sans abonnement</button>', 'Enregistrer', function (sh) {
+      var fee = parseFloat(sh.val('fee').replace(',', '.')), on = sh.val('on') === '1';
+      if (!(fee >= 0 && fee <= 10)) { ui.toast('Écrivez un taux de 0 à 10.'); return false; }
+      function save() { regl('public').set({ wave: { on: on, fee: fee }, updatedAt: Date.now() }, { merge: true }).then(function () { ui.toast('Enregistré'); }, G.refused()); }
+      if (!on) { save(); return; }
+      fetch(PAY_URL + '/pret').then(function (r) { return r.json(); }).then(function (j) { if (j.pret !== true) throw 0; save(); sh.close(); }).catch(function () { ui.alert('Pas encore prêt', "La clé de Wave n'est pas encore en place dans le programme de paiement."); });
+      return false;
+    }, true);
+    if (sh) sh.body.querySelector('[data-x=test]').onclick = function () { sh.after = function () { payWave(null, 0, true); }; sh.close(); };
   }
 
   /* Activer : tout est relu et écrit d'un seul geste (le paiement, l'entreprise, le numéro de la facture) */
@@ -386,7 +466,9 @@
       p.roundRect(M, p.y, R, p.y + 24, 5, Pdf.NAVY); p.textAt('DÉSIGNATION', M + 12, p.y + 7, 200, 9, true, Pdf.WHITE, 'l'); p.textAt('DURÉE', 330, p.y + 7, 90, 9, true, Pdf.WHITE, 'r'); p.textAt('MONTANT HT (FCFA)', 420, p.y + 7, R - 12 - 420, 9, true, Pdf.WHITE, 'r');
       p.y += 32; p.rect(M, p.y, R, p.y + 48, '#F3F5F9');
       p.textAt('Abonnement Gestion Transport Pro, formule ' + planName(str(a.plan)), M + 12, p.y + 9, 280, 10.5, false, Pdf.INK, 'l'); p.textAt('Du ' + U.date(num(a.from)) + ' au ' + U.date(num(a.until)), M + 12, p.y + 27, 280, 9, false, Pdf.GREY, 'l');
-      p.textAt(monthsTxt(num(a.months)), 330, p.y + 9, 90, 10, false, Pdf.GREY, 'r'); p.textAt(U.money(t.ht), 420, p.y + 9, R - 12 - 420, 10.5, true, Pdf.INK, 'r');
+      var fee = num(a.fee), h1 = fee > 0 ? split(num(a.amount) - fee).ht : t.ht;
+      p.textAt(monthsTxt(num(a.months)), 330, p.y + 9, 90, 10, false, Pdf.GREY, 'r'); p.textAt(U.money(h1), 420, p.y + 9, R - 12 - 420, 10.5, true, Pdf.INK, 'r');
+      if (fee > 0) { p.y += 52; p.rect(M, p.y, R, p.y + 30, '#F3F5F9'); p.textAt('Frais de paiement ' + str(a.mode), M + 12, p.y + 9, 280, 10.5, false, Pdf.INK, 'l'); p.textAt(U.money(t.ht - h1), 420, p.y + 9, R - 12 - 420, 10.5, true, Pdf.INK, 'r'); p.y -= 18; }
       p.y += 64;
       var bx = 318, mx = R - 12, top = p.y;
       [['Total hors taxes', t.ht], ['TVA ' + TVA + ' %', t.tva]].forEach(function (x) { p.textAt(x[0], bx + 12, p.y, 130, 10, false, Pdf.GREY, 'l'); p.textAt(U.money(x[1]), bx + 130, p.y, mx - bx - 130, 10.5, true, Pdf.INK, 'r'); p.y += 18; });

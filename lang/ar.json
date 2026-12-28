@@ -2753,5 +2753,21 @@
  "{n} jours offerts": "{n} أيام مجانية",
  "Seuls les membres de l'entreprise, selon leur rôle. Un chauffeur ne voit que ses propres saisies. L'éditeur voit seulement les infos de l'entreprise et son abonnement, jamais ses voyages, ses clients ni ses comptes. Les données ne sont ni vendues ni utilisées pour de la publicité.": "أعضاء الشركة فقط حسب دورهم. لا يرى السائق إلا إدخالاته. يرى الناشر فقط معلومات الشركة واشتراكها، ولا يرى أبدًا رحلاتها ولا عملاءها ولا حساباتها. لا تُباع البيانات ولا تُستخدم للإعلان.",
  "Il est en haut du logiciel, sur les factures et sur les rapports.": "يظهر في أعلى البرنامج وعلى الفواتير والتقارير.",
- "Pas encore de logo. Il sera en haut du logiciel, sur les factures et sur les rapports.": "لا يوجد شعار بعد. سيظهر في أعلى البرنامج وعلى الفواتير والتقارير."
+ "Pas encore de logo. Il sera en haut du logiciel, sur les factures et sur les rapports.": "لا يوجد شعار بعد. سيظهر في أعلى البرنامج وعلى الفواتير والتقارير.",
+ "Payer avec Wave": "الدفع عبر Wave",
+ "Payer {n} FCFA avec Wave": "ادفع {n} FCFA عبر Wave",
+ "Abonnement, TVA incluse": "الاشتراك، شامل الضريبة",
+ "Frais de paiement Wave": "رسوم الدفع عبر Wave",
+ "Total à payer": "المجموع المطلوب",
+ "Vous confirmez dans Wave. L'abonnement s'active tout seul et votre facture est prête tout de suite.": "تؤكد في Wave. يبدأ الاشتراك تلقائيًا وتكون فاتورتك جاهزة فورًا.",
+ "Payer autrement": "الدفع بطريقة أخرى",
+ "Nous préparons votre paiement…": "نجهّز عملية الدفع…",
+ "Ouvrir Wave": "افتح Wave",
+ "Confirmez dans Wave, puis revenez ici : cette page se met à jour toute seule. Sur un ordinateur, scannez le code avec votre téléphone.": "أكّد في Wave ثم عد إلى هنا: تتحدث هذه الصفحة تلقائيًا. على الحاسوب، امسح الرمز بهاتفك.",
+ "En attente de votre paiement…": "في انتظار الدفع…",
+ "Paiement reçu. Merci !": "تم استلام الدفع. شكرًا!",
+ "Cette demande est fermée. Si vous n'avez pas payé, recommencez.": "هذا الطلب مغلق. إذا لم تدفع، ابدأ من جديد.",
+ "Wave ne répond pas. Réessayez dans un instant, ou payez autrement.": "لا يستجيب Wave. حاول بعد قليل أو ادفع بطريقة أخرى.",
+ "Vous avez trop de véhicules pour cette formule. Choisissez la formule au-dessus.": "لديك مركبات أكثر مما تسمح به هذه الباقة. اختر الباقة الأعلى.",
+ "Trop de demandes. Réessayez dans une heure, ou payez autrement.": "طلبات كثيرة. حاول بعد ساعة أو ادفع بطريقة أخرى."
 }
