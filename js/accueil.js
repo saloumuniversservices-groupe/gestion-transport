@@ -195,9 +195,11 @@
       if (has('voyages')) acts += tuileAct('add', '#B45309', 'Nouveau voyage', 'Ajouter', 'data-act="tripNew"');
       if (has('clients')) acts += tuileAct('money', '#047857', 'Encaisser', 'Ouvrir', 'data-go="clients/1"');
     }
-    /* Le haut de l'accueil, jusqu'aux périodes, sur fond blanc : sur téléphone, le logo de l'entreprise en grand (v52) ; sans logo, le PDG voit la touche pour l'ajouter */
+    /* Le haut de l'accueil, jusqu'aux périodes, c'est l'entreprise. Téléphone : son logo sur le bleu, puis le bonjour sur fond blanc (v55) ;
+       sans logo, le PDG voit la touche pour l'ajouter. Ordinateur : un bandeau bleu à la hauteur de celui du menu, sans vide (v56) */
     var logo = G.logoTag('');
-    var h = '<div class="haut">' + (logo !== '' ? '<div class="h-logo">' + logo + '</div>' : is.owner() ? '<button type="button" class="h-logo vide" data-go="settings">' + IC('image', 20) + '<span>Ajoutez votre logo</span></button>' : '') +
+    var h = '<div class="haut">' + (logo !== '' ? '<div class="h-logo">' + logo + '</div>' : '') + '<div class="h-in">' +
+      (logo === '' && is.owner() ? '<button type="button" class="h-logo vide" data-go="settings">' + IC('image', 20) + '<span>Ajoutez votre logo</span></button>' : '') +
       '<section class="salut"><div class="grow"><h2>' + esc(mon ? (first ? 'Bonne semaine, ' + first + ' !' : 'Bonne semaine !') : (first ? 'Bonjour ' + first : 'Bonjour')) + '</h2><div class="small">' + sub + '</div>' +
       (mon ? '<div class="small">' + esc(WEEK_BOSS[U.weekOfYear() % WEEK_BOSS.length]) + '</div>' : '') + '</div></section>';
     if (is.viewer()) h += '<div class="card blue">Accès en lecture seule : vous voyez tout, en direct, sans pouvoir modifier.</div>';
@@ -211,10 +213,14 @@
     if (G.canApproveBons() && pb.length) todo.push([pb.length + (pb.length > 1 ? ' bons à approuver' : ' bon à approuver') + ' · ' + str(pb[0].byName), 'Ouvrir', '#B91C1C', '', 'bonsPending']);
     if (toVerify > 0) todo.push([toVerify + (toVerify > 1 ? ' reçus à vérifier' : ' reçu à vérifier'), 'Ouvrir', '#92400E', 'activity/0']);
     if (relance > 0) todo.push([relance + (relance > 1 ? ' clients à relancer' : ' client à relancer') + ' · ' + G.cash(C.receivables()), 'Ouvrir', '#92400E', 'clients/1']);
+    /* sur un grand écran, chaque boîte montre ses trois premières lignes (v56) */
+    function lines(L, none) {
+      return '<span class="bl">' + (L.length ? L.slice(0, 3).map(function (x, n) { return '<i>' + esc(x[0]) + (n === 2 && L.length > 3 ? ' …' : '') + '</i>'; }).join('') : '<i>' + esc(none) + '</i>') + '</span>';
+    }
     h += '<div class="deux-b"><button type="button" class="boite' + (al.length ? ' rouge' : '') + '" data-go="alerts">' + IC('warning', 22) + '<span class="grow"><b>' + esc('Alertes · ' + al.length) + '</b><small>' +
-      esc(al.length ? al.slice(0, 2).map(function (x) { return x[0]; }).join(' · ') + (al.length > 2 ? '…' : '') : 'Rien à signaler') + '</small></span></button>' +
+      esc(al.length ? al.slice(0, 2).map(function (x) { return x[0]; }).join(' · ') + (al.length > 2 ? '…' : '') : 'Rien à signaler') + '</small>' + lines(al, 'Rien à signaler') + '</span></button>' +
       '<button type="button" class="boite" data-act="todo">' + IC('check', 22) + '<span class="grow"><b>' + esc('À faire · ' + todo.length) + '</b><small>' +
-      esc(todo.length ? todo.slice(0, 2).map(function (x) { return x[0]; }).join(' · ') + (todo.length > 2 ? '…' : '') : 'Tout est à jour') + '</small></span></button></div></div>';
+      esc(todo.length ? todo.slice(0, 2).map(function (x) { return x[0]; }).join(' · ') + (todo.length > 2 ? '…' : '') : 'Tout est à jour') + '</small>' + lines(todo, 'Tout est à jour') + '</span></button></div></div>';
     ctx.on('todo', function () {
       var sh = ui.sheet("À faire aujourd'hui", '<p class="small muted">' + esc(todo.length ? 'Touchez une ligne pour ouvrir sa page.' : 'Tout est à jour.') + '</p>' + todo.map(function (x, n) {
         return '<button type="button" class="kv dt-l" data-td="' + n + '"><span style="color:' + x[2] + '">' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></button>';
@@ -231,7 +237,7 @@
 
     /* Les périodes */
     var r = range();
-    h += ui.chips(["Aujourd'hui", 'Hier', '7 jours', 'Ce mois', hPer === 4 && hFrom > 0 ? U.date(r[0]) + ' → ' + U.date(r[1] - 1) : 'Autres dates'], hPer, 'hPer');
+    h += ui.chips(["Aujourd'hui", 'Hier', '7 jours', 'Ce mois', hPer === 4 && hFrom > 0 ? U.date(r[0]) + ' → ' + U.date(r[1] - 1) : 'Autres dates'], hPer, 'hPer') + '</div>';   /* fin de .haut */
     ctx.on('hPer', function (a) {
       var k = +a.getAttribute('data-arg');
       if (k !== 4) { hPer = k; G.refresh(); return; }

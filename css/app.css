@@ -462,7 +462,6 @@ details.pret .prog { display: block; }
 .salut .grow { flex: 1; min-width: 200px; }
 .salut h2 { margin: 0; font-size: 19px; color: var(--navy); }
 .salut .small { color: #4B5563; }
-.accueil > .tabs.petits { margin-top: 10px; }
 .deux-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 .boite { display: flex; align-items: center; gap: 10px; text-align: start; border: 0; border-radius: 16px; padding: 12px 14px; background: var(--blue); color: #fff; min-width: 0; }
 .boite.rouge { background: #991B1B; }
@@ -838,11 +837,41 @@ details.dt-g > summary .dt-ft { color: var(--ink); }
 .h-logo { display: none; }
 @media (max-width: 999px) {
   body { --h-logo: 160px; }
-  .accueil > .haut { display: flow-root; background: #fff; margin-inline: -14px; padding: 0 14px 14px; border-bottom: 1px solid #C9D3E8; }
+  .accueil > .haut { margin-inline: -14px; }
+  .h-in { display: flow-root; background: #fff; padding: 0 14px 14px; border-bottom: 1px solid #C9D3E8; }
+  .haut > .tabs.petits { margin: 10px 14px 0; }
   .m-logo { height: var(--h-logo); }
-  .h-logo { display: block; margin-inline: -14px; padding: 4px 14px 14px; background: var(--navy); }
+  .h-logo { display: block; padding: 4px 14px 14px; background: var(--navy); }
   .h-logo img { display: block; width: 100%; height: var(--h-logo); object-fit: contain; background: #fff; border-radius: 14px; padding: 8px 10px; }
   .h-logo.vide { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin: 0; margin-top: 12px; padding: 0; gap: 8px; border: 1.5px dashed #C9D3E8; border-radius: 14px; background: var(--blue-bg); color: var(--blue); font-size: 14px; font-weight: 700; }
   .haut .salut { padding-top: 12px; }
   .haut .salut .small { color: #374151; }
+}
+.bl { display: none; }
+.bl i { display: block; font-style: normal; font-size: 12.5px; line-height: 1.4; color: #DBEAFE; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Accueil sur ordinateur (v56) : un bandeau bleu à la même hauteur que le bloc du logo dans le menu ; le bonjour et les périodes à gauche,
+   Alertes et À faire à droite : plus de vide en haut ---------- */
+@media (min-width: 1000px) {
+  .accueil > .haut { background: var(--navy); box-shadow: 0 0 0 100vmax var(--navy); clip-path: inset(0 -100vmax); padding: 6px 0 16px; box-sizing: border-box; min-height: calc(var(--m-top, 201px) - 64px); }
+  .haut .salut { padding: 0 2px; }
+  .haut .salut h2 { color: #fff; }
+  .haut .salut .small { color: #D5DEF2; }
+  .haut .salut .neg { color: #FDBA74; }
+  .haut > .tabs.petits { margin: 10px 0 0; padding: 0; }
+  .haut > .tabs.petits .tab { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .3); color: #fff; }
+  .haut > .tabs.petits .tab.on { background: var(--amber); border-color: var(--amber); color: var(--ink); }
+  .haut .boite { border: 1px solid rgba(255, 255, 255, .24); }
+  .accueil .tuiles.acc { margin-top: 16px; }
+}
+@media (min-width: 1200px) {
+  .accueil > .haut { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: 1fr auto; column-gap: 24px; }
+  .h-in { display: contents; }
+  .haut .salut { grid-column: 1; grid-row: 1; align-content: start; }
+  .haut > .tabs.petits { grid-column: 1; grid-row: 2; }
+  .haut .deux-b { grid-column: 2; grid-row: 1 / 3; margin-top: 0; }
+  .h-in > :not(.salut):not(.deux-b) { grid-column: 1 / -1; grid-row: auto; }
+  .haut .boite { align-items: flex-start; }
+  .haut .boite small { display: none; }
+  .bl { display: block; margin-top: 3px; }
 }

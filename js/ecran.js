@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '55';
+  var APP_V = G.APP_V = '56';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -688,6 +688,9 @@
     setTimeout(function () { n.style.maxHeight = ''; }, 250);
     menuUp(l, box, 300);
   }
+  /* La hauteur du bloc bleu en haut du menu : le bandeau de l'accueil prend la même (ordinateur, v56) */
+  function headSize() { var t = document.querySelector('#menu .m-top'); if (t) document.body.style.setProperty('--m-top', t.offsetHeight + 'px'); }
+  window.addEventListener('resize', headSize);
   function buildMenu() {
     var m = document.getElementById('menu'); if (!m) return;
     var sc = cur.screen, has = G.has, is = G.is, h = '';
@@ -741,6 +744,7 @@
     m.innerHTML = h;
     l = m.querySelector('.m-list'); if (l) l.scrollTop = y;
     G.bar.titles();
+    headSize();
     var at = menuPage() + (S.editor ? '*' : '') + (logoRaw !== '' ? 'L' : '');   /* la rubrique « Abonnements » et le logo arrivent un peu après le reste du menu */
     if (menuAt !== at) { menuAt = at; menuPlace(); }
   }
