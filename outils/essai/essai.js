@@ -485,6 +485,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { name: 'edi-usage-liste-ordi', w: 1366, h: 768, init: U1 + EDI, full: 1, hash: '#/abos', dit: ["c'est votre compte de démo ?"] },
     { ...TEL, name: 'edi-usage-page', init: U1 + EDI, hash: '#/aboCo/c3', dit: ['UTILISATION', 'Chauffeurs', '88', 'trop pour la formule Route', 'Seulement des nombres'] },
     { ...TEL, name: 'edi-usage-rien', init: U1 + EDI, hash: '#/aboCo/c6', dit: ['Pas encore de nombres'] },
+    { name: 'edi-usage-page-ordi', w: 1366, h: 768, init: U1 + EDI, full: 1, hash: '#/aboCo/c6', dit: ['Rendre gratuit, sans date de fin', 'Marquer comme compte de démo'] },
     { ...TEL, name: 'edi-usage-pas-publie', init: U1 + EDI + 'window.FAUX_SANS_USAGES=1;', hash: '#/aboCo/c3', dit: ['Baol Bus', 'Offrir des jours'], pasdit: ['Dernière ouverture'] },
     { ...TEL, name: 'edi-demo-marquer', full: 0, writes: 1, init: U1 + EDI, hash: '#/abos', steps: [{ click: '[data-act=demo]' }, { click: '.sheet [data-ok]', wait: 900 }], dit: ['Démo 1'], pasdit: ['compte de démo ?'], ecrit: ['aboReglages/demo', '"ids":["c1"]'], pasecrit: ['"plan":"offert"'] },
     { ...TEL, name: 'edi-demo-essai', writes: 1, init: U1 + EDI, hash: '#/aboCo/c6', steps: [{ click: '[data-act=demo]' }, { click: '.sheet [data-ok]', wait: 1200 }], dit: ['Démo', 'Sans fin', "Ce n'est plus un compte de démo"], ecrit: ['"plan":"offert"', '"ids":["c6"]', 'Compte de démo'] },
@@ -566,9 +567,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       await page.waitForTimeout(st.wait || 300);
     } } catch (e) { bad++; console.log('   PAS TROUVÉ (' + c.name + ') : ' + String(e.message).split('\n').slice(0, 3).join(' ')); }
     await page.screenshot({ path: OUT + '/' + c.name + '.png', fullPage: !!c.full });
-    const info = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, txt: (m => document.body.innerText.replace(m ? m.innerText : '', '').slice(0, 1800))(document.getElementById('menu')), bad: /undefined|NaN|\[object/.test(document.body.innerText) }));
+    const info = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, txt: (m => document.body.innerText.replace(m ? m.innerText : '', '').slice(0, 1800))(document.getElementById('menu')), bad: /undefined|NaN|\[object/.test(document.body.innerText),
+      /* deux touches écrites en texte (.link) collées l'une à l'autre sur la même ligne : on se trompe de touche */
+      colle: [].filter.call(document.querySelectorAll('.link + .link'), x => { const b = x.getBoundingClientRect(), a = x.previousElementSibling.getBoundingClientRect(); return a.width && b.width && b.top < a.bottom - 4 && b.bottom > a.top + 4 && b.left - a.right < 10 && a.left - b.right < 10; }).map(x => x.previousElementSibling.textContent + ' / ' + x.textContent) }));
     const err2 = errs.filter(e => !/ERR_FAILED|net::/.test(e));
     console.log('== ' + c.name + ' | déborde: ' + info.over + ' | mots suspects: ' + info.bad + (err2.length ? ' | ' + err2.join(' ; ') : ''));
+    if (info.colle.length) { bad++; console.log('   TOUCHES COLLÉES : ' + info.colle.join(' ; ')); }
     /* menu: 'clients' : la seule rubrique du menu qui doit être dépliée ('' = aucune) */
     if (c.menu != null) {
       const ouv = await page.evaluate(() => [].map.call(document.querySelectorAll('#menu [data-grp][aria-expanded=true]'), x => x.getAttribute('data-grp')).join(',') + '/' + document.querySelectorAll('#menu .m-kids').length);

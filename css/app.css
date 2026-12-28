@@ -47,6 +47,7 @@ a { color: var(--blue); }
 .btn.small { min-height: 44px; padding: 0 14px; }
 .btn:disabled { opacity: .55; cursor: default; }
 .link { background: none; border: 0; padding: 12px 0 4px; color: var(--blue); font-weight: 700; font-size: 14px; text-align: start; }
+.link + .link { display: block; }   /* deux touches qui se suivent : chacune sur sa ligne, jamais collées (v66) */
 .muted { color: var(--grey); }
 .small { font-size: 13px; }
 
