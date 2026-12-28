@@ -616,6 +616,8 @@
   G.chooseLanguage = chooseLanguage;
   /* la page du site où un chauffeur télécharge l'application Android (v58) */
   G.appPage = function () { return 'https://saloumuniversservices-groupe.com/transport' + (I.lang && I.lang !== 'fr' ? '?l=' + I.lang : ''); };
+  /* Le programme Windows (outils/windows), sur le site : toujours la même adresse, le fichier est remplacé à chaque version. */
+  G.winFile = 'https://saloumuniversservices-groupe.com/app/gestion-transport-pro-windows.exe';
   function showDriver() {
     shellOn = false; closeSheets();
     app.innerHTML = '<div class="auth"><div class="auth-in"><div class="auth-top"><img src="img/icon-192.png" alt=""><b>Gestion Transport Pro</b></div>' +

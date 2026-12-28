@@ -287,8 +287,8 @@
     return Promise.all(shots.map(function (u) { return new Promise(function (ok) { var i = new Image(); i.onload = function () { if (i.decode) i.decode().then(ok, ok); else ok(); }; i.onerror = ok; i.src = u; d.appendChild(i); }); })).then(function () { window.print(); });
   }
   function printBlob(blob) {
-    /* sur téléphone : les pages s'impriment depuis le logiciel, sans ouvrir une autre application pour les lire */
-    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && blob.shots && blob.shots.length && window.print) { printPages(blob.shots); return; }
+    /* sur téléphone et dans le programme Windows : les pages s'impriment depuis le logiciel, sans ouvrir une autre application pour les lire */
+    if ((window.GTP_WIN || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) && blob.shots && blob.shots.length && window.print) { printPages(blob.shots); return; }
     var u = URL.createObjectURL(blob);
     setTimeout(function () { URL.revokeObjectURL(u); }, 300000);
     if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { window.open(u, '_blank'); return; }

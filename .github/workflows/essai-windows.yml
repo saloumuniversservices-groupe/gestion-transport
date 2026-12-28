@@ -1,0 +1,12 @@
+name: Essai du programme Windows
+on: { push: { branches: ['essai-windows'] } }
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i playwright-core@1.56 --no-save --prefix essai-win
+      - run: powershell -ExecutionPolicy Bypass -File essai-win/essai.ps1
+        shell: cmd
