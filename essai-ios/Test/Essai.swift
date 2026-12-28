@@ -31,7 +31,9 @@ final class Essai: XCTestCase {
     /* Mettre l'icône sur l'écran d'accueil, avec les étapes que nous disons au client */
     func installe(_ p: String) {
         safari.activate(); sleep(3); vue(p + "01-safari")
-        if let x = trouve(safari, ["Fermer", "Close"], 2), x.isHittable { x.tap(); print("TOUCHE bulle -> \(x.label)"); sleep(1) }
+        let x = safari.buttons.matching(NSPredicate(format: "label ==[c] 'Fermer' OR label ==[c] 'Close'")); for i in 0..<min(x.count, 4) { let e = x.element(boundBy: i); if e.exists && e.isHittable { e.tap(); print("TOUCHE Fermer \(i)"); sleep(1); break } }
+        /* certificat de l'essai pas encore accepté : on le dit et on passe quand même */
+        if safari.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'pas privée'")).firstMatch.exists { print("DIT certificat pas accepté"); for m in ["Afficher les détails", "visiter ce site", "Visiter le site"] { let e = safari.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", m)).firstMatch; if e.waitForExistence(timeout: 4) { e.tap(); print("TOUCHE \(m)"); sleep(3) } } ; vue(p + "01b-certificat") }
         let plus = safari.buttons.matching(NSPredicate(format: "identifier CONTAINS[c] 'More' OR label ==[c] 'Plus' OR label CONTAINS[c] 'Autres' OR label CONTAINS[c] 'Menu de la page'")).firstMatch
         if plus.waitForExistence(timeout: 4) { plus.tap(); print("TOUCHE trois points -> \(plus.label) / \(plus.identifier)"); sleep(2) } else { print("PAS TROUVE trois points") }
         vue(p + "02-plus"); arbre(safari, p + "plus")
