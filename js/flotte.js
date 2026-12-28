@@ -243,13 +243,24 @@
       (driver ? 'Ensuite, vous vous connecterez avec votre numéro de téléphone et le code secret que vous aurez choisi.\n\n'
         : 'Ensuite, vous vous connecterez avec votre e-mail et le mot de passe que vous aurez choisi.\n\n') +
       'Ce code est valable ' + valid + " et ne sert qu'une fois.";
+    /* le message se traduit ligne par ligne ; le nom de l'application et celui de l'entreprise ne se traduisent jamais (v58) */
+    function ligne() {
+      if (I.lang === 'fr') return msg;
+      return msg.split('\n').map(function (l) {
+        if (l.indexOf('Voici votre accès') === 0) return I.tr("Voici votre accès *{role}* à l'application *Gestion Transport Pro* de *{entreprise}*.", I.lang)
+          .split('{role}').join(I.tr(G.roleLabel(role).toLowerCase(), I.lang)).split('{entreprise}').join(S.companyName);
+        return l ? I.tr(l, I.lang) : l;
+      }).join('\n');
+    }
+    /* l'adresse de la page de téléchargement, juste sous « 1. Installez l'application » (v58), dans la langue du message */
+    function lien(t) { var L = t.split('\n'), i; for (i = 0; i < L.length; i++) if (/^1\./.test(L[i])) { L.splice(i + 1, 0, '    ' + G.appPage()); break; } return L.join('\n'); }
     /* Un gestionnaire ou un observateur peut aussi entrer par le logiciel, sans installer l'application. */
     var web = driver ? '' : '\n\n' + I.tr('Sur ordinateur ou iPhone, ouvrez le logiciel et touchez « J\'ai un code d\'accès » :', I.lang) + ' ' + location.origin;
     var sh = ui.sheet("Code d'accès", '<p class="muted">' + esc('Code pour ' + who) + '</p><div class="gros-code" data-notr>' + esc(fmtCode(code)) + '</div>' +
       '<p class="small muted">' + esc('Valable ' + valid + ', une seule fois. Envoyez-le par WhatsApp.') + '</p>' +
       '<div class="row2"><button type="button" class="btn ghost" data-close>Fermer</button><button type="button" class="btn vert" data-wa>Envoyer par WhatsApp</button></div>');
     sh.body.querySelector('[data-wa]').onclick = function () {
-      var text = (I.tr(msg, I.lang) + web).replace(/\u00a0/g, ' '), ph = driver ? str(driver.phone) : '';
+      var text = (lien(ligne()) + web).replace(/\u00a0/g, ' '), ph = driver ? str(driver.phone) : '';
       sh.after = function () { if (ph === '') G.shareText(text); else G.waText(ph, text); };
       sh.close();
     };

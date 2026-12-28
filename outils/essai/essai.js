@@ -277,6 +277,15 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'code-donner', hash: '#/driverView/d4', full: 0, txt: 1, writes: 1, steps: [{ click: '[data-act=accNew]', wait: 600 }] },
     { ...TEL, name: 'code-revoir', hash: '#/driverView/d2', full: 0, txt: 1, writes: 1, steps: [{ click: '[data-act=accShow]', wait: 600 }] },
     { ...TEL, name: 'msg-code', hash: '#/driverView/d2', wa: 1, full: 0, steps: [{ click: '[data-act=accShow]', wait: 500 }, { click: '.sheet [data-wa]', wait: 600 }] },
+    { name: 'inst-ordi', w: 1366, h: 768, txt: 1, steps: [{ click: '[data-act=install]', wait: 500 }] },
+    { name: 'inst-ordi-touche', w: 1366, h: 768, dit: ['Logiciel installé'], pasdit: ['Installer le logiciel'], steps: [{ click: '[data-act=install]', wait: 400 }, { eval: "var E=new Event('beforeinstallprompt');E.prompt=function(){window.__demande=1};E.userChoice=Promise.resolve({outcome:'accepted'});window.dispatchEvent(E)", wait: 300 }, { click: '[data-inst]', wait: 700 }, { eval: "window.dispatchEvent(new Event('appinstalled')); if(!window.__demande) throw new Error('pas demandé')", wait: 100 }, { eval: 'window.GTP.ui.toast("Logiciel installé."); document.querySelectorAll("[data-act=install]").forEach(function(b){b.remove()})', wait: 200 }] },
+    { ...TEL, name: 'inst-iphone', ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', hash: '?installer=1', full: 0, dit: ['Ouvrez cette page dans Safari'], wait: 1200 },
+    { ...TEL, name: 'inst-android', ua: 'Mozilla/5.0 (Linux; Android 14; SM-A145F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', hash: '?installer=1', full: 0, dit: ["Télécharger l'application"], wait: 1200 },
+    { ...TEL, name: 'inst-iphone-arabe', ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', init: "localStorage.setItem('gtp_lang','ar');", hash: '?installer=1', full: 0, txt: 1, wait: 1200 },
+    { name: 'inst-compte', w: 1366, h: 768, init: U1, hash: '#/home', dit: ['Avec Google Chrome'], steps: [{ eval: 'window.GTP.common.account()', wait: 500 }, { click: '.sheet [data-x=inst]', wait: 700 }] },
+    { ...TEL, name: 'lien-chauffeur', hash: '#/driverView/d2', full: 0, wa: 1, steps: [{ click: '[data-act=accShow]', wait: 600 }, { click: '.sheet [data-wa]', wait: 900 }] },
+    { ...TEL, name: 'lien-chauffeur-anglais', init: "localStorage.setItem('gtp_lang','en');" + U1, hash: '#/driverView/d2', full: 0, wa: 1, steps: [{ click: '[data-act=accShow]', wait: 600 }, { click: '.sheet [data-wa]', wait: 900 }] },
+    { ...TEL, name: 'lien-chauffeur-arabe', init: "localStorage.setItem('gtp_lang','ar');" + U1, hash: '#/driverView/d2', full: 0, wa: 1, steps: [{ click: '[data-act=accShow]', wait: 600 }, { click: '.sheet [data-wa]', wait: 900 }] },
     { ...TEL, name: 'code-annuler', hash: '#/driverView/d2', writes: 1, steps: [{ click: '[data-act=accCancel]', wait: 500 }, { click: '.sheet [data-ok]', wait: 500 }] },
     { ...TEL, name: 'acces-retirer', hash: '#/driverView/d1', writes: 1, steps: [{ click: '#top [data-act=edit]', wait: 400 }, { click: '.sheet [data-i="1"]', wait: 500 }, { click: '.sheet [data-ok]', wait: 500 }] },
     { ...TEL, name: 'code-nouveau-apres-retrait', hash: '#/driverView/d3', full: 0, writes: 1, steps: [{ click: '[data-act=accNew]', wait: 600 }] },
@@ -455,7 +464,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   const cas = process.argv[3] && process.argv[3][0] === '[' ? JSON.parse(process.argv[3]) : only ? tous.filter(c => only.includes(c.name)) : tous;
   let bad = 0;
   for (const c of cas) {
-    const ctx = await br.newContext({ viewport: { width: c.w, height: c.h }, deviceScaleFactor: 1, locale: c.loc || 'fr-FR', timezoneId: 'Africa/Dakar', hasTouch: !!c.doigt, isMobile: !!c.doigt });
+    const ctx = await br.newContext({ viewport: { width: c.w, height: c.h }, deviceScaleFactor: 1, locale: c.loc || 'fr-FR', userAgent: c.ua, timezoneId: 'Africa/Dakar', hasTouch: !!c.doigt, isMobile: !!c.doigt });
     const page = await ctx.newPage();
     const errs = [];
     page.on('pageerror', e => errs.push('ERREUR ' + e.message));

@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '57';
+  var APP_V = G.APP_V = '58';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -482,7 +482,9 @@
       '<button type="button" class="btn amber full" data-act="signup">Essayer gratuitement ' + G.TRIAL_DAYS + ' jours</button>' +
       '<div class="small" style="color:#C7D2FE;text-align:center;padding:8px 0 0">Sans carte bancaire · ' + P.AF.length + ' pays · ' + I.CODES.length + ' langues</div>' +
       '<button type="button" class="link blanc" data-act="join">J\'ai un code d\'accès</button>' +
+      (G.install && G.install.can() ? '<button type="button" class="link blanc" data-act="install">Installer le logiciel</button>' : '') +
       '<div class="small" style="color:#C7D2FE;text-align:center;padding:10px 0 0">Les chauffeurs utilisent l\'application Android Gestion Transport Pro.</div>' +
+      '<a class="link blanc" target="_blank" rel="noopener" href="' + esc(G.appPage()) + '">Télécharger l\'application</a>' +
       '<div class="small" style="color:#C7D2FE;text-align:center;padding:6px 0 0">Version ' + esc(APP_V) + '</div>' +
       '</div></div>';
     acts = {
@@ -571,7 +573,7 @@
       showBusy('Vérification du code…');
       G.inviteGet(c).then(function (inv) {
         if (!inv) { showJoin(G.fmtCode(c)); ui.alert('Code invalide', "Ce code n'existe pas, a déjà servi ou a expiré. Demandez un nouveau code à votre PDG."); return; }
-        if (str(inv.role) === 'chauffeur') { showLogin(); ui.alert('Code de chauffeur', "Ce code est celui d'un chauffeur : il s'utilise dans l'application Android Gestion Transport Pro, avec « J'ai un code d'accès »."); return; }
+        if (str(inv.role) === 'chauffeur') { showLogin(); ui.confirm('Code de chauffeur', "Ce code est celui d'un chauffeur : il s'utilise dans l'application Android Gestion Transport Pro, avec « J'ai un code d'accès ».", "Télécharger l'application", function () { location.href = G.appPage(); }, false, 'Fermer'); return; }
         showJoinAccount(c, inv, {});
       }, function (err) { showJoin(G.fmtCode(c)); ui.alert('Erreur', 'Vérifiez la connexion Internet.\n\n' + (err && err.message || '')); });
     };
@@ -612,11 +614,13 @@
     sh.el.setAttribute('data-notr', '');
   }
   G.chooseLanguage = chooseLanguage;
+  /* la page du site où un chauffeur télécharge l'application Android (v58) */
+  G.appPage = function () { return 'https://saloumuniversservices-groupe.com/gestion-transport' + (I.lang && I.lang !== 'fr' ? '?l=' + I.lang : ''); };
   function showDriver() {
     shellOn = false; closeSheets();
     app.innerHTML = '<div class="auth"><div class="auth-in"><div class="auth-top"><img src="img/icon-192.png" alt=""><b>Gestion Transport Pro</b></div>' +
       '<div class="card"><h2>Espace chauffeur</h2><p>Bonjour ' + esc(S.userName) + '. Vos missions, vos dépenses et vos bons de carburant sont dans l\'application Android Gestion Transport Pro : elle seule peut suivre le trajet du départ au retour.</p>' +
-      '<p class="muted small">Ce logiciel est réservé au PDG, aux gestionnaires et aux observateurs.</p><button type="button" class="btn full" data-act="out">Se déconnecter</button></div></div></div>';
+      '<p class="muted small">Ce logiciel est réservé au PDG, aux gestionnaires et aux observateurs.</p><a class="btn amber full" href="' + esc(G.appPage()) + '">Télécharger l\'application</a><button type="button" class="btn full" data-act="out">Se déconnecter</button></div></div></div>';
     acts = { out: function () { G.logout(); } };
   }
 
@@ -933,8 +937,10 @@
         '<p class="small muted">Version ' + esc(APP_V) + '</p>' +
         '<div class="row2"><button type="button" class="btn ghost" data-x="lang">Langue</button><button type="button" class="btn" data-x="out">Se déconnecter</button></div>' +
         (G.bar.can() ? '<button type="button" class="link" data-act="full">' + (G.bar.isFull() ? 'Quitter le plein écran' : 'Plein écran') + '</button>' : '') +
+        (G.install.can() ? '<button type="button" class="link" data-x="inst">Installer sur cet appareil</button>' : '') +
         '<button type="button" class="link" data-x="reload">Tout recharger</button>' + (G.appli ? G.appli.account() : ''));
       if (G.appli) G.appli.wire(sh);
+      if (sh.body.querySelector('[data-x=inst]')) sh.body.querySelector('[data-x=inst]').onclick = function () { sh.after = function () { G.install.open(); }; sh.close(); };
       sh.body.querySelector('[data-x=reload]').onclick = function () { location.reload(); };
       sh.body.querySelector('[data-x=lang]').onclick = function () { sh.close(); setTimeout(chooseLanguage, 50); };
       sh.body.querySelector('[data-x=out]').onclick = function () { sh.close(); setTimeout(function () { G.logout(); }, 50); };
