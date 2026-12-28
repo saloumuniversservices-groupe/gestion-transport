@@ -173,7 +173,7 @@
     return h + ui.section('Moyens de paiement des clients', 'money', GREEN, pm);
   };
 
-  /* Une image choisie dans l'appareil, réduite comme dans l'application (logo : 400 px et 90 Ko ; QR : 600 px et 120 Ko) */
+  /* Une image choisie dans l'appareil, réduite comme dans l'application (logo : nettoyé, 900 px et 90 Ko pour rester net en grand ; QR : 600 px et 120 Ko) */
   function imagePick(sh, name, maxPx, maxBytes) {
     var inp = sh.body.querySelector('[data-img="' + name + '"]'), prev = sh.body.querySelector('[data-prev="' + name + '"]');
     sh[name] = null;
@@ -215,7 +215,7 @@
     function paint() { cb.textContent = countryLine(ctry); }
     cb.onclick = function () { pickAfricaCountry("Pays de l'entreprise", ctry, function (k) { ctry = k; paint(); }); };
     paint();
-    imagePick(sh, 'logo', 400, 90000);
+    imagePick(sh, 'logo', 900, 90000);
   }
   G.editSettings = editSettings;
 

@@ -7,7 +7,7 @@
   'use strict';
   var G = window.GTP, S = G.S, U = window.GTP_U, IC = window.GTP_IC, I = window.GTP_I18N, P = window.GTP_PAYS, C = G.calc;
   var esc = U.esc, str = U.str, num = U.num;
-  var APP_V = G.APP_V = '52';
+  var APP_V = G.APP_V = '53';
   var app = null, cur = { screen: 'home', arg: '' }, acts = {}, navN = 0, scrolls = {}, sheets = [], pendingRefresh = false, timer = 0, shellOn = false;
   var tabs = G.tabs = { trips: 0, clients: 0, compta: 0, period: 2 };
   /* Le menu, comme Gestion SU (v39) : une seule rubrique dépliée à la fois. Sans choix, c'est celle de la page ouverte ;
@@ -329,28 +329,66 @@
     return '<div class="field"><span>' + esc(title) + '</span><div class="row2 haut"><label class="btn">Prendre une photo<input type="file" accept="image/*" capture="environment" hidden data-photo-in></label>' +
       '<label class="btn ghost">Galerie<input type="file" accept="image/*" hidden data-photo-in></label></div><p class="small muted" data-photo-label>' + esc(text || "Aucune photo pour l'instant.") + '</p><img class="photo-prev" alt="" data-photo-prev hidden></div>';
   };
-  /* La place du dessin dans une image à fond blanc : { x, y, w, h }, ou null s'il n'y a pas de blanc à couper */
-  function cropBox(im) {
-    var W = im.naturalWidth, H = im.naturalHeight, z = Math.min(1, 800 / Math.max(W, H)), w = Math.max(1, Math.round(W * z)), h = Math.max(1, Math.round(H * z));
-    var c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h);
-    var d = g.getImageData(0, 0, w, h).data, x0 = w, y0 = h, x1 = -1, y1 = -1, i, j, k;
-    for (j = 0; j < h; j++) for (i = 0; i < w; i++) { k = (j * w + i) * 4; if (Math.min(d[k], d[k + 1], d[k + 2]) < 225) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; } }
-    if (x1 < x0) return null;
-    x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(w, x1 + 3); y1 = Math.min(h, y1 + 3);
-    if ((x1 - x0) * (y1 - y0) > w * h * 0.95) return null;
-    return { x: Math.floor(x0 / z), y: Math.floor(y0 / z), w: Math.min(W, Math.ceil((x1 - x0) / z)), h: Math.min(H, Math.ceil((y1 - y0) / z)) };
+  /* Un logo propre (v53) : souvent l'entreprise donne une photo ou une capture d'écran. Le fond clair (blanc ou un peu gris) devient blanc, un petit morceau étranger resté
+     au bord de l'image est enlevé, puis tout le vide autour du dessin est coupé. Rend un canvas, ou null (image illisible). Un logo qui a son propre fond de couleur reste comme il est. */
+  function cleanLogo(im) {
+    var W = im.naturalWidth, H = im.naturalHeight, z = Math.min(1, 500 / Math.max(W, H)), w = Math.max(1, Math.round(W * z)), h = Math.max(1, Math.round(H * z)), n = w * h;
+    function cv(cw, ch) { var c = document.createElement('canvas'); c.width = cw; c.height = ch; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); return g; }
+    var g = cv(w, h); g.drawImage(im, 0, 0, w, h);
+    var d = g.getImageData(0, 0, w, h).data, i, k, x, y, ring = [];
+    /* le fond : la couleur la plus courante du bord de l'image, si elle est claire */
+    for (i = 0; i < n; i++) { x = i % w; y = (i - x) / w; if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) ring.push(i * 4); }
+    var light = ring.filter(function (q) { return Math.min(d[q], d[q + 1], d[q + 2]) >= 200; }), bg = [255, 255, 255];
+    var net = light.length > ring.length * 0.6;
+    if (net) for (k = 0; k < 3; k++) { var v = light.map(function (q) { return d[q + k]; }).sort(function (a, b) { return a - b; }); bg[k] = Math.max(200, v[v.length >> 1]); }
+    var gain = bg.map(function (b) { return 255 / b; });
+    function ink(a, q) { return 255 - Math.min(a[q] * gain[0], a[q + 1] * gain[1], a[q + 2] * gain[2]); }
+    /* les morceaux du dessin (pixels qui se touchent) */
+    var own = new Int32Array(n), pile = [], P = [null];
+    for (i = 0; i < n; i++) {
+      if (own[i] || ink(d, i * 4) < 26) continue;
+      var c = { n: 0, x0: w, y0: h, x1: -1, y1: -1 }, id = P.length; P.push(c); own[i] = id; pile.push(i);
+      while (pile.length) {
+        var p = pile.pop(), px = p % w, py = (p - px) / w; c.n++;
+        if (px < c.x0) c.x0 = px; if (px > c.x1) c.x1 = px; if (py < c.y0) c.y0 = py; if (py > c.y1) c.y1 = py;
+        for (y = Math.max(0, py - 1); y <= Math.min(h - 1, py + 1); y++) for (x = Math.max(0, px - 1); x <= Math.min(w - 1, px + 1); x++) { k = y * w + x; if (!own[k] && ink(d, k * 4) >= 26) { own[k] = id; pile.push(k); } }
+      }
+    }
+    P.shift(); P = P.filter(function (c) { return c.n > 2; });
+    if (!P.length) return null;
+    function box(L) { return L.reduce(function (b, c) { return { x0: Math.min(b.x0, c.x0), y0: Math.min(b.y0, c.y0), x1: Math.max(b.x1, c.x1), y1: Math.max(b.y1, c.y1) }; }, { x0: w, y0: h, x1: -1, y1: -1 }); }
+    function area(b) { return (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1); }
+    var all = P.reduce(function (t, c) { return t + c.n; }, 0), gone = [];
+    /* étranger : collé au bord de l'image, minuscule, et le dessin prend moins de place sans lui */
+    if (net) P.slice().forEach(function (c) {
+      if (!(c.x0 <= 1 || c.y0 <= 1 || c.x1 >= w - 2 || c.y1 >= h - 2) || c.n > all * 0.03) return;
+      var rest = P.filter(function (o) { return o !== c; });
+      if (rest.length && area(box(rest)) <= area(box(P)) * 0.95) { P = rest; gone.push(c); }
+    });
+    var b = box(P), m = Math.round(Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.01) + 1;
+    if (!net) { b = { x0: 0, y0: 0, x1: w - 1, y1: h - 1 }; m = 0; }
+    var X = Math.floor(Math.max(0, b.x0 - m) / z), Y = Math.floor(Math.max(0, b.y0 - m) / z), CW = Math.min(W - X, Math.ceil((Math.min(w, b.x1 + 1 + m)) / z) - X), CH = Math.min(H - Y, Math.ceil((Math.min(h, b.y1 + 1 + m)) / z) - Y);
+    g = cv(CW, CH); g.drawImage(im, X, Y, CW, CH, 0, 0, CW, CH);
+    if (net) {
+      g.fillStyle = 'rgb(' + bg.join(',') + ')';
+      gone.forEach(function (c) { g.fillRect((c.x0 - 3) / z - X, (c.y0 - 3) / z - Y, (c.x1 - c.x0 + 7) / z, (c.y1 - c.y0 + 7) / z); });
+      var D = g.getImageData(0, 0, CW, CH), a = D.data;
+      for (i = 0; i < a.length; i += 4) { if (ink(a, i) < 12) { a[i] = a[i + 1] = a[i + 2] = 255; continue; } for (k = 0; k < 3; k++) a[i + k] = Math.min(255, a[i + k] * gain[k]); }
+      g.putImageData(D, 0, 0);
+    }
+    return g.canvas;
   }
-  /* crop : un logo, on coupe d'abord le blanc laissé autour (il se voit alors en grand partout) */
-  function encodePhoto(file, maxPx, maxBytes, crop) {
+  /* logo : l'image est d'abord nettoyée et coupée au ras du dessin (cleanLogo) */
+  function encodePhoto(file, maxPx, maxBytes, logo) {
     return new Promise(function (ok, ko) {
       var url = URL.createObjectURL(file), im = new Image();
       im.onload = function () {
         try {
-          var b = (crop && cropBox(im)) || { x: 0, y: 0, w: im.naturalWidth, h: im.naturalHeight };
-          var sc = Math.min(1, maxPx / Math.max(b.w, b.h)), c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round(b.w * sc)); c.height = Math.max(1, Math.round(b.h * sc));
-          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height);
-          var q = 70, b64;
+          var src = (logo && cleanLogo(im)) || im, iw = src.naturalWidth || src.width, ih = src.naturalHeight || src.height;
+          var sc = Math.min(1, maxPx / Math.max(iw, ih)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(iw * sc)); c.height = Math.max(1, Math.round(ih * sc));
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
+          var q = logo ? 85 : 70, b64;
           for (;;) { b64 = c.toDataURL('image/jpeg', q / 100).replace(/^data:[^,]*,/, ''); if (b64.length * 3 / 4 <= maxBytes || q <= 30) break; q -= 10; }
           URL.revokeObjectURL(url); ok(b64);
         } catch (e) { URL.revokeObjectURL(url); ko(e); }
@@ -703,7 +741,7 @@
     m.innerHTML = h;
     l = m.querySelector('.m-list'); if (l) l.scrollTop = y;
     G.bar.titles();
-    var at = menuPage() + (S.editor ? '*' : '');   /* la rubrique « Abonnements » arrive un peu après le reste du menu */
+    var at = menuPage() + (S.editor ? '*' : '') + (logoRaw !== '' ? 'L' : '');   /* la rubrique « Abonnements » et le logo arrivent un peu après le reste du menu */
     if (menuAt !== at) { menuAt = at; menuPlace(); }
   }
 
@@ -935,8 +973,8 @@
     cur = parse(); render();
   });
   G.on('refresh', schedule);
-  /* Le logo de l'entreprise (v52), pareil pour chaque entreprise : net, sans rien derrière les textes. Le blanc laissé autour du dessin est coupé tout seul
-     (cropBox), dans le menu, en haut de l'accueil et dans les PDF ; G.logoTag(style) = l'image, G.logoImg() = l'image prête pour un PDF. */
+  /* Le logo de l'entreprise (v52), pareil pour chaque entreprise : net, sans rien derrière les textes. Il est nettoyé et coupé au ras du dessin tout seul
+     (cleanLogo), dans le menu, en haut de l'accueil et dans les PDF ; G.logoTag(style) = l'image, G.logoImg() = l'image prête pour un PDF. */
   var logoRaw = '', logoUrl = '', logoJob = Promise.resolve(null);
   function logoSync() {
     var src = S.company ? str(S.company.logo).replace(/[^A-Za-z0-9+/=]/g, '') : '';
@@ -951,9 +989,7 @@
       im.onerror = function () { ok(null); };
       im.onload = function () {
         try {
-          var b = cropBox(im); if (!b) { done(im, raw); return; }
-          var c = document.createElement('canvas'); c.width = b.w; c.height = b.h;
-          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, b.w, b.h); g.drawImage(im, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+          var c = cleanLogo(im); if (!c) { done(im, raw); return; }
           var o = new Image(), url = c.toDataURL('image/png'); o.onload = function () { done(o, url); }; o.onerror = function () { done(im, raw); }; o.src = url;
         } catch (e) { done(im, raw); }
       };
