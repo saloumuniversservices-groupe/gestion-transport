@@ -41,6 +41,9 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'recherche-liste', hash: '#/trips/1', txt: 1, steps: [{ fill: ['[data-filter]', 'kaol'] }] },
     /* Comptes de l'entreprise (v42) : soldes calculés à la main : Caisse 300 000 − 100 000 + 50 000 − 2 000 − 50 000 − 100 000 − 150 000 = − 52 000 ; Wave 130 000 ; CBAO 1 980 000 = 2 058 000 ; paiements des clients pas encore versés (v44) : Wave 100 000 ; en tout 2 158 000 */
     { ...TEL, name: 'cpt-vide', hash: '#/comptes', txt: 1 },
+    /* 2e ouverture, toujours aucun compte (v67) : la page et la ligne du menu restent là */
+    { ...TEL, name: 'cpt-vide-2e-fois', init: U1 + 'window.FAUX_VIDE=["accounts","cashMoves"];', hash: '#/comptes', dit: ['Compter mon argent et créer mes comptes'], pasdit: ['Seuls le PDG'] },
+    { w: 1366, h: 768, name: 'cpt-vide-2e-fois-ordi', init: U1 + 'window.FAUX_VIDE=["accounts","cashMoves"];', hash: '#/stations', dit: ["Comptes de l'entreprise"] },
     { ...TEL, name: 'cpt-premiers', hash: '#/comptes', full: 0, writes: 1, steps: [{ click: '[data-act=cptFirst]' }, { type: ['input[name=a0]', '300000'] }, { select: ['select[name=b3]', 'CBAO'] }, { type: ['input[name=a3]', '1000000'] }, { click: '[data-plus]' },
       { select: ['select[name=b4]', '+'] }, { fill: ['input[name=n4]', 'Ma banque à moi'] }, { type: ['input[name=a4]', '0'] }, { click: '.sheet button[type=submit]', wait: 600 }] },
     { ...CPT, name: 'cpt-page', hash: '#/comptes', txt: 1, dit: ['− 52 000', '130 000', '100 000', '1 980 000', '2 058 000', '2 158 000', 'Total des 5 comptes'], pasdit: ['ne tombe pas juste'] }, { ...CPT, w: 1366, h: 768, name: 'cpt-page-ordi', hash: '#/comptes' },
@@ -431,6 +434,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     /* L'abonnement (v51) : FAUX_ABO 1 = rien envoyé, 2 = numéros pas encore écrits, 3 = paiement envoyé, 4 = paiement refusé, 5 = abonnée */
     { ...TEL, name: 'abo-pas-publie', full: 0, init: U1 + 'window.FAUX_FIN=3;', pasdit: ["S'abonner"] },
     { ...TEL, name: 'abo-accueil-7j', full: 0, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=3;', dit: ["S'abonner", 'encore 4 jours'] },
+    /* 2e ouverture, « Mes numéros » pas encore écrits (v67) */
+    { ...TEL, name: 'abo-2e-fois', full: 0, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=3;window.FAUX_VIDE=["aboReglages/public"];', dit: ["S'abonner", 'encore 4 jours'] },
     { ...TEL, name: 'abo-accueil-20j', full: 0, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=20;', pasdit: ["S'abonner"] },
     { ...TEL, name: 'abo-accueil-grace', full: 0, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=-2;', dit: ['Votre essai est fini.', 'pour payer', 'Nouveau voyage'] },
     { ...TEL, name: 'abo-accueil-fini', full: 0, init: U1 + 'window.FAUX_ABO=1;window.FAUX_FIN=-9;', dit: ['Votre essai est terminé', "S'abonner"], pasdit: ['Nouveau voyage'] },

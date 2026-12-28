@@ -349,8 +349,10 @@
   }
 
   /* Comptes de l'entreprise (js/comptes.js) : tant que la base ne les accepte pas (règles pas publiées), rien ne s'affiche et rien ne gêne */
+  /* { includeMetadataChanges } : sans lui, une liste vide déjà connue de l'appareil n'est jamais confirmée par la base,
+     et « Comptes de l'entreprise » disparaissait du menu à la 2e ouverture tant qu'aucun compte n'était créé (v67). */
   function listenAcc(q, target, cancelled, flag) {
-    regs.push(q.onSnapshot(function (qs) {
+    regs.push(q.onSnapshot({ includeMetadataChanges: true }, function (qs) {
       var keep = [], gone = [];
       qs.forEach(function (d) { var m = docMap(d); if (cancelled && isCancelled(m)) gone.push(m); else keep.push(m); });
       fill(target, keep); if (cancelled) fill(cancelled, gone);
@@ -408,7 +410,7 @@
   function watchAbo() {
     if (!isOwner()) return;
     var reg = db.collection('aboReglages');
-    regs.push(reg.doc('public').onSnapshot(function (d) {
+    regs.push(reg.doc('public').onSnapshot({ includeMetadataChanges: true }, function (d) {
       if (d.metadata && d.metadata.fromCache && !d.exists) return;
       S.aboCfg = d.exists && d.data() || {}; S.aboReady = true; refresh();
     }, function () { S.aboReady = false; refresh(); }));
