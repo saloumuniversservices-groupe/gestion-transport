@@ -3,7 +3,7 @@
   var now = Date.now(), D = 86400000, H = 3600000, cid = 'c1';
   var C = 'companies/' + cid + '/';
   var F = {};
-  F['users'] = { u1: { companyId: cid, role: window.FAUX_ROLE || 'patron', name: 'Mamadou Sarr', driverId: '' } };
+  F['users'] = { u1: { companyId: cid, role: window.FAUX_ROLE || 'patron', name: 'Mamadou Sarr', driverId: '' }, u3: { companyId: cid, role: 'chauffeur', name: 'Ibou Fall', driverId: 'd1' } };
   F['companies'] = { c1: { name: 'Transports Sarr & Frères', country: window.FAUX_PAYS || 'Sénégal', plan: 'essai', createdAt: now - 20 * D, fuelPrice: 755, logo: '' } };
   F['config'] = { app: { whatsapp: '221777281699', email: 'sunsgroupesarl@gmail.com' } };
   F[C + 'members'] = { u1: { name: 'Mamadou Sarr', role: window.FAUX_ROLE || 'patron', perms: window.FAUX_PERMS || {}, revoked: false }, u2: { name: 'Awa Diop', role: 'gestionnaire', perms: { voyages: true, depenses: true }, revoked: false }, u3: { name: 'Ibou Fall', role: 'chauffeur', revoked: false } };
@@ -26,6 +26,13 @@
     e5: { category: 'Réparation', amount: 80000, date: now - 36 * D, truckId: 't2', byRole: 'patron', createdAt: now - 36 * D, updatedAt: now }
   };
   F[C + 'payments'] = { p6: { clientId: 'k1', tripId: 'v6', amount: 380000, method: 'Virement bancaire', date: now - 8 * D, updatedAt: now }, p7: { clientId: 'k2', tripId: 'v7', amount: 150000, method: 'Espèces', date: now - 49 * D, updatedAt: now }, p1: { clientId: 'k2', clientName: 'SENICO', tripId: 'v2', amount: 100000, method: 'Wave', note: '', date: now - 2 * D, updatedAt: now } };
+  if (window.FAUX_LITRES != null) F[C + 'trips'].v1.fuelAllowedL = window.FAUX_LITRES;
+  /* L'espace du chauffeur (v62) : FAUX_MISSION = 'prete' (pas encore partie), 'arrivee', 'rentree' ou 'aucune' */
+  if (window.FAUX_MISSION) (function (m, v) {
+    if (m === 'aucune') { v.status = 'termine'; return; }
+    if (m === 'prete') { delete v.driverStartedAt; delete v.checklist; delete v.lastAt; v.tracking = false; return; }
+    v.driverArrivedAt = now - H; if (m === 'rentree') { v.driverReturnedAt = now - H / 2; v.tracking = false; }
+  })(window.FAUX_MISSION, F[C + 'trips'].v1);
   F[C + 'trips/v1/track'] = { a: { at: 1, lat: 14.69, lng: -17.44 }, b: { at: 2, lat: 14.79, lng: -16.93 }, c: { at: 3, lat: 14.14, lng: -16.07 } };
   F[C + 'trips'].v6 = { from: 'Kaolack', to: 'Tambacounda', status: 'termine', locked: true, lockedAt: now - 9 * D, lockedBy: 'Mamadou Sarr', arrivedAt: now - 9 * D, departAt: now - 10 * D, price: 380000, truckId: 't1', truckPlate: 'DK-1234-AB', driverId: 'd1', driverName: 'Ibou Fall', clientId: 'k1', client: 'Ciments du Sahel', invoiceNo: 'FAC-2026-0007', invoiceAt: now - 9 * D, updatedAt: now };
   F[C + 'trips'].v7 = { from: 'Dakar', to: 'Louga', status: 'termine', archived: true, departAt: now - 50 * D, price: 150000, truckPlate: 'DK-5678-CD', driverName: 'Modou Ndiaye', client: 'SENICO', clientId: 'k2', updatedAt: now };

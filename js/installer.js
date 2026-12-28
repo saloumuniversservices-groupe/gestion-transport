@@ -16,7 +16,7 @@
   function paint() { if (box && box.isConnected) box.innerHTML = body(); }
   function body() {
     if (installed()) return p('Le logiciel est déjà installé sur cet appareil.');
-    if (ios) return p("Sur iPhone et iPad, l'installation se fait avec Safari :") + steps(['Ouvrez cette page dans Safari.', "Touchez « Partager » (le carré avec une flèche vers le haut).", "Touchez « Sur l'écran d'accueil », puis « Ajouter »."]);
+    if (ios) return p("Sur iPhone et iPad, l'installation se fait avec Safari :") + steps(['Ouvrez cette page dans Safari.', "Touchez les trois points en bas à droite, puis « Partager ». Sur un iPhone plus ancien, touchez directement le carré avec une flèche vers le haut.", "Touchez « Sur l'écran d'accueil », puis « Ajouter »."]);
     if (android) return p("Sur Android, installez l'application : elle contient le logiciel du PDG et des gestionnaires, et le suivi des chauffeurs.") +
       '<a class="btn amber full" href="' + window.GTP_U.esc(G.appPage()) + '">Télécharger l\'application</a>';
     if (/Windows NT/.test(ua)) return p("Le logiciel aura son icône sur votre ordinateur et s'ouvrira dans sa propre fenêtre, sans Chrome.") +
@@ -38,7 +38,7 @@
       a.userChoice.then(function (r) { if (r && r.outcome === 'accepted') { done = true; sh.close(); } else paint(); }, paint);
     });
   }
-  G.install = { can: function () { return !G.appli && !installed(); }, open: open };
+  G.install = { ios: ios, android: android, can: function () { return !G.appli && !installed(); }, open: open };
   G.common.install = open;
 
   /* Venu du site (« Installer sur l'ordinateur ») : la fenêtre s'ouvre toute seule, une seule fois. */

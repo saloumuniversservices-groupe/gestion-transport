@@ -124,6 +124,14 @@
 
   /* ---------- Guide d'utilisation (renderGuide) ---------- */
   function guideParts() {
+    /* le guide du chauffeur (v62) */
+    if (G.is.driver()) return [
+      ['Se connecter', "Touchez « J'ai un code d'accès » et entrez le code reçu de votre PDG. Chaque code ne sert qu'une fois. Ensuite, vous entrez avec votre numéro de téléphone et votre code secret."],
+      ['Ma mission', "La mission du jour s'affiche à l'accueil. Touchez « Démarrer le trajet » en partant, « Je suis arrivé » chez le client, puis « Retour » en rentrant."],
+      ['La position', "Au départ, autorisez la position. Le suivi marche tant que le logiciel est ouvert à l'écran : gardez le téléphone allumé, sur un support et branché. Si vous ouvrez une autre application, revenez vite : le suivi reprend tout seul."],
+      ['Les dépenses', "Touchez la bonne case (péage, pneus, réparation, dépannage…), entrez le montant, dites qui a payé (« Moi » ou « L'entreprise ») et prenez la photo du reçu."],
+      ['Le plein avec un bon', 'À la station, touchez « Carburant », demandez le bon et donnez le code au pompiste. Après le plein, saisissez seulement le compteur : le prix et le montant sont déjà remplis. Photographiez ensuite le reçu et le compteur de la pompe : les deux photos sont obligatoires.'],
+      ['Sans réseau', "Continuez à saisir normalement. Quand le réseau revient, ouvrez le logiciel : « Tout est envoyé » en haut de l'écran confirme que tout est parti."]];
     return [
       ['Démarrer', "Menu › Infos de l'entreprise : ajoutez le logo, l'adresse, le téléphone, le NINEA et le RCCM. Ils apparaissent sur les factures et les PDF."],
       ['Véhicules et chauffeurs', 'Menu › Véhicules › + : immatriculation et type (camion remorque, porte-conteneur, bus ou minibus). Menu › Chauffeurs › + : nom et téléphone. Puis menu › Équipe et accès › Inviter un chauffeur : envoyez-lui le code par WhatsApp.'],
@@ -134,10 +142,11 @@
       ['Comptabilité', "Choisissez la période pour voir le chiffre d'affaires, les dépenses, le bénéfice et ce qui reste à encaisser. Le PDG clôture le mois quand les comptes sont vérifiés. Rien ne s'efface : tout ce qui est annulé reste dans « Saisies annulées »."],
       ['Équipe et accès', 'Le PDG invite un gestionnaire (avec ses tâches : voyages, dépenses, clients, flotte, invitations, comptabilité, annulation) ou un observateur, qui consulte sans rien modifier.'],
       ['Essai et assistance', "30 jours d'essai gratuit. Après l'essai, les données restent consultables ; les saisies reprennent dès le paiement de l'abonnement. Supprimer un compte : dans l'application Android, menu › Mon compte."],
-      ['Le logiciel et l\'application', "Le logiciel s'ouvre sur téléphone, iPhone et ordinateur : il sert au PDG, aux gestionnaires et aux observateurs. Les chauffeurs utilisent l'application Android : elle suit le trajet même écran éteint. Les deux montrent les mêmes données, tout de suite."]];
+      ['Le logiciel et l\'application', "Le logiciel s'ouvre sur téléphone, iPhone et ordinateur : il sert au PDG, aux gestionnaires et aux observateurs. Les chauffeurs prennent l'application Android : elle suit le trajet même écran éteint. Avec un iPhone, ils utilisent le logiciel : il suit le trajet tant qu'il reste ouvert à l'écran. Tous montrent les mêmes données, tout de suite."]];
   }
   /* La vraie page de chaque rubrique : une adresse, « !touche », ou rien (guideTarget) */
   function guideTarget(i) {
+    if (G.is.driver()) return i >= 1 && i <= 4 ? 'driver' : null;
     switch (i) {
       case 0: return G.is.owner() ? 'settings' : null;
       case 1: return 'trucks';
@@ -152,6 +161,10 @@
     }
   }
   function introPages() {
+    if (G.is.driver()) return [
+      ['Bienvenue', "Votre mission du jour s'affiche ici. Touchez « Démarrer le trajet » en partant, « Je suis arrivé » chez le client, puis « Retour » en rentrant."],
+      ['Vos dépenses', 'Péage, vidange, pneus, réparation : touchez la bonne case, entrez le montant et prenez toujours la photo du reçu.'],
+      ['Le plein avec un bon', 'À la station, touchez « Carburant », demandez le bon et donnez le code au pompiste. Sans réseau, continuez : tout part dès que le réseau revient.']];
     if (G.is.owner()) return [
       ['Bienvenue', "Gestion Transport Pro réunit vos voyages, véhicules, chauffeurs, clients, dépenses et comptes au même endroit. L'essai est gratuit pendant 30 jours."],
       ['Votre flotte', 'Ajoutez vos véhicules et vos chauffeurs (menu › Flotte), puis invitez chaque chauffeur avec un code (menu › Équipe et accès).'],
@@ -162,6 +175,7 @@
       ['Reçus à vérifier', 'Les dépenses des chauffeurs arrivent avec leur photo. Regardez-la, puis validez, modifiez ou annulez.'],
       ["Besoin d'aide ?", "Le guide d'utilisation est toujours dans le menu, au-dessus de « À propos »."]];
   }
+  G.showIntro = showIntro;
   function showIntro(i) {
     var pages = introPages();
     if (i < 0 || i >= pages.length) return;
@@ -172,7 +186,7 @@
   }
   var openPart = {};
   G.views.guide = function (ctx) {
-    ctx.head({ title: "Guide d'utilisation", sub: 'Gestion Transport Pro' });
+    ctx.head({ title: "Guide d'utilisation", sub: G.is.driver() ? 'Guide du chauffeur' : 'Gestion Transport Pro' });
     ctx.on('gPart', function (a) { var i = a.getAttribute('data-arg'); openPart[i] = !openPart[i]; G.refresh(); });
     ctx.on('gIntro', function () { showIntro(0); });
     var h = guideParts().map(function (pz, i) {

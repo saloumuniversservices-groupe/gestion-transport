@@ -278,7 +278,7 @@
   function canCancelExpense(e) {
     if (G.is.viewer() || C.isClosed(num(e.date))) return false;
     if (e.verified === true) return G.is.owner();
-    return G.has('depenses') && G.has('supprimer');
+    return (G.has('depenses') && G.has('supprimer')) || (G.is.driver() && str(e.byUid) === S.uid);
   }
   function cancelExpense(e) {
     ui.askReason('Annuler cette dépense ?', str(e.category) + ' · ' + U.money(num(e.amount)) + ' ' + cur(), function (reason) {
@@ -342,7 +342,7 @@
     if (flags.length && e.verified !== true) {
       h += '<div class="card orange"><b style="color:' + ORANGE + '">Points à vérifier</b>' + flags.map(function (x) { return '<p class="note" style="color:' + INK + '">' + esc('• ' + x) + '</p>'; }).join('') +
         (str(e.note) !== '' ? '<p class="note fort" style="color:' + INK + '">' + esc('Explication du chauffeur : ' + str(e.note)) + '</p>' : '') +
-        "<p class=\"small muted\">Simple contrôle : ce n'est pas une accusation. Regardez les photos, puis validez si tout est en ordre.</p></div>";
+        '<p class="small muted">' + (G.is.driver() ? "Simple contrôle : ce n'est pas une accusation. Votre explication aide le bureau à valider." : "Simple contrôle : ce n'est pas une accusation. Regardez les photos, puis validez si tout est en ordre.") + '</p></div>';
     }
     if (e.hasPump === true) h += ui.section('Photo de la pompe', 'image', '#2563EB', '<button type="button" class="recu clair" data-act="photo" data-arg="' + esc(str(e.id) + '_p') + '"><img alt="" data-photo="' + esc(str(e.id) + '_p') + '"></button>');
     if (sid !== '') {
@@ -373,7 +373,8 @@
     h += photoBox(id, e.hasPhoto === true, 'Pas de photo de reçu pour cette dépense.');
 
     var tr0 = find(S.trips, str(e.tripId)), d = '';
-    if (tr0) d += ui.kv('Mission', C.route(tr0), { color: BLUE, bold: true, go: 'trip/' + str(tr0.id) });
+    var drv = G.is.driver(), mine = drv && str(e.byUid) === S.uid;
+    if (tr0) d += ui.kv('Mission', C.route(tr0), drv ? { bold: true } : { color: BLUE, bold: true, go: 'trip/' + str(tr0.id) });
     if (str(e.byName) !== '') d += ui.kv('Saisi par', str(e.byName));
     d += ui.kv('Date', U.dateTime(when));
     if (dbl(e.liters) > 0) d += ui.kv('Litres', C.fmtLiters(dbl(e.liters)) + ' L') + ui.kv('Prix au litre', priceText(e) + ' ' + cur());
@@ -385,20 +386,31 @@
 
     if ((G.has('depenses') || G.has('compta')) && !G.is.viewer() && C.toCheck(e) && !gone && !closed) h += '<button type="button" class="btn full vert sous" data-act="verify">Valider cette dépense</button>';
     var live = !gone && !closed && !G.is.viewer() && !C.isLocked(find(S.trips, str(e.tripId)));
-    var canMod = live && G.has('depenses') && (!verified || G.is.owner()), canDel = live && canCancelExpense(e);
-    if (canMod || canDel) h += '<div class="row2 sous">' + (canMod ? '<button type="button" class="btn ghost" data-act="edit">Modifier</button>' : '') + (canDel ? '<button type="button" class="btn rougep" data-act="cancel">Annuler</button>' : '') + '</div>';
+    var canMod = live && ((G.has('depenses') && (!verified || G.is.owner())) || (mine && !verified)), canDel = live && canCancelExpense(e);
+    var noteOnly = drv && str(e.stationId) !== '';   /* un plein fait avec un bon : le chauffeur complète seulement son explication */
+    if (canMod || canDel) h += '<div class="row2 sous">' + (canMod ? '<button type="button" class="btn ghost" data-act="edit">' + (noteOnly ? 'Compléter l\'explication' : 'Modifier') + '</button>' : '') + (canDel ? '<button type="button" class="btn rougep" data-act="cancel">Annuler</button>' : '') + '</div>';
+    if (mine && verified && !gone) h += ui.note('Dépense vérifiée par le gestionnaire : elle ne peut plus être modifiée.');
     if (G.is.owner() && verified && !gone && !closed && str(e.byRole) === 'chauffeur') h += ui.link('Retirer la validation', 'unverify');
     if (G.has('depenses') && !G.is.owner() && verified && !gone) h += ui.note("Dépense validée : seul le PDG peut la modifier ou l'annuler.");
 
     ctx.on('verify', function () { verify(e, true); });
     ctx.on('unverify', function () { verify(e, false); });
-    ctx.on('edit', function () { editExpense(e, str(e.tripId), cat); });
+    ctx.on('edit', function () { if (noteOnly) editFillNote(e); else editExpense(e, str(e.tripId), cat); });
     ctx.on('cancel', function () { cancelExpense(e); });
     ctx.on('sendFill', function () {
       ui.choose('Envoyer à la station', [{ label: 'Photo + message (WhatsApp)', value: 0 }, { label: 'PDF avec les photos', value: 1 }], function (w) { if (w === 0) sendFill(e); else sendFillPdf(e); });
     });
     return h;
   };
+
+  /* Un plein fait avec un bon : le chauffeur ne change que son explication (editFillNote) */
+  function editFillNote(e) {
+    ui.form("Compléter l'explication", ui.note("Les litres, le montant et les photos ne se modifient plus après l'enregistrement. Si une erreur a été faite, prévenez le gestionnaire.") +
+      ui.field('Explication', 'note', str(e.note), 'Ex. la pompe a affiché un autre montant', { cap: 'sentences' }), 'Enregistrer', function (sh) {
+      G.update('expenses', str(e.id), { note: sh.val('note') });
+      ui.toast('Enregistré');
+    });
+  }
 
   /* ---------- Nouvelle dépense ---------- */
   /* Grille de grosses tuiles colorées, une par catégorie (pickCategory, categoryGrid) */
@@ -449,6 +461,9 @@
     var truckSel = e ? str(e.truckId) : '';
     if (truckSel === '' && trip) truckSel = str(trip.truckId);
     if (truckSel === '' && presetTruck) truckSel = presetTruck;
+    /* Le chauffeur (v62) : pas de véhicule, de compte ni de date à choisir ; il répond à « Qui a payé ? » (payerChoice) */
+    var drv = G.is.driver(), payer = !e ? (trip ? 'chauffeur' : '') : str(e.paidBy) !== '' ? str(e.paidBy) : e.fromAdvance === true ? 'chauffeur' : '';
+    if (truckSel === '' && drv) { var mt = S.trucks.filter(function (x) { return S.myDriverId !== '' && str(x.driverId) === S.myDriverId; })[0]; if (mt) truckSel = str(mt.id); }
     var stSel = e ? str(e.stationId) : '';
     function byName(list, f) { return list.slice().sort(function (x, y) { return str(x[f]).localeCompare(str(y[f]), undefined, { sensitivity: 'base' }); }); }
     var h = '<div class="ligne">' + ui.badge(C.catIcon(cat), '#fff', col, 40) + '<span class="grow"><b class="gros3">' + esc(cat) + '</b><br><span class="small muted">' + esc(trip ? 'Voyage ' + C.route(trip) : 'Dépense générale') + '</span></span></div>';
@@ -456,23 +471,26 @@
     if (fuel) h += ui.field('Litres', 'liters', e && dbl(e.liters) > 0 ? C.fmtLiters(dbl(e.liters)) : '', 'Ex. 60', { mode: 'decimal' });
     if (C.needsKm(cat)) h += ui.moneyField('Compteur du véhicule (km)', 'km', e ? num(e.odometer) : 0, 'Ex. 125 400');
     h += ui.field(NOTE_LABEL[cat] || 'Précisez (facultatif)', 'note', e ? str(e.note) : '', exNote(cat), { cap: 'sentences' });
-    var drSel = e ? str(e.driverId) : '', askDr = !trip && C.famOf(cat).by === 'driver';
+    var drSel = e ? str(e.driverId) : '', askDr = !drv && !trip && C.famOf(cat).by === 'driver';
     if (askDr) h += ui.select('Chauffeur concerné', 'driver', [['', 'Aucun']].concat(byName(S.drivers.filter(function (d) { return d.deleted !== true || str(d.id) === drSel; }), 'name').map(function (d) { return [str(d.id), str(d.name)]; })), drSel);
-    if (!trip) h += ui.select('Véhicule concerné', 'truck', [['', 'Aucun']].concat(byName(S.trucks, 'plate').map(function (t) { return [str(t.id), str(t.plate)]; })), truckSel);
-    if (fuel && (S.stations.length || stSel !== '')) {
+    if (!trip && !drv) h += ui.select('Véhicule concerné', 'truck', [['', 'Aucun']].concat(byName(S.trucks, 'plate').map(function (t) { return [str(t.id), str(t.plate)]; })), truckSel);
+    if (fuel && !drv && (S.stations.length || stSel !== '')) {
       var opts = [['', 'Non (caisse ou frais de voyage)']].concat(byName(S.stations, 'name').map(function (s) { return [str(s.id), str(s.name)]; }));
       if (stSel !== '' && !find(S.stations, stSel)) opts.push([stSel, dash(str(e.stationName))]);
       h += ui.select('Payé avec le compte station', 'station', opts, stSel);
     }
-    if (trip) h += '<label class="check"><input type="checkbox" name="fromAdv"' + ((e ? e.fromAdvance === true : true) ? ' checked' : '') + '><span>Payé avec les frais de voyage du chauffeur</span></label>';
+    if (drv) h += '<div class="field"><span>Qui a payé ?</span>' + [['chauffeur', 'Moi', trip ? 'Frais de voyage ou ma poche : compté dans mes frais' : 'De ma poche : à rembourser'], ['entreprise', "L'entreprise", 'Le bureau choisira le compte']].map(function (o) {
+      return '<label class="payeur"><input type="radio" name="payer" value="' + o[0] + '"' + (payer === o[0] ? ' checked' : '') + '><span><b>' + esc(o[1]) + '</b><small>' + esc(o[2]) + '</small></span></label>'; }).join('') + '</div>';
+    if (trip && !drv) h += '<label class="check"><input type="checkbox" name="fromAdv"' + ((e ? e.fromAdvance === true : true) ? ' checked' : '') + '><span>Payé avec les frais de voyage du chauffeur</span></label>';
     if (G.cpt.on()) h += '<div data-box="acc">' + G.cpt.spend('account', e ? str(e.account) : '') + '</div>';
-    h += ui.field('Date', 'date', dayValue(date0), '', { type: 'date' });
+    if (!drv) h += ui.field('Date', 'date', dayValue(date0), '', { type: 'date' });
     h += ui.photoPicker('Photo du reçu ou de la facture', e && e.hasPhoto === true ? 'Une photo est déjà jointe. Une nouvelle photo la remplacera.' : "Aucune photo pour l'instant.");
 
     var sh = ui.form(isNew ? 'Nouvelle dépense' : 'Modifier la dépense', h, 'Enregistrer', function (sh) {
       var amt = U.parseMoney(sh.val('amount')), E = sh.form.elements;
       if (amt <= 0) { ui.toast('Indiquez le montant.'); return false; }
-      var date = G.dayPicked(sh.val('date'), date0);
+      var date = drv ? date0 : G.dayPicked(sh.val('date'), date0), paid = drv ? (sh.form.querySelector('input[name=payer]:checked') || {}).value || '' : '';
+      if (drv && paid === '') { ui.toast("Qui a payé ? Touchez « Moi » ou « L'entreprise »."); return false; }
       if (C.isClosed(date)) { ui.toast('Ce mois est clôturé : choisissez une autre date.'); return false; }
       var m = {}, k;
       if (e) for (k in e) if (Object.prototype.hasOwnProperty.call(e, k) && k !== 'id') m[k] = e[k];
@@ -481,9 +499,10 @@
       m.tripId = trip ? str(trip.id) : '';
       var tr0 = find(S.trucks, E.truck ? E.truck.value : truckSel);
       m.truckId = tr0 ? str(tr0.id) : ''; m.truckPlate = tr0 ? str(tr0.plate) : '';
-      m.fromAdvance = !!trip && !!E.fromAdv && E.fromAdv.checked && st === '';
-      if (trip && str(m.paidBy) !== '') m.paidBy = m.fromAdvance ? 'chauffeur' : 'entreprise';   /* la réponse du chauffeur à « Qui a payé ? » suit la correction */
-      if (fuel) {
+      m.fromAdvance = !!trip && (drv ? paid === 'chauffeur' : !!E.fromAdv && E.fromAdv.checked) && st === '';
+      if (drv) m.paidBy = paid;
+      else if (trip && str(m.paidBy) !== '') m.paidBy = m.fromAdvance ? 'chauffeur' : 'entreprise';   /* la réponse du chauffeur à « Qui a payé ? » suit la correction */
+      if (fuel && !drv) {
         var stn = find(S.stations, st);
         if (st === '') { delete m.stationId; delete m.stationName; delete m.paidWith; }
         else if (stn) { m.stationId = st; m.stationName = str(stn.name); m.paidWith = 'station'; }
@@ -499,7 +518,7 @@
       if (E.km) m.odometer = U.parseMoney(E.km.value);
       if (isNew) {
         m.createdAt = Date.now(); m.byUid = S.uid; m.byName = S.userName; m.byRole = S.role;
-        if (!E.driver) m.driverId = trip ? str(trip.driverId) : '';
+        if (!E.driver) m.driverId = drv ? S.myDriverId : trip ? str(trip.driverId) : '';
         m.hasPhoto = false;
         var staff = G.has('depenses');
         m.verified = staff; m.verifiedBy = staff ? S.userName : ''; m.verifiedAt = staff ? Date.now() : 0;
@@ -516,7 +535,7 @@
       b.commit().catch(G.refused());
       G.audit(isNew ? 'Dépense ajoutée' : 'Dépense modifiée', cat + ' · ' + U.money(amt) + ' ' + cur() + (trip ? ' · ' + C.route(trip) : '') + (!isNew && num(e.amount) !== amt ? ' (avant : ' + U.money(num(e.amount)) + ' ' + cur() + ')' : ''));
       if (sh.photo && G.photoForget) G.photoForget(ref.id);
-      ui.toast('Enregistré');
+      ui.toast(drv ? "Enregistré. Envoi automatique dès qu'il y a du réseau." : 'Enregistré');
     });
     if (sh && G.cpt.on()) {
       var F0 = sh.form.elements, bx = sh.form.querySelector('[data-box=acc]'), seeAcc = function () { bx.hidden = !!(F0.fromAdv && F0.fromAdv.checked && !(F0.station && F0.station.value)) || !!(F0.station && F0.station.value); };

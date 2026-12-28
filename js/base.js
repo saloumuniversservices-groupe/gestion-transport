@@ -190,18 +190,24 @@
       return d.data() || {};
     });
   };
-  /* Un gestionnaire ou un observateur crée son accès avec le code reçu du PDG (les chauffeurs passent par l'application). */
-  G.joinWithCode = function (code, inv, name, email, pw) {
+  /* Une personne crée son accès avec le code reçu du PDG. Gestionnaire ou observateur : contact = son e-mail. Chauffeur (v62) : contact = son numéro de téléphone ;
+     le compte s'appelle <numéro>@tel…, et logins/{numéro} donne le bon compte quand il a changé de code secret (joinCompany de l'application). */
+  G.joinWithCode = function (code, inv, name, contact, pw) {
     holdProfile = true;
+    var drv = str(inv.role) === 'chauffeur', email = drv ? toEmail(contact) : contact;
     function join(user, rejoin) {
       var now = Date.now(), b = db.batch(), used = {}, k, cid = str(inv.companyId), role = str(inv.role);
       for (k in inv) if (Object.prototype.hasOwnProperty.call(inv, k)) used[k] = inv[k];
       used.used = true; used.usedBy = user.uid; used.usedAt = now; used.usedByName = name;
-      b.set(db.collection('users').doc(user.uid), { companyId: cid, role: role, driverId: str(inv.driverId), inviteCode: code, name: name, email: user.email, phone: email, createdAt: now });
+      b.set(db.collection('users').doc(user.uid), { companyId: cid, role: role, driverId: str(inv.driverId), inviteCode: code, name: name, email: user.email, phone: contact, createdAt: now });
       b.set(db.collection('invites').doc(code), used);
-      b.set(db.collection('companies').doc(cid).collection('members').doc(user.uid), { name: name, role: role, driverId: str(inv.driverId), contact: user.email, joinedAt: now, revoked: false,
+      b.set(db.collection('companies').doc(cid).collection('members').doc(user.uid), { name: name, role: role, driverId: str(inv.driverId), contact: drv ? contact : user.email, joinedAt: now, revoked: false,
         perms: role === 'gestionnaire' && U.mapOf(inv.perms) ? inv.perms : {} });
-      return b.commit().then(function () { holdProfile = false; loadProfile(user.uid); }, function (err) {
+      return b.commit().then(function () {
+        var k = drv ? phoneKey(contact) : '';
+        if (k !== '' && str(user.email).slice(-PHONE_DOMAIN.length) === PHONE_DOMAIN) db.collection('logins').doc(k).set({ email: user.email, updatedAt: Date.now() }).catch(function () { });
+        holdProfile = false; loadProfile(user.uid);
+      }, function (err) {
         holdProfile = false;
         if (!rejoin) { try { user.delete(); } catch (e) { } }
         auth.signOut();
@@ -212,10 +218,17 @@
       var em = ((err && err.code || '') + ' ' + (err && err.message || '')).toLowerCase();
       if (em.indexOf('already-in-use') < 0 && em.indexOf('already in use') < 0) { holdProfile = false; throw err; }
       /* Compte déjà existant (accès retiré puis nouveau code) : on se reconnecte avec l'ancien mot de passe. */
-      return auth.signInWithEmailAndPassword(email, pw).then(function (r) { return join(r.user, true); }, function () { holdProfile = false; throw { exists: true }; });
+      return auth.signInWithEmailAndPassword(email, pw).then(function (r) { return join(r.user, true); }, function () {
+        if (!drv) { holdProfile = false; throw { exists: true }; }
+        /* Code secret oublié : un nouveau compte pour ce numéro (l'ancien accès est déjà retiré) */
+        return auth.createUserWithEmailAndPassword(phoneKey(contact) + '.r' + Math.floor(Date.now() / 1000) + PHONE_DOMAIN, pw).then(function (r) { return join(r.user, false); }, function (e3) { holdProfile = false; throw e3; });
+      });
     });
   };
-  G.logout = function () { stopListeners(); clearSession(); return auth.signOut(); };
+  /* Chauffeur : « Code secret oublié ? » (driverForgot) : l'état de sa demande, puis la demande elle-même */
+  G.resetGet = function (k) { return db.collection('resets').doc(k).get().then(function (d) { return d && d.exists ? d.data() || {} : {}; }); };
+  G.resetAsk = function (k) { return db.collection('resets').doc(k).set({ phone: k, status: 'demande', createdAt: Date.now() }); };
+  G.logout = function () { G.emit('logout'); stopListeners(); clearSession(); return auth.signOut(); };
 
   function clearSession() {
     stopListeners();
@@ -240,7 +253,7 @@
       S.email = (auth.currentUser && auth.currentUser.email) || '';
       S.ready = true;
       db.collection('companies').doc(S.companyId).get().then(function (cd) { if (cd && cd.exists) { S.companyName = str(cd.get('name')); refresh(); } }, function () { });
-      if (!isDriver()) startListeners();
+      startListeners();
       G.emit('session');
     }, function (err) {
       G.emit('failed', 'Impossible de charger le compte', (err && err.message || '') + '\n\nVérifiez la connexion Internet.', function () { loadProfile(userId); });
@@ -429,6 +442,12 @@
     listen(col('trucks'), S.trucks, S.dTrucks, false);
     listen(col('drivers'), S.drivers, S.dDrivers, false);
     listen(col('stations'), S.stations, S.dStations, false);
+    /* Un chauffeur ne lit que ses propres missions et ses propres saisies (js/chauffeur.js, v62) */
+    if (isDriver()) {
+      listen(col('trips').where('driverId', '==', S.myDriverId), S.trips, S.cTrips, false);
+      listen(col('expenses').where('byUid', '==', S.uid), S.expenses, S.cExpenses, true);
+      return;
+    }
     listenDelta('trips', col('trips'), S.trips, S.cTrips, false);
     listenDelta('expenses', S.fullHistory ? col('expenses') : col('expenses').where('date', '>=', historyCutoff()), S.expenses, S.cExpenses, true);
     if (isOwner() || S.role === 'gestionnaire') listen(db.collection('invites').where('companyId', '==', S.companyId), S.invites, null, false);
