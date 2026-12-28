@@ -705,6 +705,8 @@ details.dt-g > summary .dt-ft { color: var(--ink); }
 @media (hover: hover) { .cal-g button:hover:not(.on) { background: #DBEAFE; } }
 #impression { display: none; }
 @media print { body > #impression { display: block; } body:has(> #impression) > :not(#impression) { display: none !important; } #impression img { display: block; width: 100vw; height: 100vh; object-fit: contain; page-break-after: always; break-after: page; } #impression img:last-child { page-break-after: auto; break-after: auto; } @page { margin: 0; } }
+/* iPhone et iPad : « 100vw » y vaut la largeur de l'écran, pas celle de la feuille : le document sortait petit, sur un fond gris (v64) */
+@media print { html, body { background: #fff !important; } body:has(> #impression.ios) { margin: 0; padding: 0; } #impression.ios img { width: 92%; height: auto; margin: 0 auto; break-inside: avoid; page-break-inside: avoid; } }
 
 /* « Paiements des clients », le compte de départ, et les versements (v44) */
 .cpt-b { padding-bottom: 16px; }

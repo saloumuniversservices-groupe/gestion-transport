@@ -11,15 +11,22 @@ final class Essai: XCTestCase {
     @discardableResult func touche(_ a: XCUIApplication, _ mots: [String], _ t: TimeInterval = 5) -> Bool {
         guard let e = trouve(a, mots, t) else { print("PAS TROUVE \(mots)"); return false }
         if e.isHittable { e.tap() } else { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-        print("TOUCHE \(mots[0]) -> \(e.label)"); sleep(2); return true
+        print("TOUCHE \(mots[0])"); sleep(2); return true
     }
-    func bouton(_ a: XCUIApplication, _ mot: String, _ t: TimeInterval = 5) -> Bool {
-        let e = a.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", mot)).firstMatch
-        guard e.waitForExistence(timeout: t) else { print("PAS TROUVE bouton \(mot)"); return false }
-        var n = 0; while !e.isHittable && n < 5 { a.swipeUp(velocity: .slow); sleep(1); n += 1 }
-        if e.isHittable { e.tap() } else { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-        print("TOUCHE bouton \(mot) -> \(e.label)"); sleep(2); return true
+    /* une touche : la première qui se touche vraiment (une fenêtre peut en cacher une autre du même nom) ; son nom est lu avant, car elle disparaît souvent après */
+    @discardableResult func bouton(_ a: XCUIApplication, _ mot: String, _ t: TimeInterval = 5, dernier: Bool = false) -> Bool {
+        let q = a.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", mot))
+        guard q.firstMatch.waitForExistence(timeout: t) else { print("PAS TROUVE bouton \(mot)"); return false }
+        var n = 0
+        while n < 6 {
+            let nb = q.count; for k in 0..<min(nb, 5) { let i = dernier ? nb - 1 - k : k; let e = q.element(boundBy: i); if e.exists && e.isHittable { e.tap(); print("TOUCHE bouton \(mot) (\(i))"); sleep(2); return true } }
+            a.swipeUp(velocity: .slow); sleep(1); n += 1
+        }
+        print("PAS TOUCHABLE bouton \(mot)"); return false
     }
+    func vaBien(_ a: XCUIApplication, _ mot: String) -> Bool { return a.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", mot)).firstMatch.exists }
+    /* l'astuce de Safari (« Afficher les signets… ») cache le bas de l'écran : on la ferme */
+    func astuce(_ a: XCUIApplication) { let e = a.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] 'Afficher les signets'")).firstMatch; if e.exists { a.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.664)).tap(); print("DIT astuce fermée"); sleep(2) } }
     /* Les questions de l'iPhone (position) */
     func autorise() {
         for _ in 0..<3 { var vu = false
@@ -35,7 +42,7 @@ final class Essai: XCTestCase {
         /* certificat de l'essai pas encore accepté : on le dit et on passe quand même */
         if safari.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'pas privée'")).firstMatch.exists { print("DIT certificat pas accepté"); for m in ["Afficher les détails", "visiter ce site", "Visiter le site web", "Visiter le site"] { let e = safari.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", m)).firstMatch; if e.waitForExistence(timeout: 4) { e.tap(); print("TOUCHE \(m)"); sleep(3) } } ; vue(p + "01b-certificat") }
         let plus = safari.buttons.matching(NSPredicate(format: "identifier CONTAINS[c] 'More' OR label ==[c] 'Plus' OR label CONTAINS[c] 'Autres' OR label CONTAINS[c] 'Menu de la page'")).firstMatch
-        if plus.waitForExistence(timeout: 4) { plus.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); print("TOUCHE trois points -> \(plus.label) / \(plus.identifier)"); sleep(2) } else { print("PAS TROUVE trois points") }
+        if plus.waitForExistence(timeout: 4) { plus.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); print("TOUCHE trois points"); sleep(2) } else { print("PAS TROUVE trois points") }
         vue(p + "02-plus"); arbre(safari, p + "plus")
         let aide = safari.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] 'Afficher les signets'")).firstMatch
         if aide.exists { safari.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.664)).tap(); sleep(1); if plus.exists { plus.tap(); sleep(2) }; vue(p + "02b") }
@@ -59,16 +66,19 @@ final class Essai: XCTestCase {
         XCUIDevice.shared.press(.home); sleep(2); let i = bord.icons[nom]; var n = 0
         while !i.isHittable && n < 3 { bord.swipeLeft(); sleep(1); n += 1 }
         if i.exists { i.tap() } else { print("PAS TROUVE icône \(nom)") }
-        sleep(8); print("APP \(web.state.rawValue)"); return web.state == .runningForeground ? web : bord
+        sleep(16); print("APP \(web.state.rawValue)"); return web.state == .runningForeground ? web : bord
     }
     func parcours(_ l: XCUIApplication, _ p: String, _ rouvre: () -> Void) {
         vue(p + "01-ouvert"); arbre(l, p + "ouvert")
-        _ = bouton(l, "Passer", 4); vue(p + "02-accueil")
-        _ = bouton(l, "Démarrer le trajet"); vue(p + "03-controle"); arbre(l, p + "controle")
-        let r = l.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'Bon'")); print("DIT réponses « Bon » : \(r.count)")
-        var y: [CGFloat] = [], fr: [CGRect] = []; for i in 0..<min(r.count, 14) { let e = r.element(boundBy: i); if e.exists { fr.append(e.frame) } }
-        let t = l.frame; for f in fr { if y.contains(where: { abs($0 - f.midY) < 25 }) || f.midY < 60 || f.midY > t.height - 10 { continue }; y.append(f.midY); l.coordinate(withNormalizedOffset: CGVector(dx: f.midX / t.width, dy: f.midY / t.height)).tap(); usleep(400000) }
-        print("DIT touchés : \(y)"); sleep(1); vue(p + "04-repondu")
+        astuce(l); for _ in 0..<3 { if !vaBien(l, "Passer") { break }; bouton(l, "Passer", 2) }; vue(p + "02-accueil")
+        for _ in 0..<3 { bouton(l, "Démarrer le trajet"); sleep(1); if vaBien(l, "Valider et démarrer") { break } }; vue(p + "03-controle"); arbre(l, p + "controle")
+        for tour in 0..<4 {
+            let r = l.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'Bon'")), nb = r.count; print("DIT réponses « Bon » : \(nb)")
+            var y: [CGFloat] = [], fr: [CGRect] = []; for i in 0..<min(nb, 24) { let e = r.element(boundBy: i); if e.exists { fr.append(e.frame) } }
+            let t = l.frame; for f in fr { if y.contains(where: { abs($0 - f.midY) < 20 }) || f.midY < 130 || f.midY > t.height - 110 { continue }; y.append(f.midY); l.coordinate(withNormalizedOffset: CGVector(dx: f.midX / t.width, dy: f.midY / t.height)).tap(); usleep(400000) }
+            print("DIT touchés : \(y)"); vue(p + "04-repondu-\(tour)")
+            l.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(forDuration: 0.05, thenDragTo: l.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))); sleep(1)
+        }
         _ = bouton(l, "Valider et démarrer"); vue(p + "05-question"); arbre(bord, p + "question"); autorise(); sleep(4); vue(p + "06-bonne-route"); autorise()
         _ = bouton(l, "Merci", 3); sleep(3); vue(p + "07-suivi"); arbre(l, p + "suivi"); sleep(40); vue(p + "08-suivi-40s")
         XCUIDevice.shared.press(.home); print("DIT autre application"); sleep(30); rouvre(); sleep(6); vue(p + "09-revenu")
@@ -97,7 +107,7 @@ final class Essai: XCTestCase {
         l.swipeUp(); l.swipeUp(); l.swipeUp(); l.swipeUp(); sleep(1); vue("d02-bas"); l.swipeDown(velocity: .fast); l.swipeDown(velocity: .fast); l.swipeDown(velocity: .fast); l.swipeDown(velocity: .fast); sleep(1)
         _ = bouton(l, "Menu"); vue("d03-menu"); _ = bouton(l, "Factures"); sleep(1); vue("d04-factures"); arbre(l, "d-factures")
         touche(l, ["FAC-2026-0008"]); vue("d05-facture"); _ = bouton(l, "Voir"); sleep(4); vue("d06-voir"); arbre(l, "d-voir")
-        _ = bouton(l, "Partager"); sleep(4); vue("d07-partage"); arbre(l, "d-partage")
+        _ = bouton(l, "Partager", 5, dernier: true); sleep(6); vue("d07-partage"); arbre(l, "d-partage")
         for m in ["Fermer", "header.closeButton"] { let e = l.buttons[m].firstMatch; if e.exists && e.isHittable { e.tap(); print("TOUCHE \(m)"); sleep(2); break } }
         vue("d08-apres"); _ = bouton(l, "Imprimer"); sleep(4); vue("d09-imprimer"); arbre(l, "d-imprimer"); arbre(bord, "d-imprimer-bord")
     }
