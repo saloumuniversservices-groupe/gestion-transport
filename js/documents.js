@@ -311,6 +311,8 @@
 
   /* ---------- Rapport d'un mois (buildReport) ---------- */
   function inR(v, s, e) { return v >= s && v < e; }
+  /* Les salaires et avances vraiment versés pendant une période, le plus ancien d'abord (une prime ou une retenue n'est pas une sortie d'argent) */
+  function paidOut(s, e) { return S.payroll.filter(function (x) { var k = str(x.kind); return (k === 'salaire' || k === 'avance') && inR(num(x.date), s, e); }).sort(function (a, b) { return num(a.date) - num(b.date); }); }
   D.reportPdf = function (s, e, label) {
     brand();
     return G.logoImg().then(function (logo) {
@@ -325,10 +327,13 @@
       S.trips.forEach(function (t) { if (inR(num(t.departAt), s, e)) { mt.push(t); billed += num(t.price); } });
       mt.sort(function (a, b) { return num(a.departAt) - num(b.departAt); });
       S.expenses.forEach(function (x) { if (inR(num(x.date), s, e)) { me.push(x); spent += num(x.amount); } });
+      /* Les salaires et avances versés comptent dans les dépenses, comme sur la page du mois (C.periodFigures) : un seul bénéfice partout (v70) */
+      var pays = paidOut(s, e), sal = 0; pays.forEach(function (x) { sal += num(x.amount); }); spent += sal;
       var cashed = C.paymentsSince(s, e);
       p.kpis(["Chiffre d'affaires", 'Encaissé', 'Dépenses', 'Bénéfice'], [U.money(billed), U.money(cashed), U.money(spent), U.money(billed - spent)],
         [Pdf.INK, Pdf.GREEN, Pdf.RED, billed - spent >= 0 ? Pdf.GREEN : Pdf.RED]);
       p.text(mt.length + ' voyage(s) · montants en ' + cur() + " · bénéfice = chiffre d'affaires − dépenses.", 8.5, false, Pdf.GREY);
+      p.text(G.canPay() ? 'Les dépenses comprennent les salaires et les avances versés.' : 'Salaires et avances non compris dans ce rapport.', 8.5, !G.canPay(), G.canPay() ? Pdf.GREY : Pdf.RED);
 
       p.section('Voyages du mois');
       w = [1.75, 2.8, 1.85, 1.9, 1.5, 1.3, 1.5]; r = [false, false, false, false, true, true, true];   /* date et plaque un peu plus larges que dans l'application : elles passaient sur deux lignes */
@@ -353,6 +358,8 @@
         z = !z;
       });
 
+      if (sal > 0) { p.y += 4; p.text('Les salaires et avances ne sont pas partagés entre les véhicules : ils sont comptés dans le bénéfice du mois.', 8.5, false, Pdf.GREY); }
+
       p.section('Par chauffeur');
       w = [3, 1.4, 2, 1.6, 1.6]; r = [false, true, true, true, true];
       p.row(['Chauffeur', 'Missions', 'Dépenses saisies', 'Sans reçu', 'À vérifier'], w, r, true, false, false);
@@ -365,8 +372,21 @@
         z = !z;
       });
 
+      if (pays.length) {
+        p.section('Salaires et avances');
+        w = [3, 2, 1.7, 1.7, 1.7]; r = [false, false, true, true, true];
+        p.row(['Nom', 'Poste', 'Salaire versé', 'Avances', 'Total'], w, r, true, false, false);
+        var who = {}, order = [];
+        pays.forEach(function (x) { var k = str(x.staffId); if (!who[k]) { who[k] = [str(x.name), str(x.role), 0, 0]; order.push(k); } who[k][str(x.kind) === 'avance' ? 3 : 2] += num(x.amount); });
+        order.sort(function (a, b) { return who[b][2] + who[b][3] - who[a][2] - who[a][3]; });
+        z = false;
+        order.forEach(function (k) { var a = who[k]; p.row([a[0], a[1], U.money(a[2]), U.money(a[3]), U.money(a[2] + a[3])], w, r, false, z, false); z = !z; });
+        p.row(['Total', '', '', '', U.money(sal)], w, r, false, false, true);
+      }
+
       var byCat = {}, cats;
       me.forEach(function (x) { byCat[str(x.category)] = (byCat[str(x.category)] || 0) + num(x.amount); });
+      if (sal > 0) byCat['Salaires et avances'] = sal;
       cats = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
       if (cats.length) {
         p.section('Dépenses par catégorie');
@@ -428,6 +448,11 @@
       if (!inR(num(pm.date), s, e)) return;
       sb += [U.date(num(pm.date)), csv(str(pm.clientName)), num(pm.amount), csv(str(pm.method)), csv(str(pm.note))].join(';') + '\n';
     });
+    var out = paidOut(s, e);
+    if (out.length) {
+      sb += '\n' + 'SALAIRES ET AVANCES ' + label + '\n' + I.t('Date;Nom;Poste;Mois;Type;Montant;Mode;Note') + '\n';
+      out.forEach(function (x) { sb += [U.date(num(x.date)), csv(str(x.name)), csv(str(x.role)), csv(str(x.month)), csv(C.kindLabel(str(x.kind))), num(x.amount), csv(str(x.method)), csv(str(x.note))].join(';') + '\n'; });
+    }
     return { blob: new Blob([sb], { type: 'text/csv;charset=utf-8' }), name: 'Export-' + label.replace(/ /g, '-') + '.csv', text: sb };
   };
 

@@ -16,6 +16,9 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   const TEL = { w: 390, h: 800, init: U1, full: 1 }, CPT = { w: 390, h: 800, init: U1 + 'window.FAUX_COMPTES=1;', full: 1 }, VER = { w: 390, h: 800, init: U1 + 'window.FAUX_COMPTES=1;window.FAUX_VERSE=1;', full: 1 };
   /* Début de ce mois et du mois d'avant, à l'heure de Dakar (comme le navigateur des essais) */
   const NOW = new Date(), MS0 = Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), 1), MSP = Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() - 1, 1);
+  /* Les chiffres écrits en haut du rapport PDF, comparés à ceux de la page du mois (v70) */
+  const RAP0 = { eval: "var k0=GTP.Pdf.prototype.kpis;GTP.Pdf.prototype.kpis=function(n,v){window.RAP=v.slice();return k0.apply(this,arguments);}" };
+  const RAPV = { eval: "var a=" + MS0 + ",f=GTP.calc.periodFigures(a,GTP.calc.nextMonth(a)),m=GTP_U.money,w=[m(f[0]),m(f[1]),m(f[2]),m(f[0]-f[2])].join('|');if(!window.RAP||RAP.join('|')!==w)throw new Error('rapport '+(window.RAP||[]).join('|')+' au lieu de '+w)" };
   /* Le chauffeur (v62) : Ibou Fall, sa mission Dakar – Tambacounda, sa position à Dakar ; BON = un bon approuvé de 90 000 F à 755 F le litre */
   const CH = { w: 390, h: 800, init: 'window.FAUX_USER={uid:"u3",email:"221771234567@tel.transportmanager.app"};localStorage.setItem("gtp_intro_u3","1");', gps: [14.69, -17.44] };
   const BON = "localStorage.setItem('gtp_bon_c1_u3',JSON.stringify({bid:'bx',st:'approuve',nst:'approuve',sid:'s1',sname:'Total Kaolack',max:161,trip:'v1',req:Date.now()-900000,code:'482113',at:Date.now()-600000,amax:90000,price:755,by:'Awa Diop',pay:'station'}));";
@@ -358,7 +361,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       ecrit: ['users/unew', '"role":"chauffeur"', '"driverId":"d2"', '"contact":"781112233"', 'logins/221781112233', '"email":"221781112233@tel.transportmanager.app"'] },
     { name: 'ch-entre-court', w: 390, h: 800, steps: [{ click: '[data-act=join]' }, { fill: ['#jCode', 'K7PM-3XQA'] }, { click: '#fJoin button[type=submit]', wait: 700 }, { fill: ['#aPw', '1234'] }, { click: '#fAcc button[type=submit]', wait: 500 }], dit: ['Le code secret doit avoir 6 chiffres.'] },
     { name: 'ch-oublie', w: 390, h: 800, steps: [{ fill: ['#lId', '77 555 44 33'] }, { click: '[data-act=forgot]', wait: 600 }, { click: '.sheet [data-ok]', wait: 600 }], dit: ['Demande envoyée'], ecrit: ['resets/221775554433', '"status":"demande"'] },
-    { ...CH, name: 'ch-prete', init: CH.init + 'window.FAUX_MISSION="prete";', full: 1, dit: ['Ibou !', 'Ma mission', 'Démarrer le trajet', 'Tout est envoyé', 'Mes dernières saisies'], pasdit: ['Suivi GPS actif'] },
+    { ...CH, name: 'ch-prete', init: CH.init + 'window.FAUX_MISSION="prete";', full: 1, dit: ['Ibou', 'Ma mission', 'Démarrer le trajet', 'Tout est envoyé', 'Mes dernières saisies'], pasdit: ['Suivi GPS actif'] },
     { ...CH, name: 'ch-depart', init: CH.init + 'window.FAUX_MISSION="prete";', wait: 900, steps: [{ click: '[data-act=cGo]', wait: 400 }].concat(['pneus', 'freins', 'feux', 'huile', 'papiers'].map(k => ({ click: '.sheet input[name=ck_' + k + '][value=' + (k === 'feux' ? 'probleme' : 'ok') + ']' })), [{ click: '.sheet button[type=submit]', wait: 600 }, { click: '.sheet [data-ok]', wait: 1500 }]),
       writes: 1, dit: ['Bonne route, Ibou !', 'Gardez ce téléphone allumé'], ecrit: ['"driverStartedAt":', '"problems":1', '"feux":"probleme"', 'trips/v1/track/', '"tracking":true', '"lastLat":14.69'] },
     { ...CH, name: 'ch-depart-incomplet', init: CH.init + 'window.FAUX_MISSION="prete";', steps: [{ click: '[data-act=cGo]', wait: 400 }, { click: '.sheet input[name=ck_pneus][value=ok]' }, { click: '.sheet button[type=submit]', wait: 400 }], dit: ['Répondez pour : Freins'] },
@@ -410,7 +413,10 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { ...TEL, name: 'mois-cloturer', hash: '#/month/' + MSP, writes: 1, steps: [{ click: '[data-act=close]' }, { click: '.sheet [data-ok]', wait: 500 }] },
     { ...TEL, name: 'mois-clos', init: U1 + CLOS, hash: '#/month/' + MSP, txt: 1 },
     { ...TEL, name: 'mois-rouvrir', init: U1 + CLOS, hash: '#/month/' + MSP, writes: 1, steps: [{ click: '[data-act=reopen]' }, { click: '.sheet [data-ok]', wait: 500 }] },
-    { ...TEL, name: 'mois-rapport', hash: '#/month/' + MS0, full: 0, pdf: 'rapport', steps: [{ click: '[data-act=report]', wait: 2200 }] },
+    /* le rapport PDF donne les mêmes chiffres que la page du mois, salaires et avances compris (v70) */
+    { ...TEL, name: 'mois-rapport', hash: '#/month/' + MS0, full: 0, pdf: 'rapport', steps: [RAP0, { click: '[data-act=report]', wait: 2200 }, RAPV] },
+    { ...TEL, name: 'mois-rapport-arabe', init: "localStorage.setItem('gtp_lang','ar');" + U1, hash: '#/month/' + MS0, full: 0, pdf: 'rapport-ar', steps: [{ click: '[data-act=report]', wait: 2600 }] },
+    { ...TEL, name: 'mois-rapport-sans-salaires', init: U1 + OBS, hash: '#/month/' + MS0, full: 0, pdf: 'rapport-obs', steps: [RAP0, { click: '[data-act=report]', wait: 2200 }, RAPV] },
     { ...TEL, name: 'mois-export', hash: '#/month/' + MS0, full: 0, pdf: 'export', steps: [{ click: '[data-act=csv]', wait: 900 }] },
     { ...TEL, name: 'mois-salaires', hash: '#/month/' + MSP, txt: 1, steps: [{ click: '[data-act=salaries]', wait: 500 }] },
     { ...TEL, name: 'detail-missions', hash: '#/sum/mis', txt: 1 }, { ...TEL, name: 'detail-entretien', hash: '#/sum/ent', txt: 1 }, { ...TEL, name: 'detail-generaux', hash: '#/sum/gen', txt: 1 },
@@ -533,10 +539,16 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { name: 'barre-tel-page', w: 360, h: 700, init: U1, hash: '#/trucks' }, { name: 'barre-tel-fiche', w: 360, h: 700, init: U1, hash: '#/alerts' },
     { ...TEL, name: 'barre-tel-filtre', hash: '#/search', steps: [{ type: ['[data-area=global]', 'sa'] }, { click: '.tab:has-text("Clients")', wait: 500 }], dit: ['CLIENTS ('], pasdit: ['VOYAGES ('] },
     { ...TEL, name: 'barre-tel-compte', full: 0, steps: [{ click: '.t-acc' }], dit: ['Plein écran'] },
-    { ...TEL, name: 'guide', hash: '#/guide', txt: 1 }, { ...TEL, name: 'guide-ouvert', hash: '#/guide', txt: 1, steps: [{ click: '[data-act=gPart][data-arg="6"]' }, { click: '[data-act=gPart][data-arg="9"]' }] },
-    { ...TEL, name: 'guide-page', hash: '#/guide', txt: 1, steps: [{ click: '[data-act=gPart][data-arg="6"]' }, { click: '.guide [data-go]', wait: 500 }] },
-    { ...TEL, name: 'guide-bienvenue', hash: '#/guide', full: 0, txt: 1, steps: [{ click: '[data-act=gIntro]' }, { click: '.sheet [data-next]', wait: 500 }] },
+    { ...TEL, name: 'guide', hash: '#/guide', txt: 1, dit: ["Comptes de l'entreprise", 'Paiements des clients', 'Voir ou modifier une fiche'], pasdit: ['Flotte'] },
+    { ...TEL, name: 'guide-ouvert', hash: '#/guide', txt: 1, steps: Array.from({ length: 13 }, (_, i) => ({ click: '[data-act=gPart][data-arg="' + i + '"]', wait: 60 })) },
+    { ...TEL, name: 'guide-ouvert-arabe', init: "localStorage.setItem('gtp_lang','ar');" + U1, hash: '#/guide', txt: 1, steps: Array.from({ length: 13 }, (_, i) => ({ click: '[data-act=gPart][data-arg="' + i + '"]', wait: 60 })) },
+    ...['en', 'es', 'pt'].map((l) => ({ ...TEL, name: 'guide-ouvert-' + l, init: "localStorage.setItem('gtp_lang','" + l + "');" + U1, hash: '#/guide', txt: 1, steps: Array.from({ length: 13 }, (_, i) => ({ click: '[data-act=gPart][data-arg="' + i + '"]', wait: 60 })) })),
+    { ...TEL, name: 'guide-comptes', hash: '#/guide', full: 0, steps: [{ click: '[data-act=gPart][data-arg="6"]' }, { click: '.guide [data-go]', wait: 600 }], dit: ["Comptes de l'entreprise", 'Compter mon argent'] },
+    { ...TEL, name: 'guide-paiements', init: U1 + 'window.FAUX_COMPTES=1;', hash: '#/guide', full: 0, steps: [{ click: '[data-act=gPart][data-arg="7"]' }, { click: '.guide [data-go]', wait: 600 }], dit: ['Paiements des clients', 'Verser à la banque'] },
+    { ...TEL, name: 'guide-page', hash: '#/guide', txt: 1, steps: [{ click: '[data-act=gPart][data-arg="8"]' }, { click: '.guide [data-go]', wait: 500 }], dit: ['Par mois'] },
+    { ...TEL, name: 'guide-bienvenue', hash: '#/guide', full: 0, txt: 1, steps: [{ click: '[data-act=gIntro]' }, { click: '.sheet [data-next]', wait: 500 }], dit: ['Votre flotte', 'donnez un code'] },
     { ...TEL, name: 'guide-gestionnaire', init: U1 + GEST, hash: '#/guide', steps: [{ click: '[data-act=gPart][data-arg="0"]' }, { click: '[data-act=gPart][data-arg="6"]' }] },
+    { ...TEL, name: 'guide-observateur', init: U1 + OBS, hash: '#/guide', pasdit: ['Paiements des clients'] },
     { name: 'guide-ordi', w: 1366, h: 768, init: U1, full: 1, hash: '#/guide', steps: [{ click: '[data-act=gPart][data-arg="1"]' }] },
     { ...TEL, name: 'maj-rapide', hash: '#/trips', full: 0, up: '999', wait: 7000 },
     { ...TEL, name: 'maj-fenetre-ouverte', hash: '#/activity/1', full: 0, up: '999', upTard: 1, upNon: 1, steps: [{ click: '[data-act=actFam][data-arg=ent]', wait: 15500 }, { upOn: 1, eval: "window.dispatchEvent(new Event('online'))", wait: 3500 }] },

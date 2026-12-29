@@ -112,7 +112,7 @@
   P.hr = function () { this.need(8); this.line(M, this.y + 3, W - M, this.y + 3, COL.LINE, 0.8); this.y += 8; };
   /* Titre de section avec barre de couleur */
   P.section = function (title) {
-    this.need(34); this.y += 8;
+    this.need(84); this.y += 8;   /* la place du titre, de l'en-tête du tableau et de sa première ligne : jamais un titre seul en bas d'une page (v70) */
     this.rect(M, this.y, M + 4, this.y + 16, COL.AMBER);
     this.textAt(title, M + 10, this.y, W - 2 * M, 13, true, COL.NAVY, 'n');
     this.y += 24;

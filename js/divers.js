@@ -1,5 +1,5 @@
 /* Gestion Transport Pro — Saisies annulées, recherche du haut, guide d'utilisation, à propos, confidentialité.
-   Repris de MainActivity.java (renderTrash, restoreDeleted, renderSearch, fillSearch, renderGuide, guideParts, guideTarget, introPages, showIntro,
+   Repris de MainActivity.java (renderTrash, restoreDeleted, renderSearch, fillSearch, renderGuide, guideParts, introPages, showIntro,
    renderAbout, renderPrivacy, addContactRows), avec les mêmes mots.
    Rien ne s'efface : une saisie annulée garde son motif, sa date et son auteur ; elle se rétablit pendant 30 jours. */
 (function () {
@@ -127,38 +127,26 @@
     /* le guide du chauffeur (v62) */
     if (G.is.driver()) return [
       ['Se connecter', "Touchez « J'ai un code d'accès » et entrez le code reçu de votre PDG. Chaque code ne sert qu'une fois. Ensuite, vous entrez avec votre numéro de téléphone et votre code secret."],
-      ['Ma mission', "La mission du jour s'affiche à l'accueil. Touchez « Démarrer le trajet » en partant, « Je suis arrivé » chez le client, puis « Retour » en rentrant."],
-      ['La position', "Au départ, autorisez la position. Le suivi marche tant que le logiciel est ouvert à l'écran : gardez le téléphone allumé, sur un support et branché. Si vous ouvrez une autre application, revenez vite : le suivi reprend tout seul."],
-      ['Les dépenses', "Touchez la bonne case (péage, pneus, réparation, dépannage…), entrez le montant, dites qui a payé (« Moi » ou « L'entreprise ») et prenez la photo du reçu."],
-      ['Le plein avec un bon', 'À la station, touchez « Carburant », demandez le bon et donnez le code au pompiste. Après le plein, saisissez seulement le compteur : le prix et le montant sont déjà remplis. Photographiez ensuite le reçu et le compteur de la pompe : les deux photos sont obligatoires.'],
+      ['Ma mission', "La mission du jour s'affiche à l'accueil. Touchez « Démarrer le trajet » en partant, « Je suis arrivé » chez le client, puis « Retour » en rentrant.", 'driver'],
+      ['La position', "Au départ, autorisez la position. Le suivi marche tant que le logiciel est ouvert à l'écran : gardez le téléphone allumé, sur un support et branché. Si vous ouvrez une autre application, revenez vite : le suivi reprend tout seul.", 'driver'],
+      ['Les dépenses', "Touchez la bonne case (péage, pneus, réparation, dépannage…), entrez le montant, dites qui a payé (« Moi » ou « L'entreprise ») et prenez la photo du reçu.", 'driver'],
+      ['Le plein avec un bon', 'À la station, touchez « Carburant », demandez le bon et donnez le code au pompiste. Après le plein, saisissez seulement le compteur : le prix et le montant sont déjà remplis. Photographiez ensuite le reçu et le compteur de la pompe : les deux photos sont obligatoires.', 'driver'],
       ['Sans réseau', "Continuez à saisir normalement. Quand le réseau revient, ouvrez le logiciel : « Tout est envoyé » en haut de l'écran confirme que tout est parti."]];
+    /* [titre, texte, la page à ouvrir (une adresse, « !touche », ou rien), pour qui] : la page est écrite à côté de son texte, une rubrique de plus ne décale rien (v70) */
     return [
-      ['Démarrer', "Menu › Infos de l'entreprise : ajoutez le logo, l'adresse, le téléphone, le NINEA et le RCCM. Ils apparaissent sur les factures et les PDF."],
-      ['Véhicules et chauffeurs', 'Menu › Véhicules › + : immatriculation et type (camion remorque, porte-conteneur, bus ou minibus). Menu › Chauffeurs › + : nom et téléphone. Puis menu › Équipe et accès › Inviter un chauffeur : envoyez-lui le code par WhatsApp.'],
-      ['Voyages', 'Menu › Voyages › + : véhicule, chauffeur, client, trajet, prix et frais de voyage. Suivez la position dans « Suivi en direct ». Quand les comptes sont justes, terminez le voyage : il est verrouillé. Archivez-le ensuite pour alléger la liste.'],
-      ['Clients et factures', "Créez la facture depuis le voyage ou la fiche du client et envoyez-la en PDF. Une facture validée se corrige par un avoir. Enregistrez chaque paiement : le reste à payer se met à jour seul."],
-      ['Dépenses et reçus', 'Les dépenses des chauffeurs arrivent dans « Dépenses » avec leur photo. Validez, modifiez ou annulez. « Points à vérifier » signale ce qui sort de l\'ordinaire : c\'est un simple contrôle.'],
-      ['Comptes station', 'Menu › Comptes station : créez la station, faites un dépôt avec la photo du reçu. Le chauffeur fait le plein avec un bon. Dans la fiche du plein, « Envoyer à la station » demande la confirmation. Le relevé WhatsApp envoie le mois entier.'],
-      ['Comptabilité', "Choisissez la période pour voir le chiffre d'affaires, les dépenses, le bénéfice et ce qui reste à encaisser. Le PDG clôture le mois quand les comptes sont vérifiés. Rien ne s'efface : tout ce qui est annulé reste dans « Saisies annulées »."],
-      ['Équipe et accès', 'Le PDG invite un gestionnaire (avec ses tâches : voyages, dépenses, clients, flotte, invitations, comptabilité, annulation) ou un observateur, qui consulte sans rien modifier.'],
-      ['Essai et assistance', "30 jours d'essai gratuit. Après l'essai, les données restent consultables ; les saisies reprennent dès le paiement de l'abonnement. Supprimer un compte : dans l'application Android, menu › Mon compte."],
-      ['Le logiciel et l\'application', "Le logiciel s'ouvre sur téléphone, iPhone et ordinateur : il sert au PDG, aux gestionnaires et aux observateurs. Les chauffeurs prennent l'application Android : elle suit le trajet même écran éteint. Avec un iPhone, ils utilisent le logiciel : il suit le trajet tant qu'il reste ouvert à l'écran. Tous montrent les mêmes données, tout de suite."]];
-  }
-  /* La vraie page de chaque rubrique : une adresse, « !touche », ou rien (guideTarget) */
-  function guideTarget(i) {
-    if (G.is.driver()) return i >= 1 && i <= 4 ? 'driver' : null;
-    switch (i) {
-      case 0: return G.is.owner() ? 'settings' : null;
-      case 1: return 'trucks';
-      case 2: return 'trips/0';
-      case 3: return G.has('clients') || G.has('compta') ? 'clients/0' : null;
-      case 4: return G.is.seesAll() ? 'activity' : null;
-      case 5: return G.seesStations() ? 'stations' : null;
-      case 6: return G.has('compta') ? 'compta/0' : null;
-      case 7: return 'access';
-      case 8: return '!account';
-      default: return null;
-    }
+      ['Démarrer', 'Menu › Paramètres › Infos de l\'entreprise : ajoutez le logo, l\'adresse, le téléphone, le NINEA et le RCCM. Ils apparaissent sur les factures et les PDF.', G.is.owner() ? 'settings' : null],
+      ['Véhicules et chauffeurs', 'Menu › Véhicules › « + Véhicule » : immatriculation et type (camion remorque, porte-conteneur, bus ou minibus). Menu › Chauffeurs › « + Chauffeur » : nom et téléphone. Puis ouvrez sa fiche, touchez « Donner un code » et envoyez-lui ce code par WhatsApp.', 'trucks'],
+      ['Voyages', 'Menu › Voyages › « + Nouveau voyage » : véhicule, chauffeur, client, trajet, prix et frais de voyage. Suivez la position dans « Suivi en direct ». Quand les comptes sont justes, terminez le voyage : il est verrouillé. Archivez-le ensuite pour alléger la liste.', 'trips/0'],
+      ['Clients et factures', 'Créez la facture depuis le voyage ou la fiche du client et envoyez-la en PDF. Une facture validée se corrige par un avoir. Enregistrez chaque paiement : le reste à payer se met à jour seul.', G.has('clients') || G.has('compta') ? 'clients/0' : null],
+      ['Dépenses et reçus', 'Les dépenses des chauffeurs arrivent dans « Dépenses » avec leur photo. Validez, modifiez ou annulez. « Points à vérifier » signale ce qui sort de l\'ordinaire : c\'est un simple contrôle.', G.is.seesAll() ? 'activity' : null],
+      ['Carburant et stations', 'Menu › Argent › Comptes station : créez la station, faites un dépôt avec la photo du reçu. Le chauffeur demande un bon : approuvez-le dans menu › Carburant › Bons de carburant. Dans la fiche du plein, « Envoyer à la station » demande la confirmation. « Relevé WhatsApp » envoie le mois entier.', G.seesStations() ? 'stations' : null],
+      ['Comptes de l\'entreprise', 'Menu › Argent › Comptes de l\'entreprise. La première fois, touchez « Compter mon argent et créer mes comptes » : la caisse, le téléphone, la banque. L\'argent se compte une seule fois. Ensuite, touchez « Faire un dépôt » pour en ajouter et « Retirer de l\'argent » pour en enlever, avec le motif. Les dépenses, les salaires et les frais de voyage sortent du compte choisi.', G.cpt && G.cpt.sees() ? 'comptes' : null, G.canPay()],
+      ['Paiements des clients', 'Une fois vos comptes créés, l\'argent d\'un client attend dans « Paiements des clients ». Touchez « Verser à la banque » et choisissez les paiements : ils entrent dans votre compte. Un virement y entre tout de suite. Touchez un paiement pour voir où il a été versé, quand et par qui.', G.cpt && G.cpt.sees() && G.cpt.on() ? 'comptes/clients' : null, G.canPay()],
+      ['Performance et salaires', 'Menu › Performance : les recettes, les dépenses et le bénéfice de chaque mois. Touchez un mois pour le détail, le rapport PDF et l\'export Excel ; les salaires versés y sont comptés. Payez les salaires dans menu › Argent › Salaires. Le PDG clôture le mois quand les comptes sont vérifiés. Rien ne s\'efface : tout ce qui est annulé reste dans « Saisies annulées ».', G.has('compta') ? 'compta/0' : null],
+      ['Voir ou modifier une fiche', 'Ouvrez un client, un véhicule, un chauffeur, un voyage, une station ou un compte, puis touchez la case « Voir ou modifier » : toutes ses infos s\'affichent, avec la touche pour les changer. Les cases de chiffres se touchent aussi : elles montrent leur détail, ligne par ligne.', null],
+      ['Équipe et accès', 'Le PDG invite un gestionnaire (avec ses tâches : voyages, dépenses, clients, flotte, invitations, comptabilité, annulation) ou un observateur, qui consulte sans rien modifier.', 'access'],
+      ['Abonnement et assistance', '30 jours d\'essai gratuit. Ensuite, le PDG choisit sa formule dans menu › Paramètres › Mon abonnement. Sans paiement, les données restent consultables et les saisies reprennent dès que l\'abonnement est payé. Supprimer un compte : dans l\'application Android, menu › Mon compte.', G.is.owner() && S.aboReady ? 'abo' : '!account'],
+      ['Le logiciel et l\'application', "Le logiciel s'ouvre sur téléphone, iPhone et ordinateur : il sert au PDG, aux gestionnaires et aux observateurs. Les chauffeurs prennent l'application Android : elle suit le trajet même écran éteint. Avec un iPhone, ils utilisent le logiciel : il suit le trajet tant qu'il reste ouvert à l'écran. Tous montrent les mêmes données, tout de suite.", null]].filter(function (x) { return x.length < 4 || x[3]; });
   }
   function introPages() {
     if (G.is.driver()) return [
@@ -167,9 +155,9 @@
       ['Le plein avec un bon', 'À la station, touchez « Carburant », demandez le bon et donnez le code au pompiste. Sans réseau, continuez : tout part dès que le réseau revient.']];
     if (G.is.owner()) return [
       ['Bienvenue', "Gestion Transport Pro réunit vos voyages, véhicules, chauffeurs, clients, dépenses et comptes au même endroit. L'essai est gratuit pendant 30 jours."],
-      ['Votre flotte', 'Ajoutez vos véhicules et vos chauffeurs (menu › Flotte), puis invitez chaque chauffeur avec un code (menu › Équipe et accès).'],
+      ['Votre flotte', 'Ajoutez vos véhicules (menu › Véhicules) et vos chauffeurs (menu › Chauffeurs), puis donnez un code à chaque chauffeur depuis sa fiche.'],
       ['Vos voyages', 'Créez un voyage : le chauffeur le démarre, vous suivez sa position, et ses dépenses arrivent avec la photo du reçu.'],
-      ['Vos comptes', "Facturez, encaissez, suivez la comptabilité et les comptes station. Le guide d'utilisation est toujours dans le menu."]];
+      ['Vos comptes', 'Facturez, encaissez et suivez l\'argent de l\'entreprise, compte par compte (menu › Argent). Le guide d\'utilisation est toujours dans le menu.']];
     return [
       ['Bienvenue', 'Vous voyez seulement les parties de l\'entreprise que le PDG vous a confiées.'],
       ['Reçus à vérifier', 'Les dépenses des chauffeurs arrivent avec leur photo. Regardez-la, puis validez, modifiez ou annulez.'],
@@ -184,15 +172,17 @@
       (last ? '' : '<button type="button" class="btn ghost" data-close>Passer</button>') + '<button type="button" class="btn" data-next>' + (last ? 'Commencer' : 'Suivant') + '</button></div>');
     sh.body.querySelector('[data-next]').onclick = function () { if (!last) sh.after = function () { showIntro(i + 1); }; sh.close(); };
   }
+  /* Les guillemets, « › » et « : » restent collés à leur mot : une ligne ne finit plus par « tout seul */
+  function nb(t) { return String(t).replace(/« /g, '«\u00a0').replace(/ ([»›:;!?])/g, '\u00a0$1'); }
   var openPart = {};
   G.views.guide = function (ctx) {
     ctx.head({ title: "Guide d'utilisation", sub: G.is.driver() ? 'Guide du chauffeur' : 'Gestion Transport Pro' });
     ctx.on('gPart', function (a) { var i = a.getAttribute('data-arg'); openPart[i] = !openPart[i]; G.refresh(); });
     ctx.on('gIntro', function () { showIntro(0); });
     var h = guideParts().map(function (pz, i) {
-      var to = guideTarget(i), on = !!openPart[i];
+      var to = pz[2], on = !!openPart[i];
       return '<div class="card guide"><button type="button" class="g-tete" data-act="gPart" data-arg="' + i + '" aria-expanded="' + (on ? 'true' : 'false') + '"><b class="g-num">' + (i + 1) + '.</b><b class="grow">' + esc(pz[0]) + '</b>' + IC('chevron', 18, 'g-chev') + '</button>' +
-        (on ? '<p class="muted">' + esc(pz[1]) + '</p>' + (to ? '<button type="button" class="btn full sous"' + (to.charAt(0) === '!' ? ' data-act="' + esc(to.substring(1)) + '"' : ' data-go="' + esc(to) + '"') + '>Ouvrir cette page</button>' : '') : '') + '</div>';
+        (on ? '<p class="muted" data-notr>' + esc(nb(window.GTP_I18N.t(pz[1]))) + '</p>' + (to ? '<button type="button" class="btn full sous"' + (to.charAt(0) === '!' ? ' data-act="' + esc(to.substring(1)) + '"' : ' data-go="' + esc(to) + '"') + '>Ouvrir cette page</button>' : '') : '') + '</div>';
     }).join('');
     return h + card(ui.link('Revoir le résumé de bienvenue', 'gIntro') + contactRows());
   };
